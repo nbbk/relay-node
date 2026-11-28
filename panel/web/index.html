@@ -634,7 +634,7 @@
             <div id="dns-forms">
               <form id="dns-form-cloudflare" class="dns-form">
                 <label for="dns-cf-token">API Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-cf-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-cf-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">在 Cloudflare 后台开 Zone:DNS:Edit 权限的 Token（cfut_ 开头）。详见仓库里的 CLOUDFLARE_TOKEN.md。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Cloudflare 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="cloudflare">怎么获取？</button></div>
               </form>
@@ -642,7 +642,7 @@
                 <label for="dns-aliyun-id">AccessKey ID</label>
                 <input id="dns-aliyun-id" placeholder="LTAI…" autocomplete="off">
                 <label for="dns-aliyun-secret">AccessKey Secret <span class="hint">只保存，不回显</span></label>
-                <input id="dns-aliyun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-aliyun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">阿里云控制台 → AccessKey 管理。域名要先在阿里云 DNS 解析控制台添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存阿里云凭证</button><button class="btn secondary" type="button" data-dns-tutorial="aliyun">怎么获取？</button></div>
               </form>
@@ -650,7 +650,7 @@
                 <label for="dns-dnspod-id">Token ID</label>
                 <input id="dns-dnspod-id" placeholder="数字 ID" autocomplete="off">
                 <label for="dns-dnspod-token">Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-dnspod-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-dnspod-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">DNSPod 控制台 → 我的账号 → API Token（经典版）。域名要先在 DNSPod 添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 DNSPod 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="dnspod">怎么获取？</button></div>
               </form>
@@ -658,13 +658,13 @@
                 <label for="dns-route53-id">AccessKey ID</label>
                 <input id="dns-route53-id" placeholder="AKIA…" autocomplete="off">
                 <label for="dns-route53-secret">Secret Access Key <span class="hint">只保存，不回显</span></label>
-                <input id="dns-route53-secret" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-route53-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">AWS 控制台 → IAM 建用户拿 AccessKey（建议只给 Route53 相关权限）。域名要先在 Route 53 建公有 Hosted Zone。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Route 53 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="route53">怎么获取？</button></div>
               </form>
               <form id="dns-form-godaddy" class="dns-form hidden" hidden>
                 <label for="dns-godaddy-pat">Personal Access Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-godaddy-pat" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-godaddy-pat" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">GoDaddy 开发者后台开 PAT，权限要含 domains.domain:read 与 domains.dns:update。域名要在 GoDaddy 的 DNS 托管。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 GoDaddy 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="godaddy">怎么获取？</button></div>
               </form>
@@ -672,7 +672,7 @@
                 <label for="dns-namecheap-user">API User</label>
                 <input id="dns-namecheap-user" placeholder="用户名" autocomplete="off">
                 <label for="dns-namecheap-key">API Key <span class="hint">只保存，不回显</span></label>
-                <input id="dns-namecheap-key" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-namecheap-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <label for="dns-namecheap-ip">Client IP <span class="hint">本机公网 IPv4</span></label>
                 <input id="dns-namecheap-ip" placeholder="203.0.113.1" autocomplete="off">
                 <p class="muted">Namecheap 后台 → Profile → Tools → Business & Dev Tools → Namecheap API Access：开 API、拿 Key、把本机公网 IPv4 加进白名单（不加白名单 API 直接拒绝）。只支持 BasicDNS 的域名。</p>
@@ -680,31 +680,31 @@
               </form>
               <form id="dns-form-digitalocean" class="dns-form hidden" hidden>
                 <label for="dns-do-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-do-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-do-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">DigitalOcean 控制台 → Account → API 生成（dop_v1_ 开头），权限要含 domain 读写。域名要先在 DigitalOcean 添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 DigitalOcean 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="digitalocean">怎么获取？</button></div>
               </form>
               <form id="dns-form-linode" class="dns-form hidden" hidden>
                 <label for="dns-linode-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-linode-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-linode-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Linode Cloud Manager 生成，scope 要含 domains:read_write。域名要先在 Linode 添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Linode 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="linode">怎么获取？</button></div>
               </form>
               <form id="dns-form-vultr" class="dns-form hidden" hidden>
                 <label for="dns-vultr-key">API Key <span class="hint">只保存，不回显</span></label>
-                <input id="dns-vultr-key" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-vultr-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Vultr 控制台 API 页生成，每账号一把（无 scope，可用 IP ACL 限制）。域名要先在 Vultr 添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Vultr 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="vultr">怎么获取？</button></div>
               </form>
               <form id="dns-form-bunny" class="dns-form hidden" hidden>
                 <label for="dns-bunny-key">API Key <span class="hint">只保存，不回显</span></label>
-                <input id="dns-bunny-key" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-bunny-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Bunny 控制台 → Account → API Key 生成，每账号一把。域名要先在 Bunny 添加 DNS Zone。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Bunny DNS 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="bunny">怎么获取？</button></div>
               </form>
               <form id="dns-form-hetzner" class="dns-form hidden" hidden>
                 <label for="dns-hetzner-token">API Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-hetzner-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-hetzner-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Hetzner Cloud 项目的 API Token（Hetzner Console 生成；旧 DNS Console 的令牌在新 API 上不可用）。域名要先在 Hetzner Console 添加。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Hetzner 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="hetzner">怎么获取？</button></div>
               </form>
@@ -712,25 +712,25 @@
                 <label for="dns-spaceship-key">API Key</label>
                 <input id="dns-spaceship-key" placeholder="API Key" autocomplete="off">
                 <label for="dns-spaceship-secret">API Secret <span class="hint">只保存，不回显</span></label>
-                <input id="dns-spaceship-secret" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-spaceship-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Spaceship → API Manager 开，权限勾 dnsrecords:read 与 dnsrecords:write。域名要先在 Spaceship 注册且用它的 DNS。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Spaceship 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="spaceship">怎么获取？</button></div>
               </form>
               <form id="dns-form-gandi" class="dns-form hidden" hidden>
                 <label for="dns-gandi-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-gandi-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-gandi-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Gandi 组织 → Sharing 生成，有效期 7 天–1 年（到期须轮换），须勾“Manage domain name technical configurations”。域名必须用 LiveDNS 域名服务器。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Gandi 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="gandi">怎么获取？</button></div>
               </form>
               <form id="dns-form-namesilo" class="dns-form hidden" hidden>
                 <label for="dns-namesilo-key">API Key <span class="hint">只保存，不回显</span></label>
-                <input id="dns-namesilo-key" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-namesilo-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">NameSilo → account/api-manager 生成。域名要先在 NameSilo 注册。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 NameSilo 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="namesilo">怎么获取？</button></div>
               </form>
               <form id="dns-form-desec" class="dns-form hidden" hidden>
                 <label for="dns-desec-token">Token <span class="hint">只保存，不回显</span></label>
-                <input id="dns-desec-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-desec-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">deSEC 的 Token Management 可建带策略的 token，建议限到 _acme-challenge*。deSEC 限速很紧（2/秒），面板遇 429 会自动退避重试。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 deSEC 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="desec">怎么获取？</button></div>
               </form>
@@ -738,7 +738,7 @@
                 <label for="dns-porkbun-key">API Key <span class="hint">pk1_ 开头</span></label>
                 <input id="dns-porkbun-key" placeholder="pk1_…" autocomplete="off">
                 <label for="dns-porkbun-secret">Secret <span class="hint">只保存，不回显；sk1_ 开头</span></label>
-                <input id="dns-porkbun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-porkbun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Porkbun → Account → API Access 生成。每个域名须先在后台打开 API Access，否则报 API_ACCESS_DISABLED。</p>
                 <div class="btn-row"><button class="btn" type="submit">保存 Porkbun 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="porkbun">怎么获取？</button></div>
               </form>
@@ -746,7 +746,7 @@
                 <label for="dns-cloudns-id">Auth ID</label>
                 <input id="dns-cloudns-id" placeholder="主账号的 auth-id" autocomplete="off">
                 <label for="dns-cloudns-password">Auth Password <span class="hint">只保存，不回显</span></label>
-                <input id="dns-cloudns-password" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+                <input id="dns-cloudns-password" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <label for="dns-cloudns-subuser">Sub-auth user <span class="hint">可选；子账号才填</span></label>
                 <input id="dns-cloudns-subuser" placeholder="留空 = 主账号" autocomplete="off">
                 <p class="muted">CloudNS 控制台生成。子账号填 Sub-auth user（用子账号方式认证）。账号可能有 IP 白名单，面板服务器 IP 变化会断。</p>
@@ -816,7 +816,7 @@
             <form id="tg-form">
               <div class="checkbox-row"><input type="checkbox" id="tg-enabled"><label for="tg-enabled" style="margin:0;font-weight:400">启用 Telegram 提醒</label></div>
               <label for="tg-token">Bot Token <span class="hint">只保存，不回显</span></label>
-              <input id="tg-token" type="password" placeholder="留空 = 保持原值" autocomplete="off">
+              <input id="tg-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
               <label for="tg-chat">Chat ID</label><input id="tg-chat" placeholder="如 123456789">
               <div class="btn-row"><button class="btn" type="submit">保存</button><button class="btn secondary" id="tg-test" type="button">发送测试消息</button></div>
             </form>
@@ -894,7 +894,7 @@
             <p class="small">口令只存本机（只存派生出的密钥，口令本身不存）；新机器恢复时要你自己输入，忘了就解不开远程备份。换口令后，之前传上去的备份仍用旧口令加密，恢复它们时请输旧口令。</p>
             <div class="form-grid">
               <div><label for="rb-passphrase">口令 <span class="hint">至少 8 位</span></label><input id="rb-passphrase" type="password" autocomplete="new-password" placeholder="新口令"></div>
-              <div><label for="rb-old-passphrase">旧口令 <span class="hint">换口令时填</span></label><input id="rb-old-passphrase" type="password" autocomplete="current-password" placeholder="已设过口令时填旧口令"></div>
+              <div><label for="rb-old-passphrase">旧口令 <span class="hint">换口令时填</span></label><input id="rb-old-passphrase" type="password" autocomplete="new-password" placeholder="已设过口令时填旧口令"></div>
             </div>
             <div class="btn-row"><button class="btn" id="rb-pass-set" type="button">设置口令</button>
             <button class="btn secondary" id="rb-pass-clear" type="button">清除口令</button></div>
@@ -1096,7 +1096,7 @@
               <div class="form-grid">
                 <div><label for="central-name">名称 <span class="hint">可空，默认用地址</span></label><input id="central-name" placeholder="如 香港中转 2 号"></div>
                 <div><label for="central-url">远程面板地址 <span class="hint">必填，如 http://203.0.113.1:11111</span></label><input id="central-url" placeholder="http://203.0.113.1:11111" autocomplete="off" required></div>
-                <div><label for="central-token">远程管理令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token" type="password" placeholder="rpt_…" autocomplete="off" required></div>
+                <div><label for="central-token">远程管理令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token" type="password" placeholder="rpt_…" autocomplete="new-password" required></div>
               </div>
               <div class="btn-row"><button class="btn" type="submit">登记远程面板</button></div>
             </form>

@@ -5176,7 +5176,7 @@ async function loadRemoteList(kind) {
 function promptRemotePassphrase(title, hint) {
   return new Promise((resolve) => {
     const m = openModal('<h2>' + esc(title || '恢复远程备份') + '</h2><div><p>' + esc(hint || '这份备份是加密的，恢复要输口令。如果是换口令之前传的，请输旧口令。') + '</p>' +
-      '<label for="rb-restore-pass">口令</label><input id="rb-restore-pass" type="password" autocomplete="current-password" placeholder="异地备份口令"></div>' +
+      '<label for="rb-restore-pass">口令</label><input id="rb-restore-pass" type="password" autocomplete="new-password" placeholder="异地备份口令"></div>' +
       '<div class="btn-row"><button class="btn danger" id="rb-restore-ok" type="button">恢复备份</button>' +
       '<button class="btn secondary" id="rb-restore-cancel" type="button">取消</button></div>');
     if (!m) { resolve(null); return; }
@@ -6576,7 +6576,7 @@ async function openSubUserModal() {
     '<div><label for="new-user-plan">套餐档位 <span class="hint">选填，不选＝用默认档位兜底</span><button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">ⓘ</button></label><select id="new-user-plan" data-uf-plan><option value="">不选（用默认档位）</option>' + planSelectOptions('') + '</select><div class="small muted" data-uf-plan-hint></div></div>' +
     '<div><label for="new-user-group">所属分组 <span class="hint">选填</span></label><select id="new-user-group" data-uf-group><option value="">不分组</option>' + (subGroupsCache || []).map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select><div class="small muted" data-uf-group-hint></div><div class="small muted">进了组，订阅按组的落地出内容；自己的勾选保留着，出组后恢复。</div></div>' +
     '<div><label for="new-user-username">登录账号 <span class="hint">选填，空着自动生成（格式 u-＋12 位随机字符）；生成后在下面成功区显示，事后在用户列表名字列小字里看</span><button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">ⓘ</button></label><input id="new-user-username" type="text" placeholder="留空自动生成" maxlength="64"></div>' +
-    '<div><label for="new-user-password">登录密码 <span class="hint">选填，不填＝不能登录（以后在编辑里设密码）；填了最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="new-user-password" type="password" placeholder="留空 = 不能登录" maxlength="64"></div>' +
+    '<div><label for="new-user-password">登录密码 <span class="hint">选填，不填＝不能登录（以后在编辑里设密码）；填了最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="new-user-password" type="password" autocomplete="new-password" placeholder="留空 = 不能登录" maxlength="64"></div>' +
     '<div><label for="new-user-link-mode">链接走直连还是中转 <span class="hint">选填，默认“跟随节点”</span><button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">ⓘ</button></label><select id="new-user-link-mode" data-uf-link-mode>' + subLinkModeOptions('') + '</select><div class="small muted">订阅级设置优先于节点级：显式选了就按这个订阅的来，覆盖节点上的模式；选“跟随节点”时按节点模式出，和以前一样。</div></div>' +
     '</div>' +
     '<div style="margin-top:12px">' + subModeSelectHTML('sub-new-mode', '') + '</div>' +
@@ -6653,7 +6653,7 @@ async function openSubUserModal() {
 async function openSubResetPasswordModal(u) {
   const m = openModal('<h2>重置密码：' + esc(u.name || u.id) + '</h2>' +
     '<p class="muted small">重置后该用户已登录的客户端会话将被吊销，须用新密码重新登录；订阅链接不变，其他人照常。</p>' +
-    '<div><label for="reset-pw">新密码 <span class="hint">必填，最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="reset-pw" type="password" data-reset-pw placeholder="最少 6 位" maxlength="64"></div>' +
+    '<div><label for="reset-pw">新密码 <span class="hint">必填，最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="reset-pw" type="password" autocomplete="new-password" data-reset-pw placeholder="最少 6 位" maxlength="64"></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn danger" type="button" data-reset-save>重置密码</button>' +
     '<button class="btn secondary" type="button" data-reset-cancel>取消</button></div>');
   if (!m) return;
@@ -7325,7 +7325,7 @@ async function openSubEditModal(opts) {
     '<div style="margin-top:12px"><label class="small">套餐档位：<select data-uf-plan style="width:160px">' + planSelectOptions(opts.plan_id || defaultPlanId()) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">ⓘ</button></label>' +
       '<span class="small muted" data-uf-plan-hint></span></div>' +
       '<div class="form-row" style="margin-top:8px"><label class="small">登录账号：<input type="text" data-uf-username style="width:180px" value="' + esc(opts.username || '') + '" placeholder="留空 = 保持不变"> <button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">ⓘ</button></label>' +
-      '<label class="small">登录密码：<input type="password" data-uf-password style="width:180px" placeholder="留空 = 不改"> <button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label></div>' +
+      '<label class="small">登录密码：<input type="password" autocomplete="new-password" data-uf-password style="width:180px" placeholder="留空 = 不改"> <button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label></div>' +
       '<div style="margin-top:8px"><label class="small">后端指派：<select data-uf-backend-scope style="width:220px"><option value="group"' + (bs === 'group' ? ' selected' : '') + '>跟档位分组走</option><option value="all"' + (bs === 'all' ? ' selected' : '') + '>全部——所有后端节点，全部入站</option><option value="node"' + (bs === 'node' ? ' selected' : '') + '>指定节点——保存后去“发到节点”里勾</option><option value="inbound"' + (bs === 'inbound' ? ' selected' : '') + '>指定入站——保存后去“发到节点”里勾</option></select> <button type="button" class="ib-help-btn" data-ib-help="user-backend" aria-label="后端指派填写说明" aria-expanded="false">ⓘ</button></label>' +
       '<span class="small muted">与“发到节点”弹窗的四级口径一致；选“指定节点/入站”时，保存后去“发到节点”里勾选具体节点/入站。</span></div>' +
       '<div style="margin-top:8px"><label class="small">链接走直连还是中转：<select data-uf-link-mode style="width:180px">' + subLinkModeOptions(opts.link_mode) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">ⓘ</button></label>' +
@@ -8962,7 +8962,7 @@ async function centralChangeToken(id) {
   const m = openModal('<h2>更换令牌</h2>' +
     '<p class="muted">远程面板 <b>' + esc(rm.name || rm.base_url) + '</b>（<span class="mono">' + esc(rm.base_url) + '</span>）</p>' +
     '<p class="muted">当前令牌：已设置（原文不显示）。先到被管面板的设置页生成新令牌，填进来；提交后会拿新令牌当场连一次远程面板，验过才保存，验不过原令牌不动。</p>' +
-    '<label>新令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token-new" type="password" placeholder="rpt_…" autocomplete="off">' +
+    '<label>新令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token-new" type="password" placeholder="rpt_…" autocomplete="new-password">' +
     '<div class="error-box hidden" id="central-token-err"></div>' +
     '<div class="btn-row"><button class="btn" id="central-token-save" type="button">保存新令牌</button><button class="btn secondary" id="central-token-cancel" type="button">取消</button></div>');
   if (!m) return;
