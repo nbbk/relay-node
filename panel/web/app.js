@@ -5449,7 +5449,8 @@ function drawChart(series, label) {
   ctx.font = '13px sans-serif';
   if (!series.length) {
     ctx.fillStyle = text; ctx.textAlign = 'center';
-    ctx.fillText(label + '：暂无数据', W / 2, H / 2);
+    // v1.4.44：label 本身就是“暂无数据”时（无落地节点）不再拼一遍，否则画出来是“暂无数据：暂无数据”。
+    ctx.fillText(label === '暂无数据' ? '暂无数据' : label + '：暂无数据', W / 2, H / 2);
     trafficChartState = null;
     hideTrafficChartTip();
     return;

@@ -445,6 +445,8 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 .list-row .cell-name{font-weight:600; white-space:normal; word-break:break-all}
 .list-row .cell-wrap{white-space:normal; word-break:break-all}
 .list-row .btn-row{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap}
+/* v1.4.44：历史记录组行里的复选框——全局 input{width:100%} 会把它撑满整行、掉到卡片顶部中央独占一行（1.4.43 真机核查）；只收 .list-row 里的复选框，其余 input 不动。 */
+.list-row input[type="checkbox"]{width:18px; height:18px; flex:0 0 auto; accent-color:var(--accent); cursor:pointer}
 /* v1.4.18：节点卡片／列表行的四个操作按钮一行排下（卡片 280px 宽放不下
    原来的 14px 按钮，删除会掉到第二行）：只收节点卡片（data-node-card）
    与节点列表行（data-node-row）里的按钮——btn-row 不换行、gap 收紧、
@@ -503,6 +505,8 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 .chart-tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:var(--shadow);white-space:nowrap;z-index:2}
 /* v1.4.35（P2-8）：用户表窄屏横向滚动时固定首列（序号）与末列（操作） */
 .user-table-wrap table{min-width:900px}
+/* v1.4.44：订阅用户表头不换行（“链接走直连还是中转”等长表头各占两行、看着拥挤）；表在 .table-wrap 里横向滚动，不裁切。 */
+.user-table-wrap th{white-space:nowrap}
 .user-table-wrap th:first-child,.user-table-wrap td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
 .user-table-wrap thead th:first-child{background:var(--surface-muted)}
 .user-table-wrap th:last-child,.user-table-wrap td:last-child{position:sticky;right:0;background:var(--surface);z-index:1}

@@ -58,7 +58,7 @@
       <div style="margin-top:8px"><button class="btn secondary sm" id="logout-btn" type="button">退出登录</button></div>
       <div class="repo-links">
         <a href="https://github.com/nbbk/relay-node" target="_blank" rel="noopener">relay-node（中转 + 面板）</a>
-        <a href="https://github.com/nbbk/landing-node" target="_blank" rel="noopener">landing-node（落地节点，Xray / sing-box 二选一）</a>
+        <a href="https://github.com/nbbk/landing-node" target="_blank" rel="noopener">landing-node（落地节点，Xray / <span style="white-space:nowrap">sing-box</span> 二选一）</a>
       </div>
     </div>
   </aside>
@@ -206,10 +206,10 @@
             <div><label for="nodes-once-token">入网令牌</label><input id="nodes-once-token" readonly><div class="btn-row"><button class="btn secondary sm" type="button" id="nodes-once-token-copy">复制令牌</button></div></div>
             <div><label for="nodes-once-cmd">一键安装命令 <span class="hint">在新落地机上以 root 跑这一行</span></label><input id="nodes-once-cmd" readonly><div class="btn-row"><button class="btn secondary sm" type="button" id="nodes-once-cmd-copy">复制安装命令</button></div></div>
           </div>
-        </div>
         <h2 style="margin-top:20px">节点列表</h2>
         <div class="list-toolbar nodes-toolbar"><input id="nodes-search" class="list-search" type="search" placeholder="搜索节点：名称、地址…" aria-label="搜索节点"><label for="nodes-page-size">每页 <select id="nodes-page-size"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select> 条</label><button class="btn secondary sm" type="button" id="nodes-view-toggle" aria-pressed="false">列表视图</button></div>
         <div id="nodes-list" class="nodes-list nodes-grid"></div>
+        </div>
           <div class="nodes-panel hidden" role="tabpanel" id="nodes-panel-relay" aria-labelledby="nodes-tab-relay" hidden>
         <!-- 中转路由（v1.4.18，切片 8）：面板改路由，本机 realm 配置跟着变
              并重启生效；管理面板本机无中转，路由经代理下发到选中的中转
@@ -303,7 +303,7 @@
         </template>
           <div class="nodes-panel hidden" role="tabpanel" id="nodes-panel-certs" aria-labelledby="nodes-tab-certs" hidden>
         <div class="card" id="node-certs-card">
-          <p class="muted">HY2、TUIC、AnyTLS、Trojan 与 VLESS＋TLS 入站用的真证书：面板签发后随配置下发到节点，节点 60 秒内换上；到期前 30 天自动续签。REALITY 入站不用证书。证书文件存在面板 certs/ 下（node-&lt;ref&gt;.crt／.key），元数据存在 nodes.json 里。</p>
+          <p class="muted">HY2、TUIC、AnyTLS、Trojan 与 VLESS＋TLS 入站用的真证书：面板签发后随配置下发到节点，节点 60 秒内换上；到期前 30 天自动续签。REALITY 入站不用证书。证书文件存在面板 certs/ 下（按编号命名，如 node-1.crt／node-1.key），元数据存在 nodes.json 里。</p>
           <p class="muted">旧落地证书与续签引导在「落地证书」页。</p>
           <form id="node-cert-issue-form">
             <div class="form-grid">
@@ -369,7 +369,7 @@
               <div class="form-grid">
                 <div><label for="twin-landing">落地 IP <span class="hint">必填</span></label><input id="twin-landing" placeholder="203.0.113.1" required></div>
                 <div><label for="twin-sni">SNI / 域名 <span class="hint">可空，自动推断</span></label><input id="twin-sni" placeholder="example.com"></div>
-                <div><label for="twin-name"><span style="white-space:nowrap">节点名称</span> <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名</span></label><input id="twin-name" placeholder="如 香港-01" maxlength="64"></div>
+                <div><label for="twin-name"><span style="white-space:nowrap">节点名称</span> <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，<span style="white-space:nowrap">空着用原链接备注名</span></span></label><input id="twin-name" placeholder="如 香港-01" maxlength="64"></div>
               </div>
               <div class="setting-row">
                 <label class="small" for="twin-mode">生成方式：</label>
@@ -878,7 +878,7 @@
               <button class="btn" id="bk-save" type="button">保存设置</button>
             </div>
             <div id="bk-last" class="small muted" style="margin-top:8px"></div>
-            <div class="list-toolbar"><input id="sched-backup-search" class="list-search" type="search" placeholder="搜索备份：时间、类型…" aria-label="搜索备份"></div>
+            <div class="list-toolbar"><input id="sched-backup-search" class="list-search" type="search" autocomplete="off" placeholder="搜索备份：时间、类型…" aria-label="搜索备份"></div>
             <div id="sched-backup-list" style="margin-top:12px"></div>
           </div>
               <div class="card">
@@ -1095,7 +1095,7 @@
             <form id="central-add-form">
               <div class="form-grid">
                 <div><label for="central-name">名称 <span class="hint">可空，默认用地址</span></label><input id="central-name" placeholder="如 香港中转 2 号"></div>
-                <div><label for="central-url">远程面板地址 <span class="hint">必填，如 http://203.0.113.1:11111</span></label><input id="central-url" placeholder="http://203.0.113.1:11111" required></div>
+                <div><label for="central-url">远程面板地址 <span class="hint">必填，如 http://203.0.113.1:11111</span></label><input id="central-url" placeholder="http://203.0.113.1:11111" autocomplete="off" required></div>
                 <div><label for="central-token">远程管理令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token" type="password" placeholder="rpt_…" autocomplete="off" required></div>
               </div>
               <div class="btn-row"><button class="btn" type="submit">登记远程面板</button></div>
