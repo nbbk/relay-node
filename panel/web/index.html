@@ -958,6 +958,15 @@
             <div class="btn-row"><button class="btn secondary" id="update-check" type="button">检查更新</button>
             <button class="btn" id="update-apply" type="button">更新面板</button></div>
             <p class="small">更新只重启面板自己，不动 realm，正在用的节点不断线；更新完自动跳到登录页重新登录。</p>
+            <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+            <h3 class="small">目标 agent 版本</h3>
+            <div class="setting-row">
+              <label class="small" for="agent-target-version">目标版本：</label>
+              <input id="agent-target-version" type="text" placeholder="如 0.1.14" style="width:140px">
+              <button class="btn secondary" id="agent-target-save" type="button">保存目标版本</button>
+            </div>
+            <p class="small muted">留空＝不升级。填了之后各节点 60 秒内拉到目标版本后自动下载新版、验 SHA、换二进制、重启（只升不降；失败自动回滚旧版）。升级时代理会断 10–30 秒。目标只管登记在本面板上的节点，远程面板的节点去那台面板上设。</p>
+            </div>
           </div>
               <div class="card">
             <h2>导出 / 导入整机配置</h2>
@@ -1260,6 +1269,7 @@
             <p><b>加节点：</b>“节点”页入网表单，面板生成一行安装命令，复制到节点服务器上用 root 跑（令牌一次性的、30 分钟内用）。装完节点自动上线，面板给它下发默认三条入站：reality-443（VLESS＋REALITY＋Vision，TCP 443）、xhttp-443（服务端 fallback，不进订阅）、hy2-443（有真实域名时才建，UDP 443）。</p>
             <p><b>入站协议怎么选：</b>默认首选 VLESS＋REALITY（不用证书，SNI 下拉选预设大站）；要真实域名＋证书的才用 VLESS＋TLS／Trojan／Hysteria2／TUIC／AnyTLS；Hysteria2 和 TUIC 都是 UDP 443，同时只能开一个；SS／SS2022 是共用密码的入站（默认端口 8388，SS2022 密码须是 base64 定长密钥）；SOCKS5（默认 1080）不进订阅，详情里给手动配置卡。</p>
             <p><b>字段要点：</b>tag 节点内唯一（改名就是换 tag）；端口必填，TCP 443 与 UDP 443 各只能一个启用的入站占着，停用的不占；SNI／域名：REALITY 填伪装目标，TLS 类填证书域名（须先 A 记录解析到节点）；流量倍率默认 1，不是 1 时卡片上标出来。</p>
+            <p><b>agent 一键升级（1.4.53 起）：</b>节点卡片与列表行上显示 agent 版本，落后于目标时多一个“需升级”提醒；详情弹窗里也有同一行。设置页 → 系统选项卡 → 检查更新卡片下面填“目标 agent 版本”并保存，各节点 60 秒内拉到后自己下载新版、验 SHA、换二进制、重启，全自动。留空 = 不升级；只升不降；中断只在重启那一段，约 10–30 秒；失败自动回滚旧版。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 2.9 节。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-subscription" aria-labelledby="tut-tab-subscription" hidden>
@@ -1273,6 +1283,7 @@
             <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>
             <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示出口（跟随节点时显示“经节点上游”或“直连”，自定义时显示“经自定义上游 地址:端口”）；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站（只有节点配了上游或有自定义上游的入站时才有这一行，两者都没有时不出现，只看“出口方式”那行）。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
             <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传，自定义上游的密码也一样）。</p>
+            <p><b>旧问题已修（1.4.53）：</b>1.4.46 起面板算出的上游配置漏发给了 agent，跟随节点模式的入站实际一直在走直连、自定义上游的入站不受影响。1.4.53 修掉漏发，升完面板后各节点下次拉配置时会收到一次 200，跟随模式的入站自此真正走上游；如果节点上配的上游本身是死的，升完后跟随模式的入站会断——先确认上游可用，或先把入站改成直连再升级。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 2.10 节。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-traffic" aria-labelledby="tut-tab-traffic" hidden>

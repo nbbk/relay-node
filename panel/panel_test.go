@@ -858,15 +858,35 @@ func TestIsNewerVersion(t *testing.T) {
 }
 
 func TestUpdateCheckBypassesCache(t *testing.T) {
-	// mock 远端 VERSION 服务，内容可改
+	// mock 远端服务：ref API 按当前 remote 给 SHA，SHA 钉死的 VERSION
+	// 地址按 SHA 给版本；分支地址（/main/panel/VERSION）恒返旧版，模拟
+	// CDN 忽略查询串的语义——修前（分支 URL + ?t=）第一次检查会拿旧版。
 	remote := "1.1.2"
+	shaFor := func(v string) string {
+		if v == "1.1.3" {
+			return "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+		}
+		return "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(remote + "\n"))
+		if r.URL.Path == "/git/ref/heads/main" {
+			_, _ = w.Write([]byte(`{"object":{"sha":"` + shaFor(remote) + `"}}`))
+			return
+		}
+		if r.URL.Path == "/"+shaFor(remote)+"/panel/VERSION" {
+			_, _ = w.Write([]byte(remote + "\n"))
+			return
+		}
+		// 分支地址恒返旧版（CDN 旧条目），与查询串无关
+		_, _ = w.Write([]byte("1.1.2\n"))
 	}))
 	defer srv.Close()
 	oldURL := latestVersionURL
-	latestVersionURL = srv.URL + "/panel/VERSION"
+	latestVersionURL = srv.URL + "/main/panel/VERSION"
 	defer func() { latestVersionURL = oldURL }()
+	oldRefURL := latestVersionRefURL
+	latestVersionRefURL = srv.URL + "/git/ref/heads/main"
+	defer func() { latestVersionRefURL = oldRefURL }()
 	oldVersion := Version
 	Version = "1.1.2"
 	defer func() { Version = oldVersion }()
@@ -900,14 +920,17 @@ func TestUpdateCheckBypassesCache(t *testing.T) {
 }
 
 func TestUpdateCheckFetchFailure(t *testing.T) {
-	// 远端 404：手动检查应明确报错（502），不能返回“已是最新”
+	// ref API 404：手动检查应明确报错（502），不能返回“已是最新”
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 	}))
 	defer srv.Close()
 	oldURL := latestVersionURL
-	latestVersionURL = srv.URL + "/panel/VERSION"
+	latestVersionURL = srv.URL + "/main/panel/VERSION"
 	defer func() { latestVersionURL = oldURL }()
+	oldRefURL := latestVersionRefURL
+	latestVersionRefURL = srv.URL + "/git/ref/heads/main"
+	defer func() { latestVersionRefURL = oldRefURL }()
 	latestVersionCache.set("")
 	defer latestVersionCache.set("")
 

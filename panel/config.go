@@ -207,6 +207,12 @@ type PanelConfig struct {
 	// 只存派生出的主密钥与固定盐（config.json，600 权限）；云端 SecretKey
 	// 同样只存这里，任何接口都不返回，导出与备份文件也不含它。
 	RemoteBackup RemoteBackupCfg `json:"remote_backup"`
+	// 目标 agent 版本（v1.4.53，agent 一键升级）：全局单目标，全网节点共用。
+	// 空 = 不升级（老配置无此字段即空，天然兼容）。设置时面板当场去 GitHub
+	// 拉两个架构的 .sha256 校验后才存；URL 与 SHA 随版本一起存在这里，agent
+	// 只按自身架构取一份下载验签，不查 GitHub API。
+	TargetAgentVersion string `json:"target_agent_version,omitempty"`
+	TargetAgentAssets map[string]TargetAgentAsset `json:"target_agent_assets,omitempty"`
 	Version      string          `json:"version"`
 }
 

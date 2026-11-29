@@ -1138,12 +1138,45 @@ function nodeActionButtons(n) {
     '<button class="btn secondary sm" type="button" data-regen="' + esc(String(n.id)) + '" data-regenname="' + esc(n.name || '') + '">重新生成令牌</button>' +
     '<button class="btn danger sm" type="button" data-delnodes="' + esc(String(n.id)) + '" data-delname="' + esc(n.name || '') + '">删除</button>';
 }
+// 版本比较（v1.4.53，与后端 isNewerVersion 同口径）：去 v 前缀、按段数字
+// 比，缺失段按 0 算；解析失败回落字符串比较。不要直接字符串比较版本号
+// （"0.1.9" > "0.1.13" 是字符串比较的经典坑）。
+function compareVersions(a, b) {
+  const pa = String(a || '').trim().replace(/^v/, '').split('.');
+  const pb = String(b || '').trim().replace(/^v/, '').split('.');
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const x = parseInt(pa[i] || '0', 10);
+    const y = parseInt(pb[i] || '0', 10);
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      const s = String(a || '').localeCompare(String(b || ''));
+      return s < 0 ? -1 : (s > 0 ? 1 : 0);
+    }
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+// isAgentBehind：节点 agent 版本落后于目标版本时标提醒。目标为空、
+// 当前版本为空（从未上报过）时都不标——没上报过不等于落后，别误报。
+function isAgentBehind(current, target) {
+  const t = String(target || '').trim();
+  const c = String(current || '').trim();
+  if (!t || !c) return false;
+  return compareVersions(t, c) > 0;
+}
+// agentVersionCell：卡片／列表行／详情弹窗共用的 agent 版本格——落后时
+// 在版本号后加“需升级”提醒与目标版本。
+function agentVersionCell(n) {
+  const v = esc(n.agent_version || '—');
+  if (!isAgentBehind(n.agent_version, n.target_agent_version)) return v;
+  return v + ' <span class="badge yellow">需升级</span> <span class="muted small">目标 ' + esc(n.target_agent_version) + '</span>';
+}
 function nodeMiniCard(n) {
   const h = nodeListHealth(n);
   return '<div class="mini-card static' + (h.status === 'offline' ? ' offline' : '') + '" data-node-card="' + esc(String(n.id)) + '">' +
     '<div class="mini-top"><h3>' + esc(n.name || '') + '（' + esc(n.address || '') + '）</h3><span>' + nodeListHealthHtml(n) + '</span></div>' +
     '<div class="mini-row"><span>上报健康</span><b>' + esc((n.backend_health && n.backend_health.detail) || '尚未上报') + '</b></div>' +
-    '<div class="mini-row"><span>agent 版本</span><b>' + esc(n.agent_version || '—') + '</b></div>' +
+    '<div class="mini-row"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
     '<div class="mini-row"><span>已应用配置版本</span><b>' + esc(String(n.config_version == null ? '—' : n.config_version)) + '</b></div>' +
     '<div class="mini-row"><span>最后在线</span><b>' + esc(n.last_seen ? fmtDate(n.last_seen) : '—') + '</b></div>' +
     '<div class="btn-row">' + nodeActionButtons(n) + '</div></div>';
@@ -1158,7 +1191,7 @@ function nodeListRow(n) {
     '<span class="cell">' + esc(n.address || '') + '</span>' +
     '<span class="cell">' + nodeListHealthHtml(n) + '</span>' +
     '<span class="cell cell-wrap"><span class="muted">上报健康：</span>' + esc((n.backend_health && n.backend_health.detail) || '尚未上报') + '</span>' +
-    '<span class="cell"><span class="muted">agent 版本：</span>' + esc(n.agent_version || '—') + '</span>' +
+    '<span class="cell"><span class="muted">agent 版本：</span>' + agentVersionCell(n) + '</span>' +
     '<span class="cell"><span class="muted">已应用配置版本：</span>' + esc(String(n.config_version == null ? '—' : n.config_version)) + '</span>' +
     '<span class="cell"><span class="muted">最后在线：</span>' + esc(n.last_seen ? fmtDate(n.last_seen) : '—') + '</span>' +
     '<span class="btn-row">' + nodeActionButtons(n) + '</span></div>';
@@ -1325,6 +1358,7 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<div class="kv"><span>最后上报</span><b>' + esc(bh.last_traffic_at ? fmtDate(typeof bh.last_traffic_at === 'number' ? bh.last_traffic_at * 1000 : bh.last_traffic_at) : '—') + '</b></div>' +
     (bh.last_error ? '<div class="kv"><span>最后错误</span><b>' + esc(bh.last_error) + '</b></div>' : '') +
     '<div class="kv"><span>核心版本</span><b>' + esc(coreVer ? 'Xray ' + coreVer : '—') + '</b></div>' +
+    '<div class="kv"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
     '<div class="kv"><span>Xray 重启次数</span><b>' + esc(String(bh.xray_restarts == null ? '—' : bh.xray_restarts)) + '</b></div>' +
     sbRow +
     '<div class="kv"><span>CPU／内存</span><b>' + esc(bh.cpu_percent == null ? '—' : String(bh.cpu_percent) + '% ／ ' + String(bh.mem_mb == null ? '—' : bh.mem_mb) + ' MB') + '</b></div>' +
@@ -4558,6 +4592,9 @@ async function loadSettingsPage(opts) {
       '<div class="kv"><span>最新版本</span><b>' + esc(st.latest_version || '—') + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (st.update_available ? '<span class="badge yellow">有更新</span>' : '<span class="badge green">已是最新</span>') + '</b></div>' +
       '<div class="kv"><span>仓库</span><b><a href="https://github.com/nbbk/relay-node" target="_blank" rel="noopener">relay-node</a></b></div>';
+    // 目标 agent 版本（v1.4.53）：输入框按 settings 回显填值，留空＝不升级。
+    const atv = $('#agent-target-version');
+    if (atv) atv.value = st.target_agent_version || '';
   } catch (e) { toast('设置加载失败：' + e.message, 'err'); }
   // v1.4.36（P2-7）：7 个列表只在进设置页时全量拉一次；保存路径走
   // reloadSettingsForm()（opts.lists === false），只重填设置表单、不重拉列表，
@@ -5173,6 +5210,16 @@ function initSettings() {
       await reloadSettingsForm();
       toast(r.update_available ? '发现新版本 ' + (r.latest_version || '') : '已是最新版本', r.update_available ? undefined : 'ok');
     } catch (err) { toast('检查失败：' + err.message, 'err'); }
+  });
+  // 目标 agent 版本（v1.4.53）：保存时服务端当场去 GitHub 验 SHA，不通或
+  // 版本不存在时 400、不存；成功后重填设置表单（输入框回显新值）。
+  on('#agent-target-save', 'click', async () => {
+    const v = ($('#agent-target-version').value || '').trim();
+    try {
+      const r = await apiPost('/api/v1/settings/target-agent-version', { version: v });
+      toast(r.msg || '已保存', 'ok');
+      await reloadSettingsForm();
+    } catch (err) { toast('保存失败：' + err.message, 'err'); }
   });
   // 自动定时备份设置（v1.3.6）
   on('#bk-save', 'click', async () => {

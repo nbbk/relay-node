@@ -618,6 +618,22 @@ type nodeUpstreamDoc struct {
 	Password string `json:"password,omitempty"`
 }
 
+// TargetAgentAsset 目标 agent 版本的分架构下载信息（v1.4.53）：面板设置
+// 目标版本时当场去 GitHub 拉 .sha256 校验后存下；agent 按自身 GOARCH 取
+// 一份，下载二进制后验 SHA-256。URL 与安装脚本同款模板：
+// https://github.com/nbbk/zhexuexi-node-backend/releases/download/v<V>/node-backend-<arch>
+type TargetAgentAsset struct {
+	URL    string `json:"url"`
+	SHA256 string `json:"sha256"`
+}
+
+// nodeAgentUpgradeDoc 下发给 agent 的升级目标（v1.4.53）：目标版本＋分架构
+// 下载信息；目标为空时整个字段不下发（omitempty），老 agent 直接忽略。
+type nodeAgentUpgradeDoc struct {
+	TargetVersion string `json:"target_version"`
+	Assets map[string]TargetAgentAsset `json:"assets"`
+}
+
 // nodeBackendConfigDoc 下发给 agent 的配置文档（§6.4 形状；
 // 切片 7：证书随配置下发（certs[]，只含本节点 TLS 入站引用的证书）。
 type nodeBackendConfigDoc struct {
@@ -626,13 +642,18 @@ type nodeBackendConfigDoc struct {
 	Users         []NodeConfigUser `json:"users"`
 	Certs         []nodeCertDoc    `json:"certs"`
 	Upstream      *nodeUpstreamDoc `json:"upstream,omitempty"`
+	AgentUpgrade  *nodeAgentUpgradeDoc `json:"agent_upgrade,omitempty"`
 }
 
 // configETag 配置文档的强 ETag：版本＋内容哈希。
+// v1.4.53：后缀 -u1 是一次性格式标记——1.4.53 之前 handleNodeBackendConfig
+// 手拼响应体漏发 upstream 字段（只算进哈希、没写进 body），跟随节点模式的
+// 入站因此一直在 agent 侧走直连；旧 ETag 必须全部失效一次，让各节点下次
+// 拉取都回 200，把上游配置真正发下去。之后 ETag 格式不再变。
 func configETag(doc nodeBackendConfigDoc) string {
 	b, _ := json.Marshal(doc)
 	sum := sha256.Sum256(b)
-	return `"` + fmt.Sprintf("v%d-%s", doc.ConfigVersion, hex.EncodeToString(sum[:])) + `"`
+	return `"` + fmt.Sprintf("v%d-%s-u1", doc.ConfigVersion, hex.EncodeToString(sum[:])) + `"`
 }
 
 // etagMatches If-None-Match 里有没有这个 ETag（弱校验 W/ 前缀也认，
@@ -931,7 +952,11 @@ func (s *Server) handleNodesList(w http.ResponseWriter, r *http.Request) {
 	s.nodes.mu.Lock()
 	rows := make([]map[string]any, 0, len(s.nodes.data.Nodes))
 	for _, node := range s.nodes.listNodes() {
-		rows = append(rows, nodeRowForList(node))
+		// v1.4.53：目标 agent 版本随行下发，前端据此标落后提醒；目标为空
+		// 时只显示版本号、不标提醒。
+		row := nodeRowForList(node)
+		row["target_agent_version"] = s.cfg.TargetAgentVersion
+		rows = append(rows, row)
 	}
 	s.nodes.mu.Unlock()
 	writeJSON(w, 200, okResp(map[string]any{"nodes": rows}))
@@ -942,8 +967,13 @@ func (s *Server) handleNodesList(w http.ResponseWriter, r *http.Request) {
 // 切片 2）、流量块（本期按人合计＋各入站总量）与上报健康块。调用方须
 // 持有 nodes.mu。
 func (s *Server) nodeDetailPayload(node *BackendNode) map[string]any {
+	// v1.4.53：目标 agent 版本随行下发（与列表同款）。被管端详情
+	// （handleCentralNodeDetail）走远程面板自己的 s.cfg，远程行的目标来
+	// 自远程面板、本地不代填；本地详情走本地 s.cfg。
+	nodeRow := nodeRowForList(*node)
+	nodeRow["target_agent_version"] = s.cfg.TargetAgentVersion
 	return map[string]any{
-		"node": nodeRowForList(*node), "inbounds": sanitizedInbounds(node.Inbounds), "users": []any{},
+		"node": nodeRow, "inbounds": sanitizedInbounds(node.Inbounds), "users": []any{},
 		"traffic": s.nodeBackendTrafficBlock(node), "backend_health": nodeBackendHealthMap(node, time.Now()),
 	}
 }
@@ -1344,6 +1374,13 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	doc := s.nodes.configDocOf(node, users)
+	// v1.4.53：目标 agent 版本随配置文档下发（agent_upgrade）；填在算 ETag
+	// 之前，目标一变 ETag 就变，agent 下次拉取必回 200 而不是 304。目标为
+	// 空时不填，老 agent 不认该字段直接忽略。不 bump ConfigVersion（目标
+	// 版本不改变渲染出的 Xray/sing-box 配置，bump 会谎报“配置变了”）。
+	if v := strings.TrimSpace(s.cfg.TargetAgentVersion); v != "" && len(s.cfg.TargetAgentAssets) > 0 {
+		doc.AgentUpgrade = &nodeAgentUpgradeDoc{TargetVersion: v, Assets: s.cfg.TargetAgentAssets}
+	}
 	etag := configETag(doc)
 	// 拉配置即心跳：更新最后在线时间与 agent 版本（请求头带的）。
 	node.LastSeen = time.Now().Unix()
@@ -1360,5 +1397,9 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, 200, okResp(map[string]any{
 		"node_id": nodeID, "config_version": doc.ConfigVersion, "etag": etag,
 		"deleted": false, "inbounds": doc.Inbounds, "users": doc.Users, "certs": doc.Certs,
+		// v1.4.53：upstream 与 agent_upgrade 必须进响应体——之前手拼 map 漏了
+		// upstream，agent 的 doc.Upstream 恒为 nil，跟随节点模式的入站实际
+		// 一直在走直连（1.4.46 起的旧 bug，本版修掉；见 153-changes.md）。
+		"upstream": doc.Upstream, "agent_upgrade": doc.AgentUpgrade,
 	}))
 }

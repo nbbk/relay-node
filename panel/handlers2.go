@@ -63,6 +63,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"relay_multiplier": s.relayMultiplier(),
 		"panel_cert":       s.panelCertStatus(),
 		"version":          Version, "latest_version": latest, "update_available": update,
+		// 目标 agent 版本（v1.4.53）：设置页“检查更新”卡片里的输入框回填用。
+		"target_agent_version": s.cfg.TargetAgentVersion,
 	}))
 }
 
@@ -391,32 +393,72 @@ func (s *Server) latestVersion() (string, bool) {
 }
 
 // latestVersionFresh 手动“检查更新”用：绕过 1 小时缓存，强制重新拉取。
+// 只在取到的值比缓存新（或缓存为空）时才写缓存：取数源一旦返回旧值
+// （v1.4.52 前的 CDN 旧条目），不能把它重新盖戳再锁 1 小时（“投毒”）。
 func (s *Server) latestVersionFresh() (string, bool, error) {
 	v, err := fetchLatestVersion()
 	if err != nil {
 		return "", false, err
 	}
-	latestVersionCache.set(v)
+	if cached, ok := latestVersionCache.get(); !ok || isNewerVersion(v, cached) {
+		latestVersionCache.set(v)
+	}
 	return v, isNewerVersion(v, Version), nil
 }
 
 // latestVersionURL 远端 VERSION 地址（包级变量，方便测试指向本地 mock 服务）。
+// 注意：这里的 /main/ 会在取数时换成取到的 commit SHA，见 fetchLatestVersion。
 var latestVersionURL = "https://raw.githubusercontent.com/nbbk/relay-node/main/panel/VERSION"
 
-func fetchLatestVersion() (string, error) {
+// latestVersionRefURL main 分支的 ref API（包级变量，测试可替身）：取数先
+// 问它拿 main 的 commit SHA，再用 SHA 钉死的 raw 地址拉 VERSION。commit
+// 钉死的 URL 内容不可变，CDN 缓存再久也是对的。
+var latestVersionRefURL = "https://api.github.com/repos/nbbk/relay-node/git/ref/heads/main"
+
+// fetchMainCommitSHA 取 main 分支当前 commit SHA（GitHub API，权威源，
+// 不走文件 CDN）。返回 40 位十六进制 SHA。
+func fetchMainCommitSHA() (string, error) {
 	ctx, cancel := ctxTimeout(10 * time.Second)
 	defer cancel()
-	u := latestVersionURL
-	// RELAY_PANEL_VERSION_URL：测试/调试用，覆盖远端 VERSION 地址
-	if override := os.Getenv("RELAY_PANEL_VERSION_URL"); override != "" {
-		u = override
+	req, err := http.NewRequestWithContext(ctx, "GET", latestVersionRefURL, nil)
+	if err != nil {
+		return "", err
 	}
-	// cache-buster：避免 raw.githubusercontent.com 的 CDN 缓存滞后
-	sep := "?"
-	if strings.Contains(u, "?") {
-		sep = "&"
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
 	}
-	u += sep + "t=" + strconv.FormatInt(time.Now().Unix(), 10)
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("远端分支请求失败（HTTP %d）", resp.StatusCode)
+	}
+	var ref struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&ref); err != nil {
+		return "", fmt.Errorf("远端分支解析失败：%w", err)
+	}
+	sha := strings.TrimSpace(ref.Object.SHA)
+	if len(sha) != 40 {
+		return "", fmt.Errorf("远端分支 SHA 非法：%q", sha)
+	}
+	for _, c := range sha {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return "", fmt.Errorf("远端分支 SHA 非法：%q", sha)
+		}
+	}
+	return sha, nil
+}
+
+// fetchVersionFile 单步拉一个 VERSION 文件地址，返回去空格后的版本号。
+// 版本号须是数字点分形（可带 v 前缀），否则当拉取失败处理（不把错误页
+// 当成版本号）。
+func fetchVersionFile(u string) (string, error) {
+	ctx, cancel := ctxTimeout(10 * time.Second)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return "", err
@@ -434,7 +476,34 @@ func fetchLatestVersion() (string, error) {
 	if v == "" {
 		return "", fmt.Errorf("远端版本号为空")
 	}
+	if _, ok := parseVersionNums(v); !ok {
+		return "", fmt.Errorf("远端版本号格式不对：%q", v)
+	}
 	return v, nil
+}
+
+func fetchLatestVersion() (string, error) {
+	// RELAY_PANEL_VERSION_URL：测试/调试用，覆盖远端 VERSION 地址（单步直取，跳过 ref）。
+	if override := os.Getenv("RELAY_PANEL_VERSION_URL"); override != "" {
+		return fetchVersionFile(override)
+	}
+	// v1.4.53：不再拿分支 URL + ?t= 秒级时间戳问最新版——已实测证实
+	// raw.githubusercontent.com 的 Fastly 边缘缓存忽略查询串，不同 t 值
+	// 命中同一份缓存条目（max-age=300）：推版后 300 秒内第一次检查拿到旧版，
+	// 第二次只有跨过过期点才拿到新版。改走两步：先取 main 的 commit SHA，
+	// 再用 SHA 钉死的地址拉 VERSION（内容不可变，缓存无害）。
+	sha, err := fetchMainCommitSHA()
+	if err != nil {
+		return "", err
+	}
+	u := latestVersionURL
+	if i := strings.Index(u, "/main/"); i >= 0 {
+		// "/main/" 换成 "/<sha>/"：u[i+len("/main"):] 以 "/panel/..." 开头，斜杠不能丢。
+		u = u[:i] + "/" + sha + u[i+len("/main"):]
+	} else {
+		return "", fmt.Errorf("远端 VERSION 地址里没有 /main/，拼不出 SHA 地址：%q", latestVersionURL)
+	}
+	return fetchVersionFile(u)
 }
 
 // isNewerVersion 只有远端版本号大于本地才算有更新；解析失败时回退到字符串不等。
@@ -705,6 +774,106 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, okResp(map[string]any{"version": Version, "latest_version": latest, "update_available": update}))
+}
+
+// ---------- agent 一键升级：目标版本（v1.4.53） ----------
+
+// agentReleaseBaseURL agent Release 下载地址前缀（包级变量，测试可替身）：
+// 正式地址是 https://github.com/nbbk/zhexuexi-node-backend/releases/download，
+// 后面接 /v<版本>/node-backend-<arch>[.sha256]。
+var agentReleaseBaseURL = "https://github.com/nbbk/zhexuexi-node-backend/releases/download"
+
+// fetchReleaseSHA256 拉一个 Release 的 .sha256 文件，返回第一列的 64 位
+// 十六进制哈希（文件格式是 sha256sum 的 "<hash>  <filename>"）。
+func fetchReleaseSHA256(u string) (string, error) {
+	ctx, cancel := ctxTimeout(30 * time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	fields := strings.Fields(string(b))
+	if len(fields) == 0 {
+		return "", fmt.Errorf("文件为空")
+	}
+	sha := strings.ToLower(fields[0])
+	if len(sha) != 64 {
+		return "", fmt.Errorf("哈希不是 64 位：%q", fields[0])
+	}
+	for _, c := range sha {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return "", fmt.Errorf("哈希含非法字符：%q", fields[0])
+		}
+	}
+	return sha, nil
+}
+
+// handleTargetAgentVersionSet POST /api/v1/settings/target-agent-version：
+// 设置全局目标 agent 版本（空 = 清除、不升级）。设置时当场去 GitHub 拉
+// amd64/arm64 两个 .sha256 校验后才落盘；拉不到或格式不对时 400、不存，
+// 失败前移到管理员点保存时，而不是 60 秒后每台节点各自失败。
+func (s *Server) handleTargetAgentVersionSet(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Version string `json:"version"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	v := strings.TrimSpace(req.Version)
+	v = strings.TrimPrefix(v, "v")
+	oldVersion, oldAssets := s.cfg.TargetAgentVersion, s.cfg.TargetAgentAssets
+	if v == "" {
+		// 清除目标：各节点下次拉取时文档里不再有 agent_upgrade，pending
+		// 的升级随之作废（agent 侧目标为空即清 pending、不动作）。
+		s.cfg.TargetAgentVersion = ""
+		s.cfg.TargetAgentAssets = nil
+		if err := s.saveConfig(); err != nil {
+			s.cfg.TargetAgentVersion, s.cfg.TargetAgentAssets = oldVersion, oldAssets
+			writeJSON(w, 500, errResp("保存失败："+err.Error()))
+			return
+		}
+		s.audit(s.currentUser(r), "清除目标 agent 版本", oldVersion, "成功", "各节点不再自动升级")
+		writeJSON(w, 200, okResp(map[string]any{"target_agent_version": "", "msg": "已清除目标 agent 版本，各节点不再自动升级"}))
+		return
+	}
+	// 只接受纯数字三段式（可带 v 前缀）；rc/beta 等后缀一律拒绝，避免
+	// agent 侧版本比较歧义。
+	if _, ok := parseVersionNums(v); !ok || len(strings.Split(v, ".")) != 3 {
+		writeJSON(w, 400, errResp("目标版本不对：填如 0.1.14（三段数字，可带 v 前缀）"))
+		return
+	}
+	assets := make(map[string]TargetAgentAsset, 2)
+	for _, arch := range []string{"amd64", "arm64"} {
+		shaURL := agentReleaseBaseURL + "/v" + v + "/node-backend-" + arch + ".sha256"
+		sha, err := fetchReleaseSHA256(shaURL)
+		if err != nil {
+			writeJSON(w, 400, errResp("拉不到 "+arch+" 的 SHA（"+shaURL+"）："+err.Error()+"；先确认该版本已发版且资产齐全"))
+			return
+		}
+		assets[arch] = TargetAgentAsset{
+			URL:    agentReleaseBaseURL + "/v" + v + "/node-backend-" + arch,
+			SHA256: sha,
+		}
+	}
+	s.cfg.TargetAgentVersion = v
+	s.cfg.TargetAgentAssets = assets
+	if err := s.saveConfig(); err != nil {
+		s.cfg.TargetAgentVersion, s.cfg.TargetAgentAssets = oldVersion, oldAssets
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	s.audit(s.currentUser(r), "设置目标 agent 版本", v, "成功", "各节点 60 秒内拉到后自动升级（只升不降，失败自动回滚旧版）")
+	writeJSON(w, 200, okResp(map[string]any{"target_agent_version": v, "msg": "目标 agent 版本已设为 " + v + "，各节点 60 秒内拉到后自动升级"}))
 }
 
 func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
