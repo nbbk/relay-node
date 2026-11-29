@@ -1247,17 +1247,38 @@ function subLinkModeOptions(selected) {
     '<option value="relay"' + (cur === 'relay' ? ' selected' : '') + '>仅 B 中转</option>' +
     '<option value="both"' + (cur === 'both' ? ' selected' : '') + '>A 和 B 都出</option>';
 }
-// 走上游的入站汇总文案（v1.4.48）：只读汇总，不做第二处开关。
-// inbounds 是详情接口的入站列表（带 upstream 开关）；远程节点老面板
-// 没这字段时按“配了上游＝整节点走上游”算（与 agent 的老面板兜底同口径）。
+// 入站上游三档（v1.4.51）：follow＝跟随节点（默认）、custom＝自定义上游、
+// direct＝直连。老数据没 upstream_mode 时按旧 upstream 开关算：没设
+// 过／开＝跟随节点，关＝直连（与后端 normalizeUpstreamMode 同口径）。
+function inboundUpstreamMode(inb) {
+  const m = String((inb || {}).upstream_mode || '').trim();
+  if (m === 'follow' || m === 'custom' || m === 'direct') return m;
+  return (inb.upstream === undefined || !!inb.upstream) ? 'follow' : 'direct';
+}
+// 一条入站的出口文案（v1.4.51）：卡片出口行与详情汇总共用。upHost 是
+// 节点级上游地址（空＝没配）；跟随节点且节点没配上游时就是直连。
+function inboundUpstreamLabel(inb, upHost) {
+  const mode = inboundUpstreamMode(inb);
+  if (mode === 'custom') return '经自定义上游 ' + String(inb.upstream_host || '') + ':' + (inb.upstream_port || '—');
+  if (mode === 'direct') return '直连';
+  return upHost ? '经节点上游' : '直连';
+}
+// 走上游的入站汇总文案（v1.4.51）：只读汇总，不做第二处开关。
+// 跟随节点的入站只在节点配了上游时才算走上游；自定义上游的入站
+// 各自走自己的代理、与节点上游无关；直连的入站不列。upHost 为空
+// 且没有自定义入站时返回 ''（调用方整行不渲染）。
 function upstreamInboundsLabel(inbounds, upHost) {
-  if (!upHost) return '';
   const list = inbounds || [];
   if (!list.length) return '暂无入站';
-  const on = list.filter((ib) => ib.upstream === undefined ? true : !!ib.upstream);
-  if (on.length === list.length) return '全部入站（' + list.length + ' 个）';
-  if (!on.length) return '没有入站走上游';
-  return on.map((ib) => ib.inbound_tag || '').filter(Boolean).join('、');
+  const follow = list.filter((ib) => inboundUpstreamMode(ib) === 'follow');
+  const custom = list.filter((ib) => inboundUpstreamMode(ib) === 'custom');
+  const parts = [];
+  if (follow.length && upHost) {
+    parts.push(follow.length === list.length ? '全部入站（' + list.length + ' 个）' : follow.map((ib) => ib.inbound_tag || '').filter(Boolean).join('、') + ' 走节点上游');
+  }
+  custom.forEach((ib) => parts.push((ib.inbound_tag || '') + ' 走自定义上游 ' + String(ib.upstream_host || '') + ':' + (ib.upstream_port || '—')));
+  if (!parts.length) return '没有入站走上游';
+  return parts.join('；');
 }
 function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   const n = d.node || {};
@@ -1316,9 +1337,9 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<p class="muted small">' + linkModeHint + '</p>' +
     '<h3>上游 SOCKS5 代理</h3>' +
     '<div class="kv"><span>出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
-    // v1.4.48：走上游的入站汇总（只读一行，不做第二处开关）；没配上游
-    // 时整行不渲染。
-    (upHost ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
+    // v1.4.51：走上游的入站汇总（只读一行，不做第二处开关）；节点没
+    // 配上游且没有自定义上游的入站时整行不渲染。
+    ((upHost || (d.inbounds || []).some((ib) => inboundUpstreamMode(ib) === 'custom')) ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
     upstreamForm +
     '<h3>流量（本期按人合计）</h3>' +
     '<div class="kv"><span>本期上行／下行</span><b>' + esc(fmtBytes(tr.up_period || 0)) + ' ／ ' + esc(fmtBytes(tr.down_period || 0)) + '</b></div>' +
@@ -1371,13 +1392,13 @@ async function openNodeDetailModal(nodeId, nodeName) {
       const modeEl = $('#node-upstream-mode', m);
       const savedHost = String((r && r.upstream_host) || '');
       if (modeEl) modeEl.textContent = savedHost ? '经 SOCKS5 上游 ' + savedHost + ':' + r.upstream_port : '直连';
-      // v1.4.48：走上游的入站汇总行就地更新。停用上游时行隐藏；之前
-      // 没配上游（行没渲染）现在配上了，插一行；地址换了但之前已配，
-      // 按打开弹窗时拉到的入站开关重算（开关本身这次没动）。首次配上
-      // 游时后端把没设过开关的入站全开了，d.inbounds 里 nil 的开关按
-      // “走上游”算，正好是“全部入站”。
+      // v1.4.51：走上游的入站汇总行就地更新。节点上游停用且没有自定
+      // 义上游的入站时行隐藏；之前没配上游（行没渲染）现在配上了，
+      // 插一行；地址换了但之前已配，按打开弹窗时拉到的入站档位重
+      // 算（档位本身这次没动；三档迁移在 load() 时已做完）。
       const upIbEl = $('#node-upstream-inbounds', m);
-      if (!savedHost) {
+      const hasCustomUp = (d.inbounds || []).some((ib) => inboundUpstreamMode(ib) === 'custom');
+      if (!savedHost && !hasCustomUp) {
         if (upIbEl) { const row = upIbEl.closest('.kv'); if (row) row.remove(); }
       } else if (upIbEl) {
         upIbEl.textContent = upstreamInboundsLabel(d.inbounds, savedHost);
@@ -1886,10 +1907,13 @@ function wireNodeIbAddModal(m) {
   const ssPwWrap = $('#nodes-ib-ss-pw-wrap', m);
   const socksUserWrap = $('#nodes-ib-socks-user-wrap', m);
   const socksPwWrap = $('#nodes-ib-socks-pw-wrap', m);
-  // v1.4.48：走上游代理开关——节点没配上游时置灰（打不开）；新入站
-  // 默认关（后端没收到 upstream 时也写 false，两边同一口径）。
-  const upCb = $('#nodes-ib-upstream', m);
-  if (upCb) upCb.disabled = !String(currentInboundsNodeUpstreamHost || '').trim();
+  // v1.4.51：上游出口三档——跟随节点（默认）／自定义上游／直连；不
+  // 再置灰（自定义与直连都不依赖节点上游；跟随节点时节点没配上
+  // 游就是直连）。选自定义时才显示自定义地址等 4 个字段。
+  const upModeSel = $('#nodes-ib-upstream-mode', m);
+  const upCustomWrap = $('#nodes-ib-upstream-custom-wrap', m);
+  const syncUpstreamCustom = () => { if (upCustomWrap) upCustomWrap.style.display = upModeSel && upModeSel.value === 'custom' ? '' : 'none'; };
+  if (upModeSel) { syncUpstreamCustom(); onIn(m, '#nodes-ib-upstream-mode', 'change', syncUpstreamCustom); }
   if (ssMethodWrap) ssMethodWrap.style.display = 'none';
   if (ssPwWrap) ssPwWrap.style.display = 'none';
   if (socksUserWrap) socksUserWrap.style.display = 'none';
@@ -1956,12 +1980,25 @@ function wireNodeIbAddModal(m) {
       if (su) body.socks_username = su;
       body.socks_password = $('#nodes-ib-socks-password', m).value.trim() || randomPassword1401(16);
     }
-    // v1.4.48：倍率与编辑框同口径（parseTrafficMultiplier：空着＝1，
-    // 0.1–100 之外报错拦住）；走上游代理开关只在节点配了上游时提交。
+    // v1.4.51：倍率与编辑框同口径（parseTrafficMultiplier：空着＝1，
+    // 0.1–100 之外报错拦住）；上游出口三档始终提交（默认跟随节点）。
     const multAdd = parseTrafficMultiplier($('#nodes-ib-multiplier', m));
     if (multAdd == null) return;
     body.multiplier = multAdd;
-    if (currentInboundsNodeUpstreamHost && upCb) body.upstream = upCb.checked;
+    const upModeAdd = upModeSel ? upModeSel.value : 'follow';
+    body.upstream_mode = upModeAdd;
+    if (upModeAdd === 'custom') {
+      const cuHost = $('#nodes-ib-upstream-host', m).value.trim();
+      const cuPort = parseInt($('#nodes-ib-upstream-port', m).value, 10);
+      if (!cuHost) { toast('自定义上游要填上游地址', 'err'); return; }
+      if (!cuPort || cuPort < 1 || cuPort > 65535) { toast('自定义上游端口要在 1–65535 之间', 'err'); return; }
+      body.upstream_host = cuHost;
+      body.upstream_port = cuPort;
+      const cuUser = $('#nodes-ib-upstream-user', m).value.trim();
+      if (cuUser) body.upstream_username = cuUser;
+      const cuPass = $('#nodes-ib-upstream-pass', m).value;
+      if (cuPass) body.upstream_password = cuPass;
+    }
     try {
       await apiPost('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds', body);
       toast('入站已添加，节点 60 秒内应用', 'ok');
@@ -2046,10 +2083,9 @@ function renderNodeInbounds(inbounds) {
       // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
       // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
       (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
-      // v1.4.48：节点配了上游时标出口（直连／经 SOCKS5 上游）；没配上游
-      // 时不显示，免得每张卡都写直连添噪音。老数据 flag 为 undefined
-      // 时按“配了上游＝走上游”兜底（与后端迁移口径一致）。
-      (currentInboundsNodeUpstreamHost ? '<div class="kv"><span>出口</span><b>' + ((inb.upstream === undefined ? true : !!inb.upstream) ? '经 SOCKS5 上游' : '直连') + '</b></div>' : '') +
+      // v1.4.51：出口按入站上游三档显示（跟随节点／自定义地址／直连）；
+      // 跟随节点且节点没配上游时就是直连；老数据没 mode 时按旧开关兜底。
+      '<div class="kv"><span>出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -2216,11 +2252,14 @@ function ibCompositeValue(inb) {
 function openInboundEditModal(inb) {
   currentEditInboundId = inb.inbound_id;
   const proto = ibCompositeValue(inb);
-  // v1.4.48：走上游代理开关。节点没配上游时置灰（打不开）；开关值只
-  // 在节点配了上游时才提交（置灰时不写，免得把已开的开关误写回关）。
-  // 老数据 flag 为 undefined 时按“配了上游＝走上游”兜底。
-  const hasUpstream = !!String(currentInboundsNodeUpstreamHost || '').trim();
-  const upstreamChecked = inb.upstream === undefined ? hasUpstream : !!inb.upstream;
+  // v1.4.51：上游出口三档（跟随节点／自定义上游／直连），不再置灰
+  // （自定义与直连都不依赖节点上游；跟随节点时节点没配上游就是
+  // 直连）。老数据没 mode 时按旧开关兜底（见 inboundUpstreamMode）。
+  const editUpMode = inboundUpstreamMode(inb);
+  const editUpHost = String(inb.upstream_host || '');
+  const editUpPort = inb.upstream_port || '';
+  const editUpUser = String(inb.upstream_username || '');
+  const editUpHasPw = !!inb.upstream_has_password;
   const opt = (v, label) => '<option value="' + v + '"' + (v === proto ? ' selected' : '') + '>' + label + '</option>';
   const m = openModal('<h2>编辑入站</h2>' +
     '<form id="nodes-inbound-edit-form">' +
@@ -2246,7 +2285,16 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
-    '<div><label class="checkbox-row" for="nodes-ib-edit-upstream"><input id="nodes-ib-edit-upstream" type="checkbox"' + (upstreamChecked ? ' checked' : '') + (hasUpstream ? '' : ' disabled') + '><span>走上游代理 <span class="hint">' + (hasUpstream ? '开＝该入站出站走节点上游 SOCKS5，关＝直连' : '先在节点上配上游') + '</span></span></label></div>' +
+    '<div><label for="nodes-ib-edit-upstream-mode">上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
+    '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
+    '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
+    '<option value="direct"' + (editUpMode === 'direct' ? ' selected' : '') + '>直连</option></select></div>' +
+    '<div id="nodes-ib-edit-upstream-custom-wrap" style="grid-column:1/-1;' + (editUpMode === 'custom' ? '' : 'display:none') + '"><div class="form-grid">' +
+    '<div><label for="nodes-ib-edit-upstream-host">自定义上游地址 <span class="hint">必填，IP 或域名</span></label><input id="nodes-ib-edit-upstream-host" value="' + esc(editUpHost) + '" placeholder="如 203.0.113.10"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-port">自定义上游端口 <span class="hint">必填，1–65535</span></label><input id="nodes-ib-edit-upstream-port" type="number" min="1" max="65535" value="' + esc(String(editUpPort)) + '" placeholder="1080"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-user">自定义上游用户名 <span class="hint">留空不改（换地址后留空＝无账号）</span></label><input id="nodes-ib-edit-upstream-user" value="' + esc(editUpUser) + '"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-pass">自定义上游密码 <span class="hint">' + (editUpHasPw ? '已设置，留空不改；换地址后留空＝无密码' : '选填，无密码就空着') + '</span></label><input id="nodes-ib-edit-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
+    '</div></div>' +
     '<div><label for="nodes-ib-edit-enabled">启用 <span class="hint">关掉后节点 60 秒内下线该入站</span></label><select id="nodes-ib-edit-enabled"><option value="true"' + (inb.enabled ? ' selected' : '') + '>启用</option><option value="false"' + (!inb.enabled ? ' selected' : '') + '>停用</option></select></div>' +
     '</div>' +
     '<div class="error-box hidden" id="nodes-ib-edit-error" hidden></div>' +
@@ -2279,6 +2327,11 @@ function openInboundEditModal(inb) {
     if (v === 'shadowsocks' && $('#nodes-ib-edit-ss-method', m).value.indexOf('2022-') === 0) $('#nodes-ib-edit-ss-method', m).value = 'aes-256-gcm';
   };
   syncEdit();
+  // v1.4.51：上游出口选自定义时才显示自定义地址等 4 个字段。
+  const editUpModeSel = $('#nodes-ib-edit-upstream-mode', m);
+  const editUpCustomWrap = $('#nodes-ib-edit-upstream-custom-wrap', m);
+  const syncEditUpstreamCustom = () => { if (editUpCustomWrap) editUpCustomWrap.style.display = editUpModeSel && editUpModeSel.value === 'custom' ? '' : 'none'; };
+  if (editUpModeSel) onIn(m, '#nodes-ib-edit-upstream-mode', 'change', syncEditUpstreamCustom);
   wirePresetSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m);
   wireCertSniSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m); // v1.4.13：与添加表单同一套做法
   wirePresetSelect('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', m);
@@ -2310,8 +2363,22 @@ function openInboundEditModal(inb) {
     const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true' };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
-    // v1.4.48：走上游代理开关——节点没配上游时不提交（开关置灰，值不可信）。
-    if (hasUpstream) body.upstream = $('#nodes-ib-edit-upstream', m).checked;
+    // v1.4.51：上游出口三档始终提交；选自定义时地址／端口必填，
+    // 用户名／密码留空＝不改（换地址后留空＝新上游没配这项）。
+    const upModeEdit = $('#nodes-ib-edit-upstream-mode', m).value;
+    body.upstream_mode = upModeEdit;
+    if (upModeEdit === 'custom') {
+      const cuHost = $('#nodes-ib-edit-upstream-host', m).value.trim();
+      const cuPort = parseInt($('#nodes-ib-edit-upstream-port', m).value, 10);
+      if (!cuHost) { showEditInboundErr('自定义上游要填上游地址'); return; }
+      if (!cuPort || cuPort < 1 || cuPort > 65535) { showEditInboundErr('自定义上游端口要在 1–65535 之间'); return; }
+      body.upstream_host = cuHost;
+      body.upstream_port = cuPort;
+      const cuUser = $('#nodes-ib-edit-upstream-user', m).value.trim();
+      if (cuUser) body.upstream_username = cuUser;
+      const cuPass = $('#nodes-ib-edit-upstream-pass', m).value;
+      if (cuPass) body.upstream_password = cuPass;
+    }
     if (p.protocol === 'vless' && $('#nodes-ib-edit-flow', m).value.trim()) body.flow = $('#nodes-ib-edit-flow', m).value.trim();
     if (p.protocol === 'hysteria2' || p.protocol === 'tuic' || p.protocol === 'anytls' || p.protocol === 'trojan' || (p.protocol === 'vless' && p.security === 'tls')) body.domain = sni;
     if ($('#nodes-ib-edit-protocol', m).value === 'shadowsocks' || $('#nodes-ib-edit-protocol', m).value === 'ss2022') {
@@ -2672,6 +2739,15 @@ const IB_HELP = {
       '填什么：这台后端节点出站要走的上游 SOCKS5 代理：地址（IP 或域名）、端口、用户名、密码。',
       '选填：地址留空＝停用上游，节点直连；地址填了端口必填（1–65535），用户名／密码没账号就空着。',
       '建议：配上后 TCP 和 UDP 都走该代理；HY2／TUIC 的 UDP 要商家那台代理支持才通，不支持就不通。只改端口时密码留空＝不改；换了地址后用户名／密码留空表示新上游无账号／无密码，旧凭证不带过去；同地址下想去掉密码，先把地址清空停用、保存，再重新填地址（不填密码）。改完节点 60 秒内应用。',
+    ],
+  },
+  // 入站上游出口（v1.4.51）：每个入站一个上游选择，三档。
+  'inbound-upstream': {
+    title: '入站上游出口',
+    body: () => [
+      '填什么：这条入站出站走哪个上游：跟随节点、自定义上游、直连，三选一。',
+      '必填，默认“跟随节点”。',
+      '建议：跟随节点＝走节点上配的那个上游，节点没配上游时就是直连；自定义上游＝这入站自己填一套地址／端口／用户名／密码（地址必填、端口 1–65535、用户名／密码没账号就空着），与节点上配的上游无关；直连＝这入站永远不走代理。代理挂了这入站就全断，不自动回直连。改完节点 60 秒内应用。',
     ],
   },
   // 公告字段（v1.4.29）：与登录页公告同款纯文本校验（标题 1–60 字、

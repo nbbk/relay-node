@@ -251,6 +251,31 @@ func validateInbound(in NodeInbound) string {
 			return msg
 		}
 	}
+	// 上游选择（v1.4.51）：档位只能是三档；选自定义时地址必填、
+	// 端口 1–65535、用户名／密码有长度上限（与节点级上游同款）。
+	switch in.UpstreamMode {
+	case "", "follow", "custom", "direct":
+	default:
+		return "上游选择不对：只能是跟随节点、自定义上游、直连"
+	}
+	if in.UpstreamMode == "custom" {
+		h := strings.TrimSpace(in.UpstreamHost)
+		if h == "" {
+			return "自定义上游要填上游地址"
+		}
+		if !validIPOrDomain(h) {
+			return "自定义上游地址不对：填 IP 或域名"
+		}
+		if in.UpstreamPort < 1 || in.UpstreamPort > 65535 {
+			return "自定义上游端口要在 1–65535 之间"
+		}
+		if len(in.UpstreamUsername) > 128 {
+			return "自定义上游用户名最多 128 个字"
+		}
+		if len(in.UpstreamPassword) > 256 {
+			return "自定义上游密码最多 256 个字"
+		}
+	}
 	return ""
 }
 
@@ -298,9 +323,12 @@ func validateInboundList(inbounds []NodeInbound) string {
 
 // ---------- 视图：私钥绝不进管理接口 ----------
 
-// sanitizedInbound 入站的管理接口视图：私钥去掉，其余字段原样。
+// sanitizedInbound 入站的管理接口视图：私钥去掉，自定义上游密码只
+// 回有没有（upstream_has_password），其余字段原样。
 func sanitizedInbound(in NodeInbound) NodeInbound {
 	in.RealityPrivateKey = ""
+	in.UpstreamHasPassword = in.UpstreamPassword != ""
+	in.UpstreamPassword = ""
 	return in
 }
 
@@ -524,8 +552,21 @@ type inboundRequest struct {
 	SocksPassword      string  `json:"socks_password"`
 	Multiplier         float64 `json:"multiplier"`
 	// Upstream 走上游代理（v1.4.48）：指针，nil＝没带这个字段＝不改；
-	// 新建时没带＝默认关（applyInboundRequest 的 isNew 分支写 false）。
+	// 新建时没带＝默认跟随节点（v1.4.51 改）。v1.4.51 起主字段是
+	// UpstreamMode（三档），这个 bool 只留给老客户端／老前端兼容：
+	// 没带 upstream_mode 但带了 upstream 时按它推导档位（true→
+	// follow，false→direct）。
 	Upstream           *bool   `json:"upstream,omitempty"`
+	// UpstreamMode 上游选择（v1.4.51）：follow＝跟随节点、custom＝
+	// 自定义上游、direct＝直连；空串＝没带＝不改（新建默认 follow）。
+	UpstreamMode       string  `json:"upstream_mode,omitempty"`
+	// 自定义上游（v1.4.51，mode=custom 时用）：地址、端口、用户名、
+	// 密码。密码留空＝不改（地址换了后留空＝新上游没密码，旧凭证
+	// 不带过去，与节点级上游同款）。
+	UpstreamHost       string  `json:"upstream_host,omitempty"`
+	UpstreamPort       int     `json:"upstream_port,omitempty"`
+	UpstreamUsername   string  `json:"upstream_username,omitempty"`
+	UpstreamPassword   string  `json:"upstream_password,omitempty"`
 	Enabled            *bool   `json:"enabled"`
 }
 
@@ -585,8 +626,52 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 	if req.Multiplier != 0 {
 		in.Multiplier = req.Multiplier
 	}
-	if req.Upstream != nil {
-		in.Upstream = req.Upstream
+	// 上游选择（v1.4.51）：三档。upstream_mode 没带时，老 bool 有带
+	// 就按它推导（true→follow，false→direct）；都没带＝不改。
+	// custom 时地址／端口／用户名按“带了就写”；密码留空＝不改，
+	// 换了地址后留空＝新上游没密码（旧凭证不带过去，与节点级上
+	// 游同款）；切到 follow／direct 时自定义字段全清（不留过期
+	// 凭证）。编辑时地址留空＝不改（与 SNI 等字段同款“留空不改”）。
+	if req.UpstreamMode != "" {
+		mode := strings.TrimSpace(req.UpstreamMode)
+		if mode == "custom" {
+			newHost := strings.TrimSpace(req.UpstreamHost)
+			hostChanged := newHost != "" && newHost != strings.TrimSpace(in.UpstreamHost)
+			if newHost != "" {
+				in.UpstreamHost = newHost
+			}
+			if req.UpstreamPort != 0 {
+				in.UpstreamPort = req.UpstreamPort
+			}
+			if hostChanged {
+				in.UpstreamUsername = strings.TrimSpace(req.UpstreamUsername)
+				in.UpstreamPassword = req.UpstreamPassword
+			} else {
+				if strings.TrimSpace(req.UpstreamUsername) != "" {
+					in.UpstreamUsername = strings.TrimSpace(req.UpstreamUsername)
+				}
+				if req.UpstreamPassword != "" {
+					in.UpstreamPassword = req.UpstreamPassword
+				}
+			}
+			in.UpstreamMode = "custom"
+		} else {
+			in.UpstreamMode = mode
+			in.UpstreamHost = ""
+			in.UpstreamPort = 0
+			in.UpstreamUsername = ""
+			in.UpstreamPassword = ""
+		}
+	} else if req.Upstream != nil {
+		if *req.Upstream {
+			in.UpstreamMode = "follow"
+		} else {
+			in.UpstreamMode = "direct"
+		}
+		in.UpstreamHost = ""
+		in.UpstreamPort = 0
+		in.UpstreamUsername = ""
+		in.UpstreamPassword = ""
 	}
 	if req.Enabled != nil {
 		in.Enabled = *req.Enabled
@@ -595,11 +680,9 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 		if in.Multiplier == 0 {
 			in.Multiplier = 1
 		}
-		if in.Upstream == nil {
-			// v1.4.48：新入站默认关（直连），不开上游。显式写
-			// false，不留 nil，免得 agent 的老面板 fallback 把它
-			// 算成“没设过”整节点走上游。
-			in.Upstream = boolPtr(false)
+		if in.UpstreamMode == "" {
+			// v1.4.51：新入站默认跟随节点（节点没配上游时就是直连）。
+			in.UpstreamMode = "follow"
 		}
 		if strings.TrimSpace(in.Listen) == "" {
 			in.Listen = "0.0.0.0"
@@ -637,6 +720,9 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 			in.SocksPassword = randomPassword(16)
 		}
 	}
+	// 归一化：非法值→follow，非 custom 清字段，老开关同步成
+	// mode==follow（新建与编辑都走这里，下发文档里的老开关永不为 nil）。
+	normalizeUpstreamMode(in)
 }
 
 // handleNodeInboundsCreate POST /api/v1/nodes/{id}/inbounds：添加入站。

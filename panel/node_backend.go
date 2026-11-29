@@ -156,16 +156,59 @@ type NodeInbound struct {
 	Limits             string  `json:"limits,omitempty"`
 	Multiplier         float64 `json:"multiplier"`
 	// Upstream 走上游代理（v1.4.48）：按入站选出口。true＝该入站出站
-	// 走节点上游 SOCKS5，false＝直连；nil＝从没设过（老数据）——
-	// 读出来是 nil 时 load() 里按“节点配了上游就全开”迁移（保持
-	// 1.4.46 整节点走上游的行为），新入站新建时显式写 false。
+	// 走节点上游 SOCKS5，false＝直连；nil＝从没设过（老数据）。
+	// v1.4.51 起是新三档 UpstreamMode 的老兼容影子：follow→true、
+	// custom／direct→false，归一化由 normalizeUpstreamMode 维护；
+	// 老 agent 0.1.12 只读它，新 agent 读 UpstreamMode＋自定义字段。
 	Upstream           *bool   `json:"upstream,omitempty"`
+	// UpstreamMode 上游选择（v1.4.51）：follow＝跟随节点（默认，走节点上
+	// 配的那个上游；节点没配上游时就是直连）、custom＝自定义上游（这
+	// 个入站自己填一套）、direct＝直连。空串＝老数据，load() 里按旧
+	// Upstream 开关迁移（nil／true→follow，false→direct）。
+	UpstreamMode       string  `json:"upstream_mode,omitempty"`
+	// 自定义上游（v1.4.51，UpstreamMode=custom 时用；其余模式下清空，
+	// 不留过期凭证）。密码下发给 agent 时原样进文档，管理接口视图里
+	// 只回 UpstreamHasPassword（见 sanitizedInbound）。
+	UpstreamHost       string  `json:"upstream_host,omitempty"`
+	UpstreamPort       int     `json:"upstream_port,omitempty"`
+	UpstreamUsername   string  `json:"upstream_username,omitempty"`
+	UpstreamPassword   string  `json:"upstream_password,omitempty"`
+	// UpstreamHasPassword 入站是否已设自定义上游密码（v1.4.51）。
+	// 只在管理接口视图里算（sanitizedInbound），不落盘、不下发——
+	// agent 读的是 UpstreamPassword 本身。
+	UpstreamHasPassword bool   `json:"upstream_has_password,omitempty"`
 	Enabled            bool    `json:"enabled"`
 }
 
 // boolPtr is a *bool literal helper（v1.4.48）：新入站与默认三件套
 // 写显式的 false，迁移写显式的 true。
 func boolPtr(b bool) *bool { return &b }
+
+// normalizeUpstreamMode 归一化一条入站的上游选择（v1.4.51）：
+// 空串／非法值→follow（老数据按旧 Upstream 开关迁移：nil／true→
+// follow，false→direct）；非 custom 模式清空自定义字段（不留过期
+// 凭证）；最后把老 Upstream 开关同步成 mode==follow，供老 agent
+// 0.1.12 的文档兼容用。只改内存，落盘走调用方的 saveLocked。
+func normalizeUpstreamMode(in *NodeInbound) {
+	switch in.UpstreamMode {
+	case "follow", "custom", "direct":
+	case "":
+		if in.Upstream != nil && !*in.Upstream {
+			in.UpstreamMode = "direct"
+		} else {
+			in.UpstreamMode = "follow"
+		}
+	default:
+		in.UpstreamMode = "follow"
+	}
+	if in.UpstreamMode != "custom" {
+		in.UpstreamHost = ""
+		in.UpstreamPort = 0
+		in.UpstreamUsername = ""
+		in.UpstreamPassword = ""
+	}
+	in.Upstream = boolPtr(in.UpstreamMode == "follow")
+}
 
 // ---------- §4.4 RelayRoute（中转路由） ----------
 
@@ -263,18 +306,20 @@ func (n *nodeBackendStore) load() {
 	if d.NodeCerts == nil {
 		d.NodeCerts = []NodeCert{}
 	}
-	// v1.4.48 迁移：上游按入站选。老数据入站里没有 upstream 字段
-	// （nil），节点配了上游时默认全开——保持 1.4.46“配了上游就整
-	// 节点走上游”的行为；已显式关掉（false）的不动。只改内存，
+	// v1.4.51 迁移：入站上游三档。老数据没有 upstream_mode（""），
+	// 按旧 Upstream 开关迁移：没设过（nil）或开（true）→跟随节点，
+	// 关（false）→直连；新入站建完就有档位，不用再迁。只改内存，
 	// 下次 saveLocked 时自然落盘；崩溃丢了也无妨，下次加载重算。
+	// 1.4.48 那段“节点配了上游就全开”已并进这里（nil→跟随节点；
+	// 节点没配上游时跟随节点＝直连，与 1.4.46 整节点走上游的行
+	// 为一致）；normalizeUpstreamMode 顺手把老 Upstream 开关同
+	// 步成 mode==follow。
 	for _, node := range d.Nodes {
-		if node == nil || node.UpstreamHost == "" {
+		if node == nil {
 			continue
 		}
 		for i := range node.Inbounds {
-			if node.Inbounds[i].Upstream == nil {
-				node.Inbounds[i].Upstream = boolPtr(true)
-			}
+			normalizeUpstreamMode(&node.Inbounds[i])
 		}
 	}
 	n.data = d
@@ -621,6 +666,12 @@ func (n *nodeBackendStore) configDocOf(node *BackendNode, users []NodeConfigUser
 	// 续签换证书不用改入站）。
 	out := make([]NodeInbound, len(inbounds))
 	copy(out, inbounds)
+	// v1.4.51：下发前归一化上游三档——老数据入站没有 upstream_mode
+	// 时这里补上（跟随节点／直连），老 Upstream 开关同步成
+	// mode==follow，供老 agent 0.1.12 按旧口径读。
+	for i := range out {
+		normalizeUpstreamMode(&out[i])
+	}
 	now := time.Now()
 	certs := []nodeCertDoc{}
 	seen := map[int64]bool{}
@@ -1038,7 +1089,6 @@ func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
 	// 换了地址：留空＝新上游没配这项，旧凭证不带过去。
 	changed := hostChanged || req.Port != node.UpstreamPort ||
 		newUsername != node.UpstreamUsername || newPassword != node.UpstreamPassword
-	hadUpstream := node.UpstreamHost != ""
 	node.UpstreamHost = host
 	if host == "" {
 		node.UpstreamPort = 0
@@ -1047,17 +1097,14 @@ func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
 	}
 	node.UpstreamUsername = newUsername
 	node.UpstreamPassword = newPassword
-	// v1.4.48：上游从“没配”变“配了”时，现有入站里从没设过开关的
-	// （nil）默认全开——与 load() 启动迁移同一口径，保持 1.4.46
-	// 行为；已显式关掉（false）的不动。停用上游时开关不动，下次
-	// 再配上游时重新全开没设过的。host 新配上时 hostChanged 一定
-	// 为真，changed 已含这一次，ConfigVersion 照常 bump。
-	if host != "" && !hadUpstream {
-		for i := range node.Inbounds {
-			if node.Inbounds[i].Upstream == nil {
-				node.Inbounds[i].Upstream = boolPtr(true)
-			}
-		}
+	// v1.4.51：入站上游三档已有 mode 字段，load() 启动时已迁移完；
+	// 这里只做防御性归一化（万一有没经过 load() 的老记录）。节点
+	// 上游新配／停用不改任何入站的档位：跟随节点的入站本来就走
+	// 它，没配时跟随节点＝直连；自定义／直连的入站本来就不走它。
+	// （1.4.48 那段“新配上游时没设过的开关全开”已由 load() 的
+	// 三档迁移替代，不再需要。）
+	for i := range node.Inbounds {
+		normalizeUpstreamMode(&node.Inbounds[i])
 	}
 	if changed {
 		s.nodes.bumpNodeConfigVersionLocked(node)

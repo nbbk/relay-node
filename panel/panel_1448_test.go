@@ -1,18 +1,25 @@
 package main
 
 // v1.4.48：上游按入站选＋添加入站表单补倍率＋节点详情弹窗裁切修。
+// v1.4.51 改口径：开关改成上游三档（跟随节点／自定义上游／直连），
+// 本文件三处测试随之改——迁移按旧开关推导档位（nil／true→跟随节
+// 点，false→直连；没配上游的节点也迁，不再留 nil）、新建默认跟
+// 随节点、前端静态断言改成新三档字段。三档本身的覆盖见
+// panel_1451_test.go。
 //
 // 覆盖：
-//   - 启动迁移 load()：老数据入站没 upstream 字段（nil），节点配了
-//     上游时默认全开（保持 1.4.46 整节点走上游）；已显式关（false）
-//     的不动；没配上游的节点不动。
-//   - PUT /upstream 首次配上游时同步：nil 的全开，显式 false 的不动；
-//     换地址时开关不动；停用时开关不动。
-//   - 入站增改：新建默认关（显式 false）；PUT 带 upstream 改开关，
-//     不带不改；列表回包带 upstream_host；配置文档下发 flag。
-//   - 前端静态：编辑框开关、添加表单开关＋倍率、卡片出口行、详情
-//     汇总行＋保存后就地更新；style.css .modal-body 恒留滚动条位。
-//   - 版本断言 1.4.48。
+//   - 启动迁移 load()：老数据入站没 upstream_mode 时按旧开关迁移
+//     （nil／true→跟随节点，false→直连）；没配上游的节点也迁
+//     （跟随节点＝直连）；迁移只改内存。
+//   - PUT /upstream 首次配上游时同步：没档位的入站归一化成跟随节
+//     点，显式直连的不动；换地址／停用时档位不动。
+//   - 入站增改：新建默认跟随节点（显式 follow，flag true）；老
+//     bool 兼容（PUT upstream=true→follow、false→direct，不带
+//     不改）；列表回包带 upstream_host；配置文档下发 flag。
+//   - 前端静态：编辑框／添加表单的三档 select＋自定义字段、卡片
+//     出口行、详情汇总行＋保存后就地更新；style.css .modal-body
+//     恒留滚动条位。
+//   - 版本断言 1.4.51。
 
 import (
 	"encoding/json"
@@ -22,20 +29,20 @@ import (
 )
 
 func TestVersion1448(t *testing.T) {
-	if Version != "1.4.50" {
-		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
+	if Version != "1.4.51" {
+		t.Fatalf("Version 应为 1.4.51，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.50" {
-		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.51" {
+		t.Fatalf("VERSION 文件应为 1.4.51，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
 // TestUpstreamPerInboundMigration1448：老 nodes.json（入站没有
-// upstream 字段）加载后按节点有没有上游迁移。
+// upstream_mode）加载后按旧开关迁移成档位（v1.4.51 口径）。
 func TestUpstreamPerInboundMigration1448(t *testing.T) {
 	s := newTestServer1400(t)
 	old := `{"next_node_id": 10, "next_inbound_id": 10, "nodes": [
@@ -54,7 +61,7 @@ func TestUpstreamPerInboundMigration1448(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.nodes.load()
-	flag := func(nodeID int64, tag string) *bool {
+	flag := func(nodeID int64, tag string) (string, *bool) {
 		t.Helper()
 		s.nodes.mu.Lock()
 		defer s.nodes.mu.Unlock()
@@ -64,22 +71,23 @@ func TestUpstreamPerInboundMigration1448(t *testing.T) {
 		}
 		for _, ib := range n.Inbounds {
 			if ib.InboundTag == tag {
-				return ib.Upstream
+				return ib.UpstreamMode, ib.Upstream
 			}
 		}
 		t.Fatalf("节点 %d 没有入站 %s", nodeID, tag)
-		return nil
+		return "", nil
 	}
-	// 有上游的节点：没设过的全开，显式关的不动。
-	if f := flag(1, "reality-443"); f == nil || !*f {
-		t.Fatalf("有上游节点的 reality-443 应迁移成 true，实际 %v", f)
+	// 有上游的节点：没设过的→跟随节点（flag true），显式关的→直连。
+	if mode, f := flag(1, "reality-443"); mode != "follow" || f == nil || !*f {
+		t.Fatalf("有上游节点的 reality-443 应迁移成 follow/true，实际 mode=%q flag=%v", mode, f)
 	}
-	if f := flag(1, "xhttp-443"); f == nil || *f {
-		t.Fatalf("显式关掉的 xhttp-443 迁移后应仍是 false，实际 %v", f)
+	if mode, f := flag(1, "xhttp-443"); mode != "direct" || f == nil || *f {
+		t.Fatalf("显式关掉的 xhttp-443 迁移后应是 direct/false，实际 mode=%q flag=%v", mode, f)
 	}
-	// 没配上游的节点：不动，仍是 nil。
-	if f := flag(2, "reality-443"); f != nil {
-		t.Fatalf("无上游节点的 reality-443 应仍是 nil，实际 %v", *f)
+	// 没配上游的节点：也迁——nil→跟随节点（flag true），跟随节点
+	// 没配上游时就是直连，行为与以前一样，只是不再留 nil。
+	if mode, f := flag(2, "reality-443"); mode != "follow" || f == nil || !*f {
+		t.Fatalf("无上游节点的 reality-443 应迁移成 follow/true，实际 mode=%q flag=%v", mode, f)
 	}
 	// 迁移只改内存：落盘前 nodes.json 里仍没有迁移写进去的 true
 	// （夹具里 xhttp-443 那个显式 false 是原样写的，不算）。
@@ -114,11 +122,11 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 		return code, respMap1400(t, resp)
 	}
 
-	// 新建入站不带 upstream：默认关（显式 false），回包里看得到。
+	// 新建入站不带 upstream_mode：默认跟随节点（flag true），回包里看得到。
 	ibID, created := createInbound1401(t, h, cookie, id,
 		`{"inbound_tag":"ss-8388","protocol":"shadowsocks","transport":"tcp","security":"none","port":8388,"ss_method":"aes-256-gcm"}`)
-	if created["upstream"] != false {
-		t.Fatalf("新建入站 upstream 应为 false，实际 %v", created["upstream"])
+	if created["upstream"] != true || created["upstream_mode"] != "follow" {
+		t.Fatalf("新建入站应默认 follow/true，实际 upstream=%v mode=%v", created["upstream"], created["upstream_mode"])
 	}
 
 	// 列表回包带 upstream_host（没配上游时为空串）。
@@ -130,25 +138,26 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 		t.Fatalf("没配上游时 upstream_host 应为空串，实际 %v", list["upstream_host"])
 	}
 
-	// PUT 带 upstream=true：开关打开；不带 upstream：不动；再 PUT false：关掉。
+	// PUT 带 upstream=true：老 bool 兼容成 follow；不带 upstream：不动；
+	// 再 PUT false：老 bool 兼容成 direct。档位与老开关同步。
 	if code, m := put(base+"/inbounds/"+itoa1400(ibID), `{"upstream":true}`); code != 200 {
 		t.Fatalf("PUT upstream=true 应 200，实际 %d：%v", code, m)
-	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != true {
-		t.Fatalf("PUT 后 upstream 应为 true，实际 %v", in["upstream"])
+	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != true || in["upstream_mode"] != "follow" {
+		t.Fatalf("PUT 后应为 follow/true，实际 %v", in)
 	}
 	if code, m := put(base+"/inbounds/"+itoa1400(ibID), `{"port":8388}`); code != 200 {
 		t.Fatalf("PUT 不带 upstream 应 200，实际 %d：%v", code, m)
-	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != true {
-		t.Fatalf("PUT 不带 upstream 时开关不应变，实际 %v", in["upstream"])
+	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != true || in["upstream_mode"] != "follow" {
+		t.Fatalf("PUT 不带 upstream 时档位不应变，实际 %v", in)
 	}
 	if code, m := put(base+"/inbounds/"+itoa1400(ibID), `{"upstream":false}`); code != 200 {
 		t.Fatalf("PUT upstream=false 应 200，实际 %d：%v", code, m)
-	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != false {
-		t.Fatalf("PUT 后 upstream 应为 false，实际 %v", in["upstream"])
+	} else if in, _ := m["inbound"].(map[string]any); in["upstream"] != false || in["upstream_mode"] != "direct" {
+		t.Fatalf("PUT 后应为 direct/false，实际 %v", in)
 	}
 
-	// 首次配上游的同步：直接往库里放两条入站（一条 nil、一条显式
-	// false），PUT /upstream 后 nil 的全开、false 的不动。
+	// 首次配上游的同步：直接往库里放两条入站（一条没档位、一条显式
+	// 直连），PUT /upstream 后没档位的归一化成跟随节点、直连的不动。
 	s.nodes.mu.Lock()
 	n := s.nodes.getNode(id)
 	n.Inbounds = []NodeInbound{
@@ -173,10 +182,10 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 	}
 	s.nodes.mu.Unlock()
 	if fNil == nil || !*fNil {
-		t.Fatalf("首次配上游后 nil 的 reality-443 应全开成 true，实际 %v", fNil)
+		t.Fatalf("首次配上游后没档位的 reality-443 应归一化成 true，实际 %v", fNil)
 	}
 	if fFalse == nil || *fFalse {
-		t.Fatalf("首次配上游后显式 false 的 ss-8388 应仍是 false，实际 %v", fFalse)
+		t.Fatalf("首次配上游后显式直连的 ss-8388 应仍是 false，实际 %v", fFalse)
 	}
 
 	// 列表回包的 upstream_host 跟着变；配置文档下发 flag。
@@ -221,7 +230,8 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 		}
 	}
 	s.nodes.mu.Unlock()
-	// 停用上游：开关不动。
+	// 停用上游：档位不动（跟随节点的入站仍是跟随节点，只是节点没配
+	// 上游时跟随节点＝直连）。
 	if code, _ := put(base+"/upstream", `{"upstream_host":""}`); code != 200 {
 		t.Fatalf("停用上游应 200，实际 %d", code)
 	}
@@ -236,7 +246,7 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 }
 
 // TestUpstreamPerInboundFrontend1448：前端静态断言——编辑框／添加表单
-// 的开关、添加表单的倍率、卡片出口行、详情汇总行、弹窗滚动条占位。
+// 的三档 select＋自定义字段、卡片出口行、详情汇总行、弹窗滚动条占位。
 func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 	aj, err := os.ReadFile("web/app.js")
 	if err != nil {
@@ -244,23 +254,29 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 	}
 	js := string(aj)
 	for _, want := range []string{
-		`id="nodes-ib-edit-upstream"`,
-		`先在节点上配上游`,
-		`走上游代理`,
+		`id="nodes-ib-edit-upstream-mode"`,
+		`id="nodes-ib-edit-upstream-host"`,
+		`id="nodes-ib-edit-upstream-port"`,
+		`id="nodes-ib-edit-upstream-pass"`,
+		`inboundUpstreamMode`,
+		`inboundUpstreamLabel`,
+		`经自定义上游`,
 		`currentInboundsNodeUpstreamHost`,
 		`upstreamInboundsLabel`,
 		`id="node-upstream-inbounds"`,
 		`走上游的入站`,
 		`全部入站（`,
 		`没有入站走上游`,
-		`if (hasUpstream) body.upstream`,
+		`body.upstream_mode`,
 		`<span>出口</span>`,
 		`经 SOCKS5 上游`,
 		`parseTrafficMultiplier($('#nodes-ib-multiplier'`,
-		`body.upstream = upCb.checked`,
+		`body.upstream_mode = upModeAdd`,
+		`body.upstream_mode = upModeEdit`,
+		`'inbound-upstream'`,
 	} {
 		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 缺 1.4.49 前端：%s", want)
+			t.Fatalf("app.js 缺 1.4.51 前端：%s", want)
 		}
 	}
 	ih, err := os.ReadFile("web/index.html")
@@ -270,10 +286,13 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 	html := string(ih)
 	for _, want := range []string{
 		`id="nodes-ib-multiplier"`,
-		`id="nodes-ib-upstream"`,
+		`id="nodes-ib-upstream-mode"`,
+		`id="nodes-ib-upstream-host"`,
+		`id="nodes-ib-upstream-port"`,
+		`id="nodes-ib-upstream-pass"`,
 	} {
 		if !strings.Contains(html, want) {
-			t.Fatalf("index.html 缺 1.4.49 添加表单字段：%s", want)
+			t.Fatalf("index.html 缺 1.4.51 添加表单字段：%s", want)
 		}
 	}
 	css, err := os.ReadFile("web/style.css")

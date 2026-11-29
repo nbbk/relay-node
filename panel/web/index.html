@@ -297,7 +297,13 @@
               <div id="nodes-ib-socks-user-wrap"><label for="nodes-ib-socks-username">SOCKS5 用户名<button type="button" class="ib-help-btn" data-ib-help="socks-username" aria-label="SOCKS5 用户名填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-username" placeholder="如 user1"></div>
               <div id="nodes-ib-socks-pw-wrap"><label for="nodes-ib-socks-password">SOCKS5 密码 <span class="hint">留空自动生成 16 位随机密码</span><button type="button" class="ib-help-btn" data-ib-help="socks-password" aria-label="SOCKS5 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-password" placeholder="留空自动生成"></div>
               <div><label for="nodes-ib-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-multiplier" type="number" min="0.1" max="100" step="0.1" value="1"></div>
-              <div><label class="checkbox-row" for="nodes-ib-upstream"><input id="nodes-ib-upstream" type="checkbox"><span>走上游代理 <span class="hint">开＝该入站出站走节点上游 SOCKS5，关＝直连；节点没配上游时不可选</span></span></label></div>
+              <div><label for="nodes-ib-upstream-mode">上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-upstream-mode"><option value="follow" selected>跟随节点（默认）</option><option value="custom">自定义上游</option><option value="direct">直连</option></select></div>
+              <div id="nodes-ib-upstream-custom-wrap" style="grid-column:1/-1;display:none"><div class="form-grid">
+              <div><label for="nodes-ib-upstream-host">自定义上游地址 <span class="hint">必填，IP 或域名</span></label><input id="nodes-ib-upstream-host" placeholder="如 203.0.113.10"></div>
+              <div><label for="nodes-ib-upstream-port">自定义上游端口 <span class="hint">必填，1–65535</span></label><input id="nodes-ib-upstream-port" type="number" min="1" max="65535" placeholder="1080"></div>
+              <div><label for="nodes-ib-upstream-user">自定义上游用户名 <span class="hint">选填，无账号就空着</span></label><input id="nodes-ib-upstream-user" placeholder="无账号就空着"></div>
+              <div><label for="nodes-ib-upstream-pass">自定义上游密码 <span class="hint">选填，无密码就空着</span></label><input id="nodes-ib-upstream-pass" type="password" autocomplete="new-password" placeholder="无密码就空着"></div>
+              </div></div>
             </div>
             <p class="muted" id="nodes-ib-cert-hint"></p>
             <div class="btn-row"><button class="btn" type="submit">添加入站</button></div>
@@ -1265,8 +1271,8 @@
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-upstream" aria-labelledby="tut-tab-upstream" hidden>
             <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>
-            <p><b>按入站选：</b>每个入站编辑框里有“走上游代理”开关，默认关 = 直连；节点配了上游后，打开开关的入站才走代理，其余入站仍走落地 IP。入站卡片上显示出口（开 = “经 SOCKS5 上游”，关 = “直连”）。已有配了上游的节点，现有入站默认全开，新加的入站默认关；节点没配上游时开关置灰。</p>
-            <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传）。</p>
+            <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示出口（跟随节点时显示“经节点上游”或“直连”，自定义时显示“经自定义上游 地址:端口”）；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
+            <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传，自定义上游的密码也一样）。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 2.10 节。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-traffic" aria-labelledby="tut-tab-traffic" hidden>
