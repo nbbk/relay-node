@@ -2,6 +2,13 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.46 更新
+
+- 后端节点上游 SOCKS5 代理（用户 2026-11-29 09:00–09:02 定：节点出口走住宅 SOCKS5，TCP 和 UDP 都走）：节点详情弹窗加“上游 SOCKS5 代理”一节（地址／端口／用户名／密码＋保存按钮），配上后该节点全部出站流量（TCP＋UDP）经该代理出去；详情显示出口方式（直连，或“经 SOCKS5 上游 host:port”）。后端：`BackendNode` 加 `upstream_host`／`upstream_port`／`upstream_username`／`upstream_password`（明文存 `nodes.json`，与 SS／SOCKS5 入站密码同款口径，不另加密；列表／详情接口不返回密码，只给 `upstream_has_password`）；下发文档加 `upstream` 对象（`{"host","port","username","password"}`），只在配了上游时下发，无上游不下发、老 agent 忽略未知字段；新接口 `PUT /api/v1/nodes/{id}/upstream`（地址留空＝停用、4 个字段全清；地址非空时须是 IP 或域名、端口 1–65535；用户名／密码留空时地址没换＝不改、换了地址＝新上游没配这项；有变化就 bump 节点 `ConfigVersion`，入站编辑同款）；远程节点详情只显示出口方式、不给改（须到远程面板上改）。提示文案写清“TCP/UDP 均走该代理；HY2/TUIC 需商家支持 UDP，否则不通”。
+- 备份／恢复补后端节点库：整机备份／导出之前根本没含 `nodes.json`（节点、入站、路由、证书引用、上游都在里面，恢复后全丢），本版起 `exportData` 带 `backend_nodes` 原文、恢复时整体写回并重载（先校验形状，坏文件不顶掉现有库；老备份没有这一项时不动）。注意：备份里因此含上游代理密码明文（与 `nodes.json` 里 SS／SOCKS5 入站密码同款口径）；证书文件本身不在备份里，恢复后证书引用可能悬空（读不到文件时下发跳过该 TLS 入站，与证书文件丢失同款）。
+- 测试：新增 Go panel_1446_test.go（版本断言 TestVersion1446＋上游接口校验／持久化／bump／密码不外泄／留空语义／停用＋下发口径＋备份／恢复＋前端静态断言，5 项）与 jsdom test-1446.js（34 项：静态 7 项、启动 3 项、详情回填 5 项、保存 5 项、停用 4 项、前端校验 3 项、接口失败 3 项、没配上游 2 项、远程节点 2 项）；写死版本号的 Go 断言 65 处与 jsdom 断言／mock 64 处一并升到 1.4.46（含 `.reg-206/` 冻结副本）；历史注释、test-1445.js 的 tag 前缀与失败提示语里的旧版本号不动。沙箱没有外网 SOCKS5 可连，真机端到端（节点出站真走代理）须升完真机验，不要把这版写成“已验证通过”。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；升完在节点详情里配上游，配上后节点 60 秒内改走代理。
+
 ### v1.4.45 更新
 
 - 浏览器自动填充真修（用户 2026-11-28 22:53–22:58 真机复验 1.4.44：8 项里 7 项过了，只有自动填充两面都没过）：1.4.44 只给两个文本框加 `autocomplete="off"`，Chrome 根本不认——密码栏仍按 current-password 配对填已保存凭据。根因是 Chrome 在表单里遇到 `type="password"` 就按登录表单配对：登记表单里地址栏（`#central-url`）是令牌密码框（`#central-token`）前面最近的文本框，被当成“用户名”填了 nianba，令牌栏被填了保存的密码（14 个圆点）；备份搜索框（`#sched-backup-search`）是无表单页里离旧口令框（`#rb-old-passphrase`，当时是 `current-password`）最近的可见文本框，同样被配对填了 nianba。修法：全站非登录密码栏一律 `autocomplete="new-password"`（Chrome 认的“不要填已保存密码”信号，配对随之断开）——登记令牌栏、更换令牌弹窗令牌栏、17 个 DNS 令牌／密钥栏、TG 令牌栏、旧口令框、恢复备份口令框、新建／重置／编辑订阅用户密码栏；登录表单（`username`／`current-password`）、改密表单（`current-password`＋`new-password`）、关二次验证密码框不动；两个文本框的 `autocomplete="off"` 留着（只作弱提示，真正防填靠密码栏）。全站 `current-password` 只剩登录密码、改密旧密码、关二次验证密码 3 处。

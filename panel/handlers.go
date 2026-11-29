@@ -212,6 +212,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/nodes/{id}", s.requireAuth(s.handleNodesDelete))
 	// 轻量节点后端（v1.4.25）：订阅链接模式 direct／relay／both（会话认证）。
 	mux.HandleFunc("PUT /api/v1/nodes/{id}/link-mode", s.requireAuth(s.handleNodeLinkMode))
+	// 轻量节点后端（v1.4.46）：上游 SOCKS5 代理（会话认证）。
+	mux.HandleFunc("PUT /api/v1/nodes/{id}/upstream", s.requireAuth(s.handleNodeUpstream))
 	mux.HandleFunc("POST /api/v1/nodes/{id}/join-token", s.requireAuth(s.handleNodesRegenJoinToken))
 	mux.HandleFunc("POST /api/v1/node-backend/join", s.handleNodeBackendJoin)
 	// 轻量节点后端（v1.4.1，切片 2）：入站模板（会话认证）。

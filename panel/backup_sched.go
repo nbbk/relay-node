@@ -584,6 +584,22 @@ func (s *Server) exportData() map[string]any {
 	if b, err := os.ReadFile(s.nodesFilePath()); err == nil {
 		out["nodes_txt"] = string(b)
 	}
+	// 后端节点库（v1.4.46）：$PANEL_HOME/nodes.json 整体跟走（节点、
+	// 入站、路由、证书引用、上游代理 4 个字段都在里面；之前整机备
+	// 份／导出根本没含它，恢复后节点全丢）。与 user_traffic.json 同款
+	// 原文口径：先校验能解析成节点库形状再写出，坏文件不进备份。
+	// 注意：备份里因此含上游代理密码明文（与 nodes.json 里 SS／SOCKS5
+	// 入站密码同款口径）；证书文件本身不在备份里，恢复后证书引用可能
+	// 悬空（读不到文件时下发跳过该 TLS 入站，与证书文件丢失同款）。
+	if b, err := os.ReadFile(s.nodes.path); err == nil {
+		var nb nodeBackendStoreData
+		if json.Unmarshal(b, &nb) == nil {
+			var raw any
+			if json.Unmarshal(b, &raw) == nil {
+				out["backend_nodes"] = raw
+			}
+		}
+	}
 	if b, err := os.ReadFile(s.logoPath()); err == nil && len(b) > 0 {
 		out["logo_b64"] = base64.StdEncoding.EncodeToString(b)
 		out["logo_mime"] = s.cfg.LogoMime
@@ -631,13 +647,16 @@ type importPayload struct {
 	// 才恢复，没有不动”（空字符串也是合法值，表示“已撤下”，不能用
 	// 零值判断）；恢复时不校验内容（备份是本面板自己导出的，发布时
 	// 已校验过形状）。
-	ClientConfigJSON    *string            `json:"client_config_json"`
-	SubToken            *subTokenBackup    `json:"sub_token"`
-	UserForwards        []UserForward      `json:"user_forwards"`
-	UserPortStart       int                `json:"user_port_start"`
-	UserPortEnd         int                `json:"user_port_end"`
-	UserTraffic         json.RawMessage    `json:"user_traffic"`
-	NodePushSeen        json.RawMessage    `json:"node_push_seen"`
+	ClientConfigJSON *string         `json:"client_config_json"`
+	SubToken         *subTokenBackup `json:"sub_token"`
+	UserForwards     []UserForward   `json:"user_forwards"`
+	UserPortStart    int             `json:"user_port_start"`
+	UserPortEnd      int             `json:"user_port_end"`
+	UserTraffic      json.RawMessage `json:"user_traffic"`
+	NodePushSeen     json.RawMessage `json:"node_push_seen"`
+	// 后端节点库原文（v1.4.46）：nodes.json 整体恢复；老备份没有这一项
+	// 时不动（与 node_push_seen 同款口径）。
+	BackendNodes        json.RawMessage    `json:"backend_nodes"`
 	NodesTxt            string             `json:"nodes_txt"`
 	LogoB64             string             `json:"logo_b64"`
 	LogoMime            string             `json:"logo_mime"`
@@ -832,6 +851,21 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 				s.nodePushSeen.mu.Lock()
 				s.nodePushSeen.load()
 				s.nodePushSeen.mu.Unlock()
+			}
+		}
+	}
+	// 后端节点库（v1.4.46）：nodes.json 整体写回并重载；老备份没有
+	// 这一项时不动。先校验形状（解析不成节点库就不写，免得坏文件把
+	// 节点库顶掉）；写回后内存里的节点库立即重载，恢复完不用重启。
+	if len(p.BackendNodes) > 0 {
+		var nb nodeBackendStoreData
+		if json.Unmarshal(p.BackendNodes, &nb) == nil {
+			if b, err := json.MarshalIndent(nb, "", "  "); err == nil {
+				_ = writeFileAtomic(s.nodes.path, b, 0o600)
+				s.nodes.mu.Lock()
+				s.nodes.load()
+				s.nodes.mu.Unlock()
+				o.addNote("后端节点（nodes.json）已恢复")
 			}
 		}
 	}

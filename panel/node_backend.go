@@ -77,6 +77,14 @@ type BackendNode struct {
 	// 中转、both＝两者都出（twin：同入站先 -A 后 -B）；空值＝默认 both。
 	// 只影响面板侧拼订阅，不影响 agent 配置，改它不 bump ConfigVersion。
 	LinkMode string `json:"link_mode,omitempty"`
+	// Upstream* 上游 SOCKS5 代理（v1.4.46）：配上后该节点全部出站流量
+	// （TCP＋UDP）经该代理出去；UpstreamHost 为空＝没配上游，直连。
+	// 密码与 SS/SOCKS5 入站密码同款口径：明文存 nodes.json（0600），
+	// 不另加密；列表／详情接口不返回密码，只返回 has_password。
+	UpstreamHost     string `json:"upstream_host,omitempty"`
+	UpstreamPort     int    `json:"upstream_port,omitempty"`
+	UpstreamUsername string `json:"upstream_username,omitempty"`
+	UpstreamPassword string `json:"upstream_password,omitempty"`
 	// InboundTraffic 各入站累计流量（v1.4.4）：tag → [上行, 下行]
 	// （原始字节，不乘倍率；agent 每次上报累加，随节点存 nodes.json）。
 	InboundTraffic map[string][2]int64 `json:"inbound_traffic,omitempty"`
@@ -532,6 +540,16 @@ type nodeCertDoc struct {
 	Key string `json:"key"`
 }
 
+// nodeUpstreamDoc 下发给 agent 的上游代理（v1.4.46）：只在节点配了
+// 上游时下发；无上游时 configDocOf 里不填（omitempty），老 agent
+// 忽略未知字段、新 agent 读它。
+type nodeUpstreamDoc struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+}
+
 // nodeBackendConfigDoc 下发给 agent 的配置文档（§6.4 形状；
 // 切片 7：证书随配置下发（certs[]，只含本节点 TLS 入站引用的证书）。
 type nodeBackendConfigDoc struct {
@@ -539,6 +557,7 @@ type nodeBackendConfigDoc struct {
 	Inbounds      []NodeInbound    `json:"inbounds"`
 	Users         []NodeConfigUser `json:"users"`
 	Certs         []nodeCertDoc    `json:"certs"`
+	Upstream      *nodeUpstreamDoc `json:"upstream,omitempty"`
 }
 
 // configETag 配置文档的强 ETag：版本＋内容哈希。
@@ -609,6 +628,22 @@ func (n *nodeBackendStore) configDocOf(node *BackendNode, users []NodeConfigUser
 		Inbounds:      out,
 		Users:         users,
 		Certs:         certs,
+		Upstream:      nodeUpstreamDocOf(node),
+	}
+}
+
+// nodeUpstreamDocOf 该节点的上游代理下发对象（v1.4.46）：
+// UpstreamHost 为空＝没配上游，返回 nil、不下发（omitempty），
+// 与现在完全一致（直连）；配了就下发 host／port／用户名／密码。
+func nodeUpstreamDocOf(node *BackendNode) *nodeUpstreamDoc {
+	if strings.TrimSpace(node.UpstreamHost) == "" {
+		return nil
+	}
+	return &nodeUpstreamDoc{
+		Host:     strings.TrimSpace(node.UpstreamHost),
+		Port:     node.UpstreamPort,
+		Username: node.UpstreamUsername,
+		Password: node.UpstreamPassword,
 	}
 }
 
@@ -790,10 +825,15 @@ func nodeRowForList(n BackendNode) map[string]any {
 		"singbox_version": n.SingBoxVersion, "health": nodeHealth(&n),
 		"backend_health": nodeBackendHealthMap(&n, time.Now()),
 		"last_seen":      lastSeen, "config_version": n.ConfigVersion,
-		"link_mode":  n.LinkMode,
-		"joined":     n.Joined,
-		"created_at": time.Unix(n.CreatedAt, 0).UTC().Format(time.RFC3339),
-		"user_count": 0,
+		"link_mode": n.LinkMode,
+		// 上游 SOCKS5（v1.4.46）：详情页据此显示出口方式（直连／经上游
+		// host:port）；密码不进列表／详情接口，只给 has_password。
+		"upstream_host": n.UpstreamHost, "upstream_port": n.UpstreamPort,
+		"upstream_username":     n.UpstreamUsername,
+		"upstream_has_password": n.UpstreamPassword != "",
+		"joined":                n.Joined,
+		"created_at":            time.Unix(n.CreatedAt, 0).UTC().Format(time.RFC3339),
+		"user_count":            0,
 	}
 }
 
@@ -883,6 +923,104 @@ func (s *Server) handleNodeLinkMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "link_mode": mode}))
+}
+
+// handleNodeUpstream PUT /api/v1/nodes/{id}/upstream（v1.4.46）：改节点
+// 的上游 SOCKS5 代理。body {"upstream_host","upstream_port",
+// "upstream_username","upstream_password"}。
+// 地址留空＝停用上游（4 个字段全清，改回直连）；地址非空时须是 IP 或
+// 域名（validIPOrDomain）、端口 1–65535。用户名／密码留空的语义与
+// SOCKS5 入站编辑同款：地址没换时留空＝不改；换了地址后留空＝新上游
+// 没配这项（旧凭证不带到新地址上）。上游影响 agent 出站配置：
+// 有变化就 bump 节点 ConfigVersion（入站编辑同款；LinkMode 那种
+// 不 bump 是例外，只因它只影响面板侧拼订阅）。
+func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, 400, errResp("节点 id 不对"))
+		return
+	}
+	var req struct {
+		Host     string `json:"upstream_host"`
+		Port     int    `json:"upstream_port"`
+		Username string `json:"upstream_username"`
+		Password string `json:"upstream_password"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	host := strings.TrimSpace(req.Host)
+	username := strings.TrimSpace(req.Username)
+	password := req.Password // 密码不 TrimSpace（空格可能是密码的一部分）
+	if host != "" {
+		if !validIPOrDomain(host) {
+			writeJSON(w, 400, errResp("上游地址不对：填 IP 或域名"))
+			return
+		}
+		if !validPort(req.Port) {
+			writeJSON(w, 400, errResp("上游端口要在 1–65535 之间"))
+			return
+		}
+		if len(username) > 128 {
+			writeJSON(w, 400, errResp("上游用户名最多 128 个字"))
+			return
+		}
+		if len(password) > 256 {
+			writeJSON(w, 400, errResp("上游密码最多 256 个字"))
+			return
+		}
+	}
+	if !s.tryOpLock(w) {
+		return
+	}
+	defer s.opMu.Unlock()
+	s.nodes.mu.Lock()
+	defer s.nodes.mu.Unlock()
+	node := s.nodes.getNode(id)
+	if node == nil {
+		writeJSON(w, 404, errResp("节点不存在"))
+		return
+	}
+	hostChanged := host != node.UpstreamHost
+	newUsername, newPassword := username, password
+	if host == "" {
+		// 停用：用户名／密码跟着全清。
+		newUsername, newPassword = "", ""
+	} else if !hostChanged {
+		// 地址没换：用户名／密码留空＝不改（SOCKS5 入站编辑同款）。
+		if username == "" {
+			newUsername = node.UpstreamUsername
+		}
+		if password == "" {
+			newPassword = node.UpstreamPassword
+		}
+	}
+	// 换了地址：留空＝新上游没配这项，旧凭证不带过去。
+	changed := hostChanged || req.Port != node.UpstreamPort ||
+		newUsername != node.UpstreamUsername || newPassword != node.UpstreamPassword
+	node.UpstreamHost = host
+	if host == "" {
+		node.UpstreamPort = 0
+	} else {
+		node.UpstreamPort = req.Port
+	}
+	node.UpstreamUsername = newUsername
+	node.UpstreamPassword = newPassword
+	if changed {
+		s.nodes.bumpNodeConfigVersionLocked(node)
+	}
+	if err := s.nodes.saveLocked(); err != nil {
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	s.audit(s.currentUser(r), "修改上游代理", fmt.Sprintf("节点 %d %s", node.ID, node.Name), "成功", "")
+	writeJSON(w, 200, okResp(map[string]any{
+		"node_id": id, "upstream_host": node.UpstreamHost, "upstream_port": node.UpstreamPort,
+		"upstream_username": node.UpstreamUsername, "upstream_has_password": node.UpstreamPassword != "",
+		"config_version": node.ConfigVersion,
+	}))
 }
 
 // handleNodesDelete DELETE /api/v1/nodes/{id}：删除节点。

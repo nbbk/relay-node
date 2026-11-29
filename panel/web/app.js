@@ -1256,6 +1256,24 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   // 不代写，select 置灰（避免 PUT 到本机错误的节点 id 上）。
   const linkModeDisabled = linkModeEditable === false ? ' disabled' : '';
   const linkModeHint = linkModeEditable === false ? '远程节点的链接模式请到远程面板上改。' : 'A＝直连链接（链接名后缀 -A），B＝中转链接（链接名后缀 -B）。「仅 A」只出直连，「A 和 B」两条都出，「仅 B」只出中转；改完立即生效，下次拉订阅就按新模式出链接。';
+  // 上游 SOCKS5 代理（v1.4.46）：出口方式直连／经上游 host:port；表单只
+  // 在本机节点详情里出现，远程节点共用模板时只显示出口方式（上游须到
+  // 远程面板上改，与链接模式同款做法）。老数据／老面板没这几个字段时
+  // 按没配上游（直连）显示。
+  const upHost = String(n.upstream_host || '').trim();
+  const upPort = n.upstream_port || '';
+  const upUser = String(n.upstream_username || '');
+  const upstreamModeLabel = upHost ? '经 SOCKS5 上游 ' + upHost + ':' + (upPort || '—') : '直连';
+  const upstreamForm = linkModeEditable === false ? '<p class="muted small">远程节点的上游代理请到远程面板上改。</p>' :
+    '<div class="form-grid">' +
+    '<div><label for="node-upstream-host">上游地址 <span class="hint">选填，IP 或域名；留空＝停用上游</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
+    '<div><label for="node-upstream-port">上游端口 <span class="hint">配了地址时必填，1–65535</span></label><input id="node-upstream-port" type="number" min="1" max="65535" value="' + esc(String(upPort)) + '" placeholder="1080"></div>' +
+    '<div><label for="node-upstream-user">上游用户名 <span class="hint">选填，无账号就空着</span></label><input id="node-upstream-user" value="' + esc(upUser) + '"></div>' +
+    '<div><label for="node-upstream-pass">上游密码 <span class="hint">选填；地址没换时留空＝不改</span> <button type="button" class="ib-help-btn" data-ib-help="node-upstream" aria-label="上游 SOCKS5 代理填写说明" aria-expanded="false">ⓘ</button></label><input id="node-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改（换地址后留空＝无密码）"></div>' +
+    '</div>' +
+    '<p class="muted small">TCP/UDP 均走该代理；HY2/TUIC 需商家支持 UDP，否则不通。地址留空＝停用上游，改回直连；换了地址后用户名／密码留空表示新上游无账号／无密码。</p>' +
+    '<div class="error-box hidden" id="node-upstream-error" hidden></div>' +
+    '<div class="btn-row"><button class="btn" type="button" id="node-upstream-save">保存上游代理</button></div>';
   // sing-box 行（v1.4.7，切片 5）：只在节点配了 sing-box 入站
   // （HY2／TUIC／AnyTLS）时显示；无 sing-box 入站的节点上 agent
   // 本就不起 sing-box，Running=false 不是故障，不显示。
@@ -1282,6 +1300,9 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<option value="both"' + (linkMode === 'both' ? ' selected' : '') + '>A 和 B</option>' +
     '<option value="relay"' + (linkMode === 'relay' ? ' selected' : '') + '>仅 B</option></select></div>' +
     '<p class="muted small">' + linkModeHint + '</p>' +
+    '<h3>上游 SOCKS5 代理</h3>' +
+    '<div class="kv"><span>出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
+    upstreamForm +
     '<h3>流量（本期按人合计）</h3>' +
     '<div class="kv"><span>本期上行／下行</span><b>' + esc(fmtBytes(tr.up_period || 0)) + ' ／ ' + esc(fmtBytes(tr.down_period || 0)) + '</b></div>' +
     '<div class="kv"><span>累计上行／下行</span><b>' + esc(fmtBytes(tr.up_total || 0)) + ' ／ ' + esc(fmtBytes(tr.down_total || 0)) + '</b></div>' +
@@ -1310,6 +1331,35 @@ async function openNodeDetailModal(nodeId, nodeName) {
       sel.value = saved;
       toast('节点链接模式已改成「' + linkModeLabel(saved) + '」，下次拉订阅生效', 'ok');
     } catch (err) { sel.value = prev; toast('修改失败：' + err.message, 'err'); }
+  });
+  // v1.4.46：上游 SOCKS5 代理保存（本地节点才有表单；远程节点共用模板时
+  // 不渲染表单，这段 wiring 找不到按钮就什么都不做）。失败弹窗保持打开、
+  // 错误写进本节的错误区（与入站编辑弹窗同款做法），成功只 toast、不关
+  // 详情弹窗，出口方式一行就地更新。
+  if (m) onIn(m, '#node-upstream-save', 'click', async () => {
+    const errBox = $('#node-upstream-error', m);
+    const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); errBox.hidden = false; } toast(msg, 'err'); };
+    if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); errBox.hidden = true; }
+    const host = ($('#node-upstream-host', m).value || '').trim();
+    const port = parseInt(($('#node-upstream-port', m).value || '').trim(), 10);
+    const username = ($('#node-upstream-user', m).value || '').trim();
+    const password = $('#node-upstream-pass', m).value || '';
+    if (host && (!port || port < 1 || port > 65535)) { showErr('上游端口要在 1–65535 之间'); return; }
+    if (host && username.length > 128) { showErr('上游用户名最多 128 个字'); return; }
+    if (host && password.length > 256) { showErr('上游密码最多 256 个字'); return; }
+    const btn = $('#node-upstream-save', m);
+    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    try {
+      const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/upstream', { method: 'PUT', body: JSON.stringify({ upstream_host: host, upstream_port: host ? port : 0, upstream_username: username, upstream_password: password }) });
+      const modeEl = $('#node-upstream-mode', m);
+      const savedHost = String((r && r.upstream_host) || '');
+      if (modeEl) modeEl.textContent = savedHost ? '经 SOCKS5 上游 ' + savedHost + ':' + r.upstream_port : '直连';
+      const pw = $('#node-upstream-pass', m);
+      if (pw) pw.value = '';
+      toast(savedHost ? '上游 SOCKS5 代理已保存，节点 60 秒内应用' : '上游代理已停用，节点改回直连，60 秒内应用', 'ok');
+    } catch (err) { showErr('保存失败：' + err.message); } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '保存上游代理'; }
+    }
   });
 }
 // 远程节点详情（v1.4.19，切片 9）：经管理面板代理调远程的
@@ -2543,6 +2593,16 @@ const IB_HELP = {
       '填什么：这个人的订阅出几条链接：跟随节点、仅 A 直连、仅 B 中转、A 和 B 都出。',
       '选填，默认“跟随节点”。',
       '建议：一般不用改；显式选了就按这个订阅的来，覆盖节点上的模式；选“跟随节点”时按节点模式出，和以前一样。',
+    ],
+  },
+  // 上游 SOCKS5 代理（v1.4.46）：节点详情弹窗里配，配上后该节点全部
+  // 出站流量（TCP＋UDP）经该代理出去。
+  'node-upstream': {
+    title: '上游 SOCKS5 代理',
+    body: () => [
+      '填什么：这台后端节点出站要走的上游 SOCKS5 代理：地址（IP 或域名）、端口、用户名、密码。',
+      '选填：地址留空＝停用上游，节点直连；地址填了端口必填（1–65535），用户名／密码没账号就空着。',
+      '建议：配上后 TCP 和 UDP 都走该代理；HY2／TUIC 的 UDP 要商家那台代理支持才通，不支持就不通。只改端口时密码留空＝不改；换了地址后用户名／密码留空表示新上游无账号／无密码，旧凭证不带过去；同地址下想去掉密码，先把地址清空停用、保存，再重新填地址（不填密码）。改完节点 60 秒内应用。',
     ],
   },
   // 公告字段（v1.4.29）：与登录页公告同款纯文本校验（标题 1–60 字、
