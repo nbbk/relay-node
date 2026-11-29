@@ -22,15 +22,15 @@ import (
 )
 
 func TestVersion1448(t *testing.T) {
-	if Version != "1.4.48" {
-		t.Fatalf("Version 应为 1.4.48，实际 %q", Version)
+	if Version != "1.4.49" {
+		t.Fatalf("Version 应为 1.4.49，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.48" {
-		t.Fatalf("VERSION 文件应为 1.4.48，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.49" {
+		t.Fatalf("VERSION 文件应为 1.4.49，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -260,7 +260,7 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 		`body.upstream = upCb.checked`,
 	} {
 		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 缺 1.4.48 前端：%s", want)
+			t.Fatalf("app.js 缺 1.4.49 前端：%s", want)
 		}
 	}
 	ih, err := os.ReadFile("web/index.html")
@@ -273,7 +273,7 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 		`id="nodes-ib-upstream"`,
 	} {
 		if !strings.Contains(html, want) {
-			t.Fatalf("index.html 缺 1.4.48 添加表单字段：%s", want)
+			t.Fatalf("index.html 缺 1.4.49 添加表单字段：%s", want)
 		}
 	}
 	css, err := os.ReadFile("web/style.css")
@@ -435,7 +435,7 @@ func TestGroupInboundAutoCheck1448(t *testing.T) {
 		`(g.selection || []).filter((e) => !e.node).length`,
 	} {
 		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 缺 1.4.48 勾选修复：%s", want)
+			t.Fatalf("app.js 缺 1.4.49 勾选修复：%s", want)
 		}
 	}
 }

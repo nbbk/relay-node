@@ -1216,6 +1216,79 @@
           </div>
         </div>
       </section>
+      <section class="page" id="page-tutorial">
+        <div class="page-head"><h1>教程</h1></div>
+        <p class="muted">面板里常用的配置方法都在这里，按主题分选项卡；管理面板模式下只显示相关主题（部署与落地隐藏）。内容与仓库 TUTORIAL.md 同源，发现说法不一样时以仓库那份为准。</p>
+        <div class="card sub-shell">
+          <div class="sub-tabs" role="tablist" aria-label="教程分类">
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-start" aria-controls="tut-panel-start" aria-selected="true" data-tut-tab="start">快速上手</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-deploy" aria-controls="tut-panel-deploy" aria-selected="false" data-tut-tab="deploy" data-manager="0">部署安装</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-landing" aria-controls="tut-panel-landing" aria-selected="false" data-tut-tab="landing" data-manager="0">落地管理</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-nodes" aria-controls="tut-panel-nodes" aria-selected="false" data-tut-tab="nodes">节点与入站</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-subscription" aria-controls="tut-panel-subscription" aria-selected="false" data-tut-tab="subscription">订阅与分组</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-upstream" aria-controls="tut-panel-upstream" aria-selected="false" data-tut-tab="upstream">上游代理</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-traffic" aria-controls="tut-panel-traffic" aria-selected="false" data-tut-tab="traffic">流量与限流</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-backup" aria-controls="tut-panel-backup" aria-selected="false" data-tut-tab="backup">备份恢复</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-troubleshoot" aria-controls="tut-panel-troubleshoot" aria-selected="false" data-tut-tab="troubleshoot">排查</button>
+          </div>
+          <div class="sub-panel" role="tabpanel" id="tut-panel-start" aria-labelledby="tut-tab-start">
+            <p><b>面板是干什么的：</b>一个网页面板，管两样东西——中转（realm 纯转发，把客户端流量从中转机转给落地机）与后端节点（自研 agent ＋ Xray／sing-box，协议在节点机上终止）。面板只改配置、不碰流量；面板挂了也不影响转发。</p>
+            <p><b>三步上手：</b>①装好面板与中转（或只装面板再加第一个落地）；②加节点——落地走“添加落地”，后端节点走“节点”页的入网命令；③建订阅——订阅页按“建档位 → 建分组 → 建用户”三步，拿用户的订阅链接导入客户端就能用。</p>
+            <p><b>升级顺序：</b>先升远程／中转面板，再升管理面板；面板里“设置 → 系统 → 检查更新”点更新，热更新只重启面板、不碰转发。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 0、2 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-deploy" aria-labelledby="tut-tab-deploy" hidden>
+            <p><b>前置条件：</b>服务器 root 权限，有 curl／unzip／systemd，能连到面板地址；中转机要转发的端口全部空闲（安装脚本装前自动检查）；云厂商安全组里 TCP 和 UDP 分开算，放了 8388/TCP 不等于放了 8388/UDP。</p>
+            <p><b>装中转：</b>落地机先装 landing-node（填域名），跑 landing.sh 检查记下落地 IP；中转机跑一键安装（填落地 IP、选预设），最后粘贴原链接拿中转与直连两条链接。域名 A 记录分两步指：先指落地机签证书，装好验证通过后再改指中转机 IP。</p>
+            <p><b>只装面板：</b>直接跑面板安装命令，不用先装中转；装完打开面板添加第一个落地，中转会自动装好。装到问账号密码那步：直接回车就是默认用户名 admin、随机强密码（只显示一次，记下来；忘了跑 panel-info 找回）。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 1 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-landing" aria-labelledby="tut-tab-landing" hidden>
+            <p><b>添加落地：</b>“添加落地”页填表提交，表单分基本／证书／流量与限速三个选项卡；端口冲突时自动弹出分流选择（改监听走高位端口／80 分流／443 分流）。可同时填原始节点链接，提交后卡片上直接出中转链接与二维码。</p>
+            <p><b>落地管理：</b>查看链接／二维码、切换分流方式、续期、续量、删除（软删除，进回收站保留 7 天、一键恢复）。改地址时到期与流量状态跟着迁；编辑保存前会二次确认（保存后重写转发配置并重启 realm，正在用的节点会瞬断几秒）。</p>
+            <p><b>证书：</b>每个域名证书剩余天数，不到 30 天变黄、不到 7 天变红；手动续签有六步引导。证书按落地实际的 TCP 监听端口逐个握手探测，自定义端口的 TLS 落地也能正确显示剩余天数。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 1、2.2、2.3 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-nodes" aria-labelledby="tut-tab-nodes" hidden>
+            <p><b>后端节点是什么：</b>节点机上跑自研 agent（每 60 秒向面板拉一次配置），agent 管 Xray（主核心）＋ sing-box（第二核心）；面板是控制面，入站、用户、证书、流量全由面板管。中转机本机也有一个 agent，但它只供面板代写 realm 配置，不要给它加任何入站。</p>
+            <p><b>加节点：</b>“节点”页入网表单，面板生成一行安装命令，复制到节点服务器上用 root 跑（令牌一次性的、30 分钟内用）。装完节点自动上线，面板给它下发默认三条入站：reality-443（VLESS＋REALITY＋Vision，TCP 443）、xhttp-443（服务端 fallback，不进订阅）、hy2-443（有真实域名时才建，UDP 443）。</p>
+            <p><b>入站协议怎么选：</b>默认首选 VLESS＋REALITY（不用证书，SNI 下拉选预设大站）；要真实域名＋证书的才用 VLESS＋TLS／Trojan／Hysteria2／TUIC／AnyTLS；Hysteria2 和 TUIC 都是 UDP 443，同时只能开一个；SS／SS2022 是共用密码的入站（默认端口 8388，SS2022 密码须是 base64 定长密钥）；SOCKS5（默认 1080）不进订阅，详情里给手动配置卡。</p>
+            <p><b>字段要点：</b>tag 节点内唯一（改名就是换 tag）；端口必填，TCP 443 与 UDP 443 各只能一个启用的入站占着，停用的不占；SNI／域名：REALITY 填伪装目标，TLS 类填证书域名（须先 A 记录解析到节点）；流量倍率默认 1，不是 1 时卡片上标出来。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 2.9 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-subscription" aria-labelledby="tut-tab-subscription" hidden>
+            <p><b>三步建订阅：</b>订阅页按“建档位 → 建分组 → 建用户”。档位决定流量与时长，建用户时选档位一次分发（可再改）；每人一个能登录的账号（用户名空着自动生成，密码新建时必填、最少 6 位），每人一条独立订阅链接。</p>
+            <p><b>分组勾选树：</b>三层——面板 → 后端节点 → 入站。勾节点 = 该节点全部入站；只勾某条入站 = 只出这条入站，勾入站时父节点自动勾上；不勾入站 = 该节点全部入站。组里有节点条目时，订阅只出有条目的节点；组里没勾节点时，节点范围仍按原来的后端指派走。</p>
+            <p><b>独立合并订阅：</b>集中管理页的第三个选项卡，一份订阅拼多个落地与多个后端节点的链接；不登录、不挂档位、不进分组，自己的勾选就是它的范围。旧合并订阅已移除，旧链接直接失效。</p>
+            <p><b>链接模式四档：</b>每份订阅可设跟随节点／仅直连／仅中转／两者都出，订阅级显式设置优先于节点级。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 2.7、2.11 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-upstream" aria-labelledby="tut-tab-upstream" hidden>
+            <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>
+            <p><b>按入站选：</b>每个入站编辑框里有“走上游代理”开关，默认关 = 直连；节点配了上游后，打开开关的入站才走代理，其余入站仍走落地 IP。入站卡片上显示出口（开 = “经 SOCKS5 上游”，关 = “直连”）。已有配了上游的节点，现有入站默认全开，新加的入站默认关；节点没配上游时开关置灰。</p>
+            <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传）。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 2.10 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-traffic" aria-labelledby="tut-tab-traffic" hidden>
+            <p><b>后端节点流量按人按入站记：</b>节点上的 agent 每 60 秒上报一次（用户，入站）上下行，面板加到这个人的账上；中转和直连都统计、上行下行都统计、所有节点加总。</p>
+            <p><b>倍率三层相乘：</b>入站倍率 × 节点倍率 × 中转倍率，每层先归一化（≤0 或非法按 1，超过 100 钳到 100）；只乘按人的条目，入站总量与落地级流量不乘。入站倍率在入站卡片上设（添加入站时也能直接填，默认 ×1）；倍率只对改完后上报的流量生效，之前已记的不追溯。</p>
+            <p><b>限流与到期：</b>总量（用完即停）与按月（月初重置）两种算法；到期时间与流量是“或”的关系，哪个先到节点就停用。超量停用在面板做：到了 100% 该用户的 UUID 从节点上拿掉（60 秒内生效），新连接被拒；已连上的连接不断。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 2.4 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-backup" aria-labelledby="tut-tab-backup" hidden>
+            <p><b>本地备份：</b>设置页备份选项卡，自动定时备份（每天）＋手动备份；整机备份包含 nodes.json（后端节点库，含上游代理密码明文，别外传）。恢复时整机配置写回并重载，老备份没有 nodes.json 这一项时跳过不报错。</p>
+            <p><b>异地备份：</b>远程备份卡片里分口令设置／R2／七牛云三个子选项卡，定时备份加密后传到对象存储；口令丢了备份就解不开，先记好口令。</p>
+            <p><b>整机迁移：</b>新机器装好面板后，用备份文件恢复，再按提示逐项核对（节点、用户、分组、订阅设置都在不在）。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 3.2、3.3 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-troubleshoot" aria-labelledby="tut-tab-troubleshoot" hidden>
+            <p><b>分组勾了但订阅还出别的节点／入站：</b>先把订阅链接另存为文件看服务端到底出了什么（订阅内容实时生成、不缓存）。组里没勾节点 = 节点范围按后端指派走；成员指派单独设过时与勾选取交集；手机上还看到别的，多半是手机里别的订阅（独立合并订阅／第三方订阅）拼进来的。</p>
+            <p><b>入站连不上：</b>REALITY 握不过先看客户端核心是不是打过补丁的版本；HY2／TUIC 先看 UDP 443 有没有被别的启用入站占了、再看安全组放没放 UDP；TLS 类先看域名解析与证书；SS2022 密码须是 base64 定长密钥。</p>
+            <p><b>面板打不开：</b>SSH 上服务器跑 panel-info 找回地址与账号密码；看面板服务在不在（systemctl status relay-panel）；端口被占时装不上，见部署那页。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 4 节（4.15–4.17）。</p>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 </div>

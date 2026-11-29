@@ -8,7 +8,7 @@
 
 TLS 握手仍是客户端和落地机之间端到端完成，UUID、SNI、WS 路径全部不变；域名 A 记录改指到中转机后，**客户端配置一个字都不用改**。
 
-> 📖 完整教程（部署、日常使用、维护、排查、卸载全流程）：**[relay-TUTORIAL.md](relay-TUTORIAL.md)**
+> 📖 完整教程（部署、日常使用、维护、排查、卸载全流程）：**[TUTORIAL.md](TUTORIAL.md)**
 >
 > 更新日志只留一个入口，不放在本文件里：**[CHANGELOG.md](CHANGELOG.md)**
 
@@ -129,7 +129,7 @@ systemctl restart realm
 panel-info
 ```
 
-- **面板里能做什么：** 总览与一键体检、添加与管理落地、节点链接生成、证书与续签、流量与限流、订阅链接（一人一条、合并订阅、分组）、集中管理多台面板、备份与整机迁移恢复、Telegram 提醒、机器监控与延迟探测。详细按页讲，见 [relay-TUTORIAL.md](relay-TUTORIAL.md) 第 2 节。
+- **面板里能做什么：** 总览与一键体检、添加与管理落地、节点链接生成、证书与续签、流量与限流、订阅链接（一人一条、独立合并订阅、分组）、集中管理多台面板、备份与整机迁移恢复、Telegram 提醒、机器监控与延迟探测。详细按页讲，见 [TUTORIAL.md](TUTORIAL.md) 第 2 节。
 - **更新：** 面板里点“检查更新”或重跑 panel-install.sh；更新面板时只重启面板自己，不动 realm，正在用的节点不断线。
 - **卸载面板：** 跑 `bash panel-install.sh --remove`；删中转时 `bash stop.sh --remove` 也会问要不要一起删面板。
 
@@ -140,7 +140,7 @@ panel-info
 - **中转后更慢：** 中转到落地那段线路差，换一台中转机；不要只看一跳的延迟。
 - **多落地 / 故障转移：** 一台中转机可以转多个落地，跑 `bash install.sh --add` 追加；realm 本身不做客户端选路，想让客户端在两个中转之间自动切换，靠客户端自己换节点。
 
-详细排查见 **[relay-TUTORIAL.md](relay-TUTORIAL.md)** 第 4 节。
+详细排查见 **[TUTORIAL.md](TUTORIAL.md)** 第 4 节。
 
 ## 更新日志
 

@@ -215,6 +215,25 @@ function syncThemeRadios(mode) {
   $$('input[name="ui-theme"]').forEach((r) => { r.checked = r.value === mode; });
   $$('.theme-radio-card').forEach((c) => c.classList.toggle('selected', c.dataset.theme === mode));
 }
+// v1.4.49：叠加滚动条检测——scrollbar-gutter:stable 只对经典滚动条
+// 留位，叠加滚动条（overlay）不占布局位、会浮在内容上盖住弹窗里 .kv
+// 右对齐的值的末尾半个字（1.4.48 真机复验：完整面板香港plus-美国01
+// 的详情弹窗仍被裁）。启动时测一次：一个能滚的 div，
+// offsetWidth-clientWidth 为 0 就是叠加（经典是 15），在 <html> 上挂
+// .overlay-scrollbars，CSS 给弹窗值列加右内边距；滚动条模式一台机器
+// 上不会中途变，启动时测一次够了。测不到（异常）就当经典，不加类。
+function detectOverlayScrollbars() {
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'width:100px;height:100px;overflow:scroll;position:absolute;top:-9999px;left:-9999px;visibility:hidden';
+    d.innerHTML = '<div style="width:200px;height:200px"></div>';
+    document.body.appendChild(d);
+    const overlay = (d.offsetWidth - d.clientWidth) === 0;
+    d.remove();
+    document.documentElement.classList.toggle('overlay-scrollbars', overlay);
+    return overlay;
+  } catch (e) { return false; }
+}
 
 /* ---------- 导航 / 路由 ---------- */
 const PAGES = [
@@ -230,6 +249,7 @@ const PAGES = [
   { id: 'firewall', title: '端口管理', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><g fill="currentColor" stroke="none"><circle cx="8" cy="9.8" r="1.05"/><circle cx="12" cy="9.8" r="1.05"/><circle cx="16" cy="9.8" r="1.05"/><circle cx="8" cy="14.2" r="1.05"/><circle cx="12" cy="14.2" r="1.05"/><circle cx="16" cy="14.2" r="1.05"/></g></svg>' },
   { id: 'traffic', title: '流量', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><rect x="7.3" y="13" width="2.4" height="7" rx="1.2" fill="#2B7FFF" fill-opacity="0.25" stroke="none"/><rect x="11.3" y="9" width="2.4" height="11" rx="1.2" fill="#2B7FFF" fill-opacity="0.5" stroke="none"/><rect x="15.3" y="12" width="2.4" height="8" rx="1.2" fill="#2B7FFF" fill-opacity="0.85" stroke="none"/></svg>' },
   { id: 'central', title: '集中管理', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><circle cx="12" cy="12" r="2.5"/><circle cx="5.5" cy="5.5" r="1.8"/><circle cx="18.5" cy="5.5" r="1.8"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="18.5" cy="18.5" r="1.8"/><path d="M10.2 10.2L6.8 6.8M13.8 10.2l3.4-3.4M10.2 13.8l-3.4 3.4M13.8 13.8l3.4 3.4"/></svg>' },
+  { id: 'tutorial', title: '教程', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H12v18H6.5A2.5 2.5 0 0 0 4 22.5V4.5z" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H12v18H6.5A2.5 2.5 0 0 0 4 22.5V4.5z"/><path d="M20 4.5A2.5 2.5 0 0 0 17.5 2H12v18h5.5a2.5 2.5 0 0 1 2.5 2.5V4.5z"/><path d="M12 2v18"/></svg>' },
 ];
 let currentPage = 'overview';
 let landingsCache = [];
@@ -239,7 +259,7 @@ let logsTimer = null;
 // 管理面板模式（v1.2.8）：true = 这台面板只做集中管理；本地页全部隐藏，
 // 只留集中管理、订阅、节点与设置；由 /api/v1/me 下发，设置页可切换（切完整页刷新）。
 let managerOnly = false;
-const MANAGER_PAGES = ['central', 'subscription', 'nodes', 'settings'];
+const MANAGER_PAGES = ['central', 'subscription', 'nodes', 'tutorial', 'settings'];
 function visiblePages() {
   if (!managerOnly) return PAGES;
   // 管理面板模式：按 MANAGER_PAGES 的顺序排（集中管理在前，设置在后），
@@ -342,6 +362,7 @@ function loadPage(page) {
   else if (page === 'firewall') return loadFirewall();
   else if (page === 'traffic') return loadTrafficPage();
   else if (page === 'central') return loadCentral();
+  else if (page === 'tutorial') return loadTutorialPage();
   return Promise.resolve();
 }
 function stopLogsTimer() { if (logsTimer) { clearInterval(logsTimer); logsTimer = null; } }
@@ -3534,6 +3555,63 @@ function initSubwsTabs() {
     e.preventDefault();
     showSubwsTab(SUBWS_TABS[idx]);
     const btn = document.getElementById('subws-tab-' + SUBWS_TABS[idx]);
+    if (btn) btn.focus();
+  });
+}
+/* ---------- 教程页子选项卡（v1.4.49） ---------- */
+// 与 1.4.39 的订阅工作区子选项卡同一套做法：按钮＋面板一一对应，
+// 上次点的记 localStorage。管理面板模式下只显示相关主题：部署与
+// 落地两个选项卡隐藏（data-manager="0"），停在被隐藏的选项卡上时回
+// 快速上手；键盘方向键只在可见的选项卡之间移动。
+const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot'];
+const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot'];
+const TUT_TAB_KEY = 'relay-panel-tutorial-tab';
+function tutTabValid(id) { return TUT_TABS.indexOf(id) >= 0; }
+function tutTabVisible(id) { return !managerOnly || TUT_MANAGER_TABS.indexOf(id) >= 0; }
+function tutVisibleTabs() { return TUT_TABS.filter((t) => tutTabVisible(t)); }
+function showTutorialTab(id) {
+  if (!tutTabValid(id) || !tutTabVisible(id)) id = 'start';
+  TUT_TABS.forEach((t) => {
+    const btn = document.getElementById('tut-tab-' + t);
+    if (btn) {
+      btn.setAttribute('aria-selected', t === id ? 'true' : 'false');
+      setVisible(btn, tutTabVisible(t));
+    }
+    setVisible(document.getElementById('tut-panel-' + t), t === id);
+  });
+  try { localStorage.setItem(TUT_TAB_KEY, id); } catch (e) { /* 隐私模式等存不了就每次回快速上手 */ }
+}
+function loadTutorialPage() {
+  let saved = null;
+  try { saved = localStorage.getItem(TUT_TAB_KEY); } catch (e) { /* 读不到就用默认 */ }
+  showTutorialTab(tutTabValid(saved) ? saved : 'start');
+  return Promise.resolve();
+}
+function initTutorialTabs() {
+  let saved = null;
+  try { saved = localStorage.getItem(TUT_TAB_KEY); } catch (e) { /* 读不到就用默认 */ }
+  showTutorialTab(tutTabValid(saved) ? saved : 'start');
+  if (initTutorialTabs.bound) return;
+  initTutorialTabs.bound = true;
+  TUT_TABS.forEach((t) => {
+    on('#tut-tab-' + t, 'click', () => showTutorialTab(t));
+  });
+  const bar = document.querySelector('#page-tutorial .sub-tabs');
+  if (bar) bar.addEventListener('keydown', (e) => {
+    const cur = document.activeElement && document.activeElement.dataset
+      ? document.activeElement.dataset.tutTab : null;
+    if (!cur || !tutTabValid(cur)) return;
+    const vis = tutVisibleTabs();
+    let idx = vis.indexOf(cur);
+    if (idx < 0) return;
+    if (e.key === 'ArrowRight') idx = (idx + 1) % vis.length;
+    else if (e.key === 'ArrowLeft') idx = (idx - 1 + vis.length) % vis.length;
+    else if (e.key === 'Home') idx = 0;
+    else if (e.key === 'End') idx = vis.length - 1;
+    else return;
+    e.preventDefault();
+    showTutorialTab(vis[idx]);
+    const btn = document.getElementById('tut-tab-' + vis[idx]);
     if (btn) btn.focus();
   });
 }
@@ -9259,6 +9337,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 否则登录页和后台都出不来，页面就是白板。
   const safeInit = (fn) => { try { fn(); } catch (e) { /* 忽略：单个初始化失败不影响其他 */ } };
   safeInit(initTheme);
+  safeInit(detectOverlayScrollbars); // v1.4.49：叠加滚动条检测（挂 .overlay-scrollbars 类）
   safeInit(initLogos); // v1.3.20：登录页/侧边栏 Logo 加载成败回退（登录前就要能显示）
   safeInit(buildNav);
   safeInit(initNavMini); // v1.4.43：导航收起开关绑定 + 恢复上次状态
@@ -9271,6 +9350,7 @@ document.addEventListener('DOMContentLoaded', () => {
   safeInit(initLinksTabs); // v1.4.35：节点链接页选项卡绑定 + 恢复上次选项卡
   safeInit(initFirewallTabs); // v1.3.41：端口管理页选项卡绑定 + 恢复上次选项卡
   safeInit(initSubwsTabs); // v1.4.39：订阅工作区子选项卡绑定 + 恢复上次选项卡
+  safeInit(initTutorialTabs); // v1.4.49：教程页子选项卡绑定 + 恢复上次选项卡
   safeInit(initNodesTabs); // v1.4.39：节点页子选项卡绑定 + 恢复上次选项卡
   safeInit(initCertsTabs); // v1.4.39：落地证书页子选项卡绑定 + 恢复上次选项卡
   safeInit(initManageTabs); // v1.4.39：落地管理页子选项卡绑定 + 恢复上次选项卡

@@ -17,19 +17,19 @@ import (
 )
 
 func TestVersion1443(t *testing.T) {
-	if Version != "1.4.48" {
+	if Version != "1.4.49" {
 		t.Fatalf("Version 应为 1.4.43，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.48" {
+	if strings.TrimSpace(string(vb)) != "1.4.49" {
 		t.Fatalf("VERSION 文件应为 1.4.43，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestNavIcons1443：PAGES 12 项 icon 全是 B 玻璃双色内联 SVG，不再是 emoji；
+// TestNavIcons1443：PAGES 13 项 icon 全是 B 玻璃双色内联 SVG，不再是 emoji；
 // buildNav 给标题 span 加 lbl 类、给按钮加 title 属性（收起态悬停提示）。
 func TestNavIcons1443(t *testing.T) {
 	aj, err := os.ReadFile("web/app.js")
@@ -37,11 +37,11 @@ func TestNavIcons1443(t *testing.T) {
 		t.Fatalf("读 app.js 失败：%v", err)
 	}
 	src := string(aj)
-	if strings.Count(src, "icon: '<svg") != 12 {
-		t.Fatalf("PAGES 里内联 SVG 图标应为 12 个，实际 %d", strings.Count(src, "icon: '<svg"))
+	if strings.Count(src, "icon: '<svg") != 13 {
+		t.Fatalf("PAGES 里内联 SVG 图标应为 13 个，实际 %d", strings.Count(src, "icon: '<svg"))
 	}
-	if strings.Count(src, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"`) != 12 {
-		t.Fatalf("12 个 SVG 图标应全是 1.5 描边的 24 框")
+	if strings.Count(src, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"`) != 13 {
+		t.Fatalf("13 个 SVG 图标应全是 1.5 描边的 24 框")
 	}
 	for _, e := range []string{"🏠", "➕", "🗂️", "🖧", "🔗", "🔒", "⚙️", "🔧", "👤", "🧱", "📊", "🖥️"} {
 		if strings.Contains(src, e) {

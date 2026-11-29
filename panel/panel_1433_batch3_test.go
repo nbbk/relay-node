@@ -14,14 +14,14 @@ import (
 // SubUser 表序号与 ID 复制按钮。交互行为由 jsdom test-1433-batch3.js 覆盖。
 
 func TestVersion1433(t *testing.T) {
-	if Version != "1.4.48" {
+	if Version != "1.4.49" {
 		t.Fatalf("Version 应为 1.4.33，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.48" {
+	if strings.TrimSpace(string(vb)) != "1.4.49" {
 		t.Fatalf("VERSION 文件应为 1.4.33，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -46,7 +46,7 @@ func TestBatch3Workspace1433(t *testing.T) {
 	if strings.Contains(js, "{ id: 'users', title: '用户管理'") {
 		t.Fatalf("PAGES 里还留着用户管理顶级页")
 	}
-	if !strings.Contains(js, "MANAGER_PAGES = ['central', 'subscription', 'nodes', 'settings']") {
+	if !strings.Contains(js, "MANAGER_PAGES = ['central', 'subscription', 'nodes', 'tutorial', 'settings']") {
 		t.Fatalf("MANAGER_PAGES 没改成 subscription")
 	}
 	if !strings.Contains(html, `id="page-subscription"`) {

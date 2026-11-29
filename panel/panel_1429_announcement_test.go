@@ -298,7 +298,7 @@ func TestAnnouncementsConfigPersistence(t *testing.T) {
 
 // TestVersion1429 VERSION 文件是 1.4.29。
 func TestVersion1429(t *testing.T) {
-	if Version != "1.4.48" {
+	if Version != "1.4.49" {
 		t.Fatalf("VERSION 应是 1.4.33，实际 %q", Version)
 	}
 }
