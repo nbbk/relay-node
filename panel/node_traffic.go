@@ -202,9 +202,37 @@ func (t *userTrafficStore) addBackendDelta(key string, up, down int64) {
 func (s *Server) effectiveBackendMultiplier(node *BackendNode) float64 {
 	mult := 1.0
 	if node != nil {
-		mult = node.Multiplier
+		// v1.4.47：节点倍率先归一化再乘——老节点 Multiplier 是 0（没填过），
+		// 裸乘会把中转倍率也拖成 0 再归一化成 1（0 值陷阱，见 effectiveInboundMultiplier）。
+		mult = normalizeTrafficMultiplier(node.Multiplier)
 	}
 	return normalizeTrafficMultiplier(mult * s.relayMultiplier())
+}
+
+// effectiveInboundMultiplier 某条上报的（用户，入站）有效倍率
+// （v1.4.47）：节点倍率 × 中转倍率 × 入站倍率，再归一化（≤0／非法
+// →1，>100 钳到 100）。每层先归一化再乘：老入站 Multiplier 是 0
+// （没填过）时按 1 算，不能把节点×中转倍率拖成 0（0 值陷阱）。
+// 的倍率现在真正生效。入站 tag 为空、或该节点没有这个入站时，入站
+// 倍率按 1 算（老 agent 上报的行不带可用 tag，走这条兜底；agent
+// 0.1.11 起每行都带准确 tag）。只乘按人条目，入站总量与落地级流
+// 量不乘（与 effectiveBackendMultiplier 同口径）；倍率只在 ingest
+// 时乘在增量上，之前已记的用量不追溯。
+func (s *Server) effectiveInboundMultiplier(node *BackendNode, tag string) float64 {
+	base := s.effectiveBackendMultiplier(node)
+	tag = strings.TrimSpace(tag)
+	if tag == "" || node == nil {
+		return base
+	}
+	for _, in := range node.Inbounds {
+		if strings.TrimSpace(in.InboundTag) == tag {
+			// v1.4.47：入站倍率先归一化再乘——老入站 Multiplier 是 0
+			// （没填过），裸乘会把整条倍率乘成 0 再归一化成 1，节点倍率
+			// 也被丢了（节点倍率 2、入站倍率 0 时应按 ×2 算，不是 ×1）。
+			return normalizeTrafficMultiplier(base * normalizeTrafficMultiplier(in.Multiplier))
+		}
+	}
+	return base
 }
 
 // ---------- 健康状态（渲染时算，不轮询） ----------
@@ -307,7 +335,6 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 	acceptedUsers := 0
 	ignored := []map[string]any{}
 	if !dup {
-		mult := s.effectiveBackendMultiplier(node)
 		for _, e := range req.Users {
 			key, why := s.parseBackendTrafficUserKey(e.UserKey)
 			if why == "" && (e.Up < 0 || e.Down < 0) {
@@ -318,9 +345,9 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			up, down := e.Up, e.Down
-			if mult != 1 {
-				up = int64(math.Round(float64(up) * mult))
-				down = int64(math.Round(float64(down) * mult))
+			if m := s.effectiveInboundMultiplier(node, e.InboundTag); m != 1 {
+				up = int64(math.Round(float64(up) * m))
+				down = int64(math.Round(float64(down) * m))
 			}
 			s.userTraffic.addBackendDelta(key, up, down)
 			acceptedUsers++

@@ -1989,6 +1989,9 @@ function renderNodeInbounds(inbounds) {
       '<div class="kv"><span>SOCKS5 端口</span><b>' + esc(String(inb.port)) + '</b></div>' +
       '<div class="kv"><span>SOCKS5 用户名</span><b>' + esc(inb.socks_username || '—') + '</b></div>' +
       '<div class="kv"><span>SOCKS5 密码</span><b>' + esc(inb.socks_password || '—') + '</b></div>' : '') +
+      // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
+      // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
+      (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -7004,11 +7007,9 @@ async function openSubGroupModal(group) {
     '<label class="small">名字：<input type="text" data-group-name style="width:200px" value="' + esc(group ? group.name || '' : '') + '" placeholder="如 美国组"></label>' +
     '<label class="small" style="margin-left:8px">备注：<input type="text" data-group-note style="width:160px" value="' + esc(group ? group.note || '' : '') + '" placeholder="选填"></label>' +
     '<div data-group-tree style="margin-top:12px">加载中…</div>' +
-    '<p class="muted small">落地可以先不勾：空组也能保存；组里的人在空组里时按自己的勾选出订阅，不会断网。</p>' +
+    '<p class="muted small">落地可以先不勾：空组也能保存；组里的人在空组里时按自己的勾选出订阅，不会断网。后端节点也在上面的树里勾（节点下不勾入站 = 该节点全部入站）。</p>' +
     '<div data-group-members style="margin-top:12px">加载中…</div>' +
     '<p class="muted small">成员一人只能进一个组：勾了这里的人，会自动从原来那个组里出来。</p>' +
-    '<div data-group-backend-nodes style="margin-top:12px">加载中…</div>' +
-    '<p class="muted small">后端节点（v1.4.4，组级指派用）：组级指派的成员上这里勾的后端节点；不勾 = 组级指派下成员上不了任何后端节点。</p>' +
     '<div class="error-box" data-group-error hidden></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn" type="button" data-group-save>保存</button>' +
     '<button class="btn secondary" type="button" data-group-cancel>取消</button></div>', true);
@@ -7017,11 +7018,13 @@ async function openSubGroupModal(group) {
   const groupErrBox = m.querySelector('[data-group-error]');
   const showGroupErr = (msg) => { if (groupErrBox) { groupErrBox.textContent = msg; groupErrBox.hidden = false; } toast(msg, 'err'); };
   const checked = {};
-  (group ? group.selection || [] : []).forEach((e) => { checked[subTreeKeyForEntry(e)] = true; });
+  markCheckedForSelection(checked, group ? group.selection || [] : []);
   const treeBox = m.querySelector('[data-group-tree]');
   try {
-    const panels = await fetchSubTreePanels();
-    renderSubEditTree(treeBox, panels, checked);
+    // v1.4.47：分组的树也带后端节点（节点→入站三级，只列本机节点）；
+    // 后端节点不再是树外单独一排复选框，勾选与后端节点 id 都从这棵树出。
+    const panels = await fetchSubTreePanels(true, { localNodesOnly: true });
+    renderSubEditTree(treeBox, panels, checked, { showNodes: true });
   } catch (e) {
     if (treeBox) treeBox.innerHTML = '<div class="error-box">勾选树加载失败：' + esc(e.message) + '</div>';
   }
@@ -7045,25 +7048,15 @@ async function openSubGroupModal(group) {
     memBox.innerHTML = h;
   };
   renderMembers();
-  // 后端节点多选（v1.4.4）：该组用的后端节点，组级指派时成员上这些节点。
-  const bnBox = m.querySelector('[data-group-backend-nodes]');
-  const curBackendNodes = new Set(group ? (group.backend_node_ids || []) : []);
-  try {
-    const rn = await api('/api/v1/nodes');
-    const nodes = rn.nodes || [];
-    if (bnBox) {
-      bnBox.innerHTML = '<p class="small"><b>后端节点</b></p>' + (nodes.length ? nodes.map((n) => '<label class="checkbox-row"><input type="checkbox" data-group-backend-node="' + esc(String(n.id)) + '"' + (curBackendNodes.has(n.id) ? ' checked' : '') + '><span>' + esc(n.name || '') + '（' + esc(n.address || '') + '）</span></label>').join('') : '<p class="muted small">还没有后端节点。</p>');
-    }
-  } catch (e) {
-    if (bnBox) bnBox.innerHTML = '<div class="error-box">后端节点列表加载失败：' + esc(e.message) + '</div>';
-  }
   onIn(m, '[data-group-cancel]', 'click', closeModal);
   onIn(m, '[data-group-save]', 'click', async () => {
     const name = ((m.querySelector('[data-group-name]') || {}).value || '').trim();
     if (!name) { showGroupErr('请先填分组名字'); return; }
     const selection = subEditTreeSelection(checked);
     const members = $$('[data-group-member-user]', m).filter((cb) => cb.checked).map((cb) => ({ kind: 'user', id: cb.dataset.groupMemberUser }));
-    const backend_node_ids = $$('[data-group-backend-node]', m).filter((cb) => cb.checked).map((cb) => Number(cb.dataset.groupBackendNode));
+    // v1.4.47：后端节点 id 从树里勾的节点派生（与后端 derivation 一致，
+    // 树是唯一事实来源）；不勾节点 = 组级指派下成员上不了任何后端节点。
+    const backend_node_ids = subEditTreeNodeIDs(checked);
     if (groupErrBox) groupErrBox.hidden = true;
     try {
       const body = { name, note: ((m.querySelector('[data-group-note]') || {}).value || '').trim(), selection, members, backend_node_ids };
@@ -7086,7 +7079,6 @@ async function openSubGroupDetailModal(group) {
     '<p class="muted small" data-detail-summary></p>' +
     '<div data-detail-landings style="margin-top:12px">加载中…</div>' +
     '<div data-detail-members style="margin-top:12px">加载中…</div>' +
-    '<div data-detail-backend style="margin-top:12px">加载中…</div>' +
     '<div class="error-box" data-detail-error hidden></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn secondary" type="button" data-detail-close>完成</button></div>', true);
   if (!m) return;
@@ -7105,34 +7097,36 @@ async function openSubGroupDetailModal(group) {
     renderSummary();
     await renderLandings();
     await renderMembers();
-    await renderBackend();
   };
   const renderSummary = () => {
     const el = m.querySelector('[data-detail-summary]');
     if (!el) return;
-    const n = (cur.selection || []).length;
-    el.textContent = (cur.note ? cur.note + ' · ' : '') + (n ? (cur.summary || '') + ' · 落地 ' + n + ' 个' : '空组 · 落地 0 个（成员按自己的勾选出订阅，不会断网）') + ' · ' + (cur.members || []).length + ' 个成员';
+    const sel = cur.selection || [];
+    const nLandings = sel.filter((e) => !e.node).length;
+    const nNodes = sel.filter((e) => e.node).length;
+    el.textContent = (cur.note ? cur.note + ' · ' : '') + (sel.length ? (cur.summary || '') + ' · 落地 ' + nLandings + ' 个、后端节点 ' + nNodes + ' 个' : '空组 · 落地 0 个（成员按自己的勾选出订阅，不会断网）') + ' · ' + (cur.members || []).length + ' 个成员';
   };
   const renderLandings = async () => {
     const box = m.querySelector('[data-detail-landings]');
     if (!box) return;
     const checked = {};
-    (cur.selection || []).forEach((e) => { checked[subTreeKeyForEntry(e)] = true; });
-    box.innerHTML = '<p class="small"><b>落地</b> <span class="muted">（勾了才按组的落地出内容；不勾就是空组）</span></p><div data-detail-tree>加载中…</div>' +
-      '<div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" data-detail-save-landings>保存落地</button></div>';
+    markCheckedForSelection(checked, cur.selection || []);
+    box.innerHTML = '<p class="small"><b>落地与后端节点</b> <span class="muted">（勾了才按组的落地出内容；不勾就是空组；节点下不勾入站 = 该节点全部入站）</span></p><div data-detail-tree>加载中…</div>' +
+      '<div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" data-detail-save-landings>保存落地与后端节点</button></div>';
     const treeBox = box.querySelector('[data-detail-tree]');
     try {
-      const panels = await fetchSubTreePanels();
-      renderSubEditTree(treeBox, panels, checked);
+      const panels = await fetchSubTreePanels(true, { localNodesOnly: true });
+      renderSubEditTree(treeBox, panels, checked, { showNodes: true });
     } catch (e) {
       if (treeBox) treeBox.innerHTML = '<div class="error-box">勾选树加载失败：' + esc(e.message) + '</div>';
     }
     box.querySelector('[data-detail-save-landings]').addEventListener('click', async () => {
       clearErr();
-      const body = { name: cur.name, note: cur.note || '', selection: subEditTreeSelection(checked), members: memberPairs(), backend_node_ids: cur.backend_node_ids || [] };
+      // v1.4.47：后端节点 id 从树里勾的节点派生（与后端 derivation 一致）。
+      const body = { name: cur.name, note: cur.note || '', selection: subEditTreeSelection(checked), members: memberPairs(), backend_node_ids: subEditTreeNodeIDs(checked) };
       try {
         await api('/api/v1/subscriptions/groups/' + encodeURIComponent(cur.id), { method: 'PUT', body: JSON.stringify(body) });
-        toast('落地已保存，成员订阅下次更新即同步', 'ok');
+        toast('落地与后端节点已保存，成员订阅下次更新即同步', 'ok');
         loadSubGroups(); loadSubUsers();
         await refreshGroup();
       } catch (err) { showErr('保存落地失败：' + err.message); }
@@ -7220,38 +7214,10 @@ async function openSubGroupDetailModal(group) {
     renderMemberList();
     renderAddList();
   };
-  const renderBackend = async () => {
-    const box = m.querySelector('[data-detail-backend]');
-    if (!box) return;
-    let nodes = [];
-    try {
-      const rn = await api('/api/v1/nodes');
-      nodes = rn.nodes || [];
-    } catch (e) {
-      box.innerHTML = '<div class="error-box">后端节点列表加载失败：' + esc(e.message) + '</div>';
-      return;
-    }
-    const curNodes = new Set(cur.backend_node_ids || []);
-    box.innerHTML = '<p class="small"><b>后端节点</b> <span class="muted">（组级指派用；不勾 = 组级指派下成员上不了任何后端节点）</span></p>' +
-      (nodes.length ? nodes.map((n) => '<label class="checkbox-row"><input type="checkbox" data-detail-backend-node="' + esc(String(n.id)) + '"' + (curNodes.has(n.id) ? ' checked' : '') + '><span>' + esc(n.name || '') + '（' + esc(n.address || '') + '）</span></label>').join('') : '<p class="muted small">还没有后端节点。</p>') +
-      '<div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" data-detail-save-backend>保存后端节点</button></div>';
-    box.querySelector('[data-detail-save-backend]').addEventListener('click', async () => {
-      clearErr();
-      const ids = $$('[data-detail-backend-node]', box).filter((cb) => cb.checked).map((cb) => Number(cb.dataset.detailBackendNode));
-      const body = { name: cur.name, note: cur.note || '', selection: cur.selection || [], members: memberPairs(), backend_node_ids: ids };
-      try {
-        await api('/api/v1/subscriptions/groups/' + encodeURIComponent(cur.id), { method: 'PUT', body: JSON.stringify(body) });
-        toast('后端节点已保存', 'ok');
-        loadSubGroups();
-        await refreshGroup();
-      } catch (err) { showErr('保存后端节点失败：' + err.message); }
-    });
-  };
   onIn(m, '[data-detail-close]', 'click', () => { closeModal(); loadSubGroups(); loadSubUsers(); });
   renderSummary();
   await renderLandings();
   await renderMembers();
-  await renderBackend();
 }
 function initSubGroups() {
   on('#sub-group-create', 'click', () => openSubGroupModal(null));
@@ -7292,11 +7258,18 @@ function renderSubEditTree(container, panels, checked, opts) {
       if (!nodes.length) {
         h += '<p class="muted small" style="margin:4px 0 0 28px">没有后端节点。</p>';
       } else {
-        h += '<p class="small" style="margin:8px 0 0 28px"><b>后端节点</b></p>';
+        h += '<p class="small" style="margin:8px 0 0 28px"><b>后端节点</b> <span class="muted">（节点下不勾入站 = 该节点全部入站；勾了哪条就只出哪条）</span></p>';
         nodes.forEach((n) => {
           const key = subTreeNodeKey(p.id, n.id);
           const sub = n.address ? esc(n.address) : (n.health ? esc(n.health) : '');
-          h += '<div style="margin:4px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-node="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(n.name) + (sub ? ' <span class="muted small">' + sub + '</span>' : '') + ' <span class="tag">后端节点</span></span></label></div>';
+          h += '<div style="margin:4px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-node="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(n.name) + (sub ? ' <span class="muted small">' + sub + '</span>' : '') + ' <span class="tag">后端节点</span></span></label>';
+          // v1.4.47：节点下的入站（第三级）。入站框不参与面板／全选的
+          // 计数——不勾 = 全部入站，勾了才是收窄。
+          (n.inbounds || []).forEach((ib) => {
+            const ikey = subTreeInboundKey(p.id, n.id, ib.tag);
+            h += '<div style="margin:2px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-inbound="' + esc(ikey) + '"' + (checked[ikey] ? ' checked' : '') + '><span>' + esc(ib.tag) + (ib.protocol ? ' <span class="muted small">' + esc(ib.protocol) + '</span>' : '') + '</span></label></div>';
+          });
+          h += '</div>';
         });
       }
     }
@@ -7314,8 +7287,14 @@ function renderSubEditTree(container, panels, checked, opts) {
       cb.indeterminate = n > 0 && n < items.length;
     });
     const all = container.querySelector('[data-edit-all]');
-    const n = Object.keys(checked).length;
+    const n = Object.keys(checked).filter(isSubTreeItemKey).length;
     if (all) { all.checked = total > 0 && n === total; all.indeterminate = n > 0 && n < total; }
+  };
+  // 清掉某个前缀下的全部入站勾选（v1.4.47）：节点／面板／全选取消时，
+  // 它下面的入站框一起取消、键一起删——入站只在节点勾着时才有意义。
+  const clearInboundKeys = (prefix) => {
+    Object.keys(checked).forEach((k) => { if (!isSubTreeItemKey(k) && k.startsWith(prefix)) delete checked[k]; });
+    $$('[data-edit-inbound]', container).forEach((ib) => { if ((ib.dataset.editInbound || '').startsWith(prefix)) ib.checked = false; });
   };
   $$('[data-edit-all]', container).forEach((cb) => cb.addEventListener('change', () => {
     const on = cb.checked;
@@ -7323,6 +7302,7 @@ function renderSubEditTree(container, panels, checked, opts) {
       if (on) checked[it.key] = true;
       else delete checked[it.key];
     }));
+    if (!on) clearInboundKeys('');
     $$('[data-edit-panel]', container).forEach((c) => { c.checked = on; c.indeterminate = false; });
     $$('[data-edit-landing],[data-edit-node]', container).forEach((c) => { c.checked = on; });
     refresh();
@@ -7335,11 +7315,21 @@ function renderSubEditTree(container, panels, checked, opts) {
       if (cb.checked) checked[it.key] = true;
       else delete checked[it.key];
     });
+    if (!cb.checked) clearInboundKeys(pid + ':');
     $$('[data-edit-landing],[data-edit-node]', container).forEach((lc) => { if ((lc.dataset.editLanding || lc.dataset.editNode || '').startsWith(pid + ':')) lc.checked = cb.checked; });
     refresh();
   }));
   $$('[data-edit-landing],[data-edit-node]', container).forEach((cb) => cb.addEventListener('change', () => {
     const key = cb.dataset.editLanding || cb.dataset.editNode;
+    if (cb.checked) checked[key] = true;
+    else {
+      delete checked[key];
+      if (cb.dataset.editNode) clearInboundKeys(key + ':');
+    }
+    refresh();
+  }));
+  $$('[data-edit-inbound]', container).forEach((cb) => cb.addEventListener('change', () => {
+    const key = cb.dataset.editInbound;
     if (cb.checked) checked[key] = true;
     else delete checked[key];
     refresh();
@@ -7347,14 +7337,26 @@ function renderSubEditTree(container, panels, checked, opts) {
   refresh();
 }
 // 把勾选映射收成后端要的 selection 数组。节点键 panel:node:<id> 收成
-// {panel, node}，落地键 panel:<编号> 收成 {panel, landing}。
+// {panel, node}，节点下勾了入站的再带 inbounds（v1.4.47；不勾入站
+// = 全部入站，inbounds 字段不发）；落地键 panel:<编号> 收成
+// {panel, landing}。入站键只认节点已勾的——节点没勾时它下面的入站
+// 键即使残留也不收。
 function subEditTreeSelection(checked) {
   const sel = [];
   Object.keys(checked).forEach((key) => {
     const ni = key.indexOf(':node:');
     if (ni > 0) {
+      if (!isSubTreeItemKey(key)) return; // 入站键在节点键那轮统一收
       const nodeId = Number(key.slice(ni + 6));
-      if (nodeId > 0) sel.push({ panel: key.slice(0, ni), node: nodeId });
+      if (nodeId > 0) {
+        const entry = { panel: key.slice(0, ni), node: nodeId };
+        const inbounds = [];
+        Object.keys(checked).forEach((k) => {
+          if (k.startsWith(key + ':')) inbounds.push(k.slice(key.length + 1));
+        });
+        if (inbounds.length) entry.inbounds = inbounds.sort();
+        sel.push(entry);
+      }
       return;
     }
     const idx = key.lastIndexOf(':');
@@ -7430,20 +7432,20 @@ async function openSubEditModal(opts) {
     for (const k in checked) delete checked[k];
     if (groupId) {
       const g = (subGroupsCache || []).find((x) => x.id === groupId);
-      (g ? g.selection || [] : []).forEach((e) => { checked[subTreeKeyForEntry(e)] = true; });
-      renderSubEditTree(treeBox, editPanels, checked, { showNodes: isIndMerged });
+      markCheckedForSelection(checked, g ? g.selection || [] : []);
+      renderSubEditTree(treeBox, editPanels, checked, { showNodes: true });
       if (treeBox) treeBox.querySelectorAll('input').forEach((cb) => { cb.disabled = true; });
       if (note) { note.textContent = '由分组决定：订阅按分组的落地出内容，自己的勾选保留着；改落地去分组里改。'; note.classList.remove('hidden'); note.hidden = false; }
     } else {
-      (opts.selection || []).forEach((e) => { checked[subTreeKeyForEntry(e)] = true; });
-      renderSubEditTree(treeBox, editPanels, checked, { showNodes: isIndMerged });
+      markCheckedForSelection(checked, opts.selection || []);
+      renderSubEditTree(treeBox, editPanels, checked, { showNodes: true });
       if (note) { note.classList.add('hidden'); note.hidden = true; }
     }
   };
   try {
-    // v1.4.41：独立合并订阅的树带后端节点（fetchSubTreePanels(true)），
-    // 订阅用户的树还是只有落地。
-    editPanels = await fetchSubTreePanels(isIndMerged);
+    // v1.4.47：勾选树带后端节点（节点→入站三级）：独立合并订阅全量
+    // 节点，订阅用户只列本机节点（远程节点条目在用户那路不合法）。
+    editPanels = await fetchSubTreePanels(true, { localNodesOnly: !isIndMerged });
     applyEditGroup(groupSel ? groupSel.value : '');
   } catch (e) {
     if (treeBox) treeBox.innerHTML = '<div class="error-box">勾选树加载失败：' + esc(e.message) + '</div>';
@@ -8062,29 +8064,79 @@ function subTreeKey(panel, index) { return panel + ':' + index; }
 // 后端节点条目的勾选键（v1.4.41）：panel:node:<节点 id>，与落地键
 // panel:<落地编号> 不会撞（落地编号是纯数字，node: 前缀区分开）。
 function subTreeNodeKey(panel, nodeId) { return panel + ':node:' + nodeId; }
-// 一条勾选的树键（落地或后端节点都行，三个树初始化点共用）。
+// 节点下某条入站的勾选键（v1.4.47）：panel:node:<节点 id>:<入站 tag>。
+// 入站 tag 里没有冒号，不会跟节点键撞。
+function subTreeInboundKey(panel, nodeId, tag) { return panel + ':node:' + nodeId + ':' + tag; }
+// 入站键是不是树的第一、二级项（落地键／节点键）：入站键形如
+// panel:node:<id>:<tag>，多一段冒号，不计入面板／全选的计数
+// （v1.4.47：不勾入站 = 全部入站，入站框不参与半选／全选态）。
+function isSubTreeItemKey(key) {
+  const ni = key.indexOf(':node:');
+  if (ni < 0) return key.indexOf(':') > 0;
+  return key.indexOf(':', ni + 6) < 0;
+}
 function subTreeKeyForEntry(e) {
   if (!e) return '';
   return e.node ? subTreeNodeKey(e.panel, e.node) : subTreeKey(e.panel, e.landing);
+}
+// 把一份勾选集合打进 checked 映射（v1.4.47）：节点条目除了节点键，
+// 勾了入站的再把每条入站键也打上；落地条目只打落地键。
+function markCheckedForSelection(checked, sel) {
+  (sel || []).forEach((e) => {
+    const key = subTreeKeyForEntry(e);
+    if (key) checked[key] = true;
+    if (e.node && (e.inbounds || []).length) {
+      (e.inbounds || []).forEach((tag) => { if (tag) checked[subTreeInboundKey(e.panel, e.node, tag)] = true; });
+    }
+  });
+}
+// 从 checked 映射里收出勾中的后端节点 id（v1.4.47，分组保存时
+// backend_node_ids 从树派生用）：只认节点键，不认入站键。
+function subEditTreeNodeIDs(checked) {
+  const ids = [];
+  Object.keys(checked || {}).forEach((key) => {
+    const ni = key.indexOf(':node:');
+    if (ni > 0 && key.indexOf(':', ni + 6) < 0) {
+      const nodeId = Number(key.slice(ni + 6));
+      if (nodeId > 0 && !ids.includes(nodeId)) ids.push(nodeId);
+    }
+  });
+  return ids.sort((a, b) => a - b);
 }
 // 取订阅勾选树的面板数据（本面板 + 已登记的远程面板，各带落地列表）：
 // 订阅编辑弹窗（v1.3.19）用。v1.4.36：集中管理页的生成树已撤（#central-sub-tree
 // 元素不在了），只剩旧记录只读列表。管理面板模式没有本机
 // 落地，订阅树里不列“本面板”，只列远程面板。
-// v1.4.41：includeNodes=true 时各面板再带后端节点列表（独立合并订阅
+// v1.4.47：includeNodes=true 时各面板再带后端节点列表（独立合并订阅
 // 的编辑树用）：本机节点走 GET /api/v1/nodes，远程节点走集中管理快照
 // 的 rm.nodes（NodeID／Name／Health，无地址与入站——地址与入站只在
 // 保存／取订阅时按需拉详情）。管理面板模式下本机没有落地，但后端节
 // 点（美国01、测试机）是本机的，树里单独列一组“本面板”。
-async function fetchSubTreePanels(includeNodes) {
+// v1.4.47：节点下再带入站列表（勾选树第三级，节点→入站）：本机节点
+// 走 GET /api/v1/nodes/{id}/inbounds，远程节点走代理
+// GET /api/v1/central/nodes/{remote_id}/{node_id} 的 inbounds；
+// 只留启用的入站。拉不到时该节点不带入站（勾节点 = 全部入站）。
+// opts.localNodesOnly=true 时远程面板不列节点（分组／订阅用户的树：
+// 远程节点条目在那路不合法，只列本机节点）。
+async function fetchSubTreePanels(includeNodes, opts) {
+  const localNodesOnly = !!(opts && opts.localNodesOnly);
   const r = await api('/api/v1/central/remotes');
   const remotes = r.remotes || [];
   const panels = [];
   let localNodes = [];
+  const inboundListOf = (list) => (list || []).filter((x) => x.enabled).map((x) => ({ tag: x.inbound_tag, protocol: x.protocol || '' }));
+  const withInbounds = async (nodes, fetchOne) => {
+    return Promise.all(nodes.map(async (n) => {
+      let inbounds = [];
+      try { const d = await fetchOne(n); inbounds = inboundListOf(d.inbounds); } catch (e) { inbounds = []; }
+      return { ...n, inbounds };
+    }));
+  };
   if (includeNodes) {
     try {
       const cn = await api('/api/v1/nodes');
-      localNodes = (cn.nodes || []).map((n) => ({ id: n.id, name: n.name || n.address || ('#' + n.id), address: n.address || '' }));
+      const base = (cn.nodes || []).map((n) => ({ id: n.id, name: n.name || n.address || ('#' + n.id), address: n.address || '' }));
+      localNodes = await withInbounds(base, async (n) => api('/api/v1/nodes/' + encodeURIComponent(n.id) + '/inbounds'));
     } catch (e) { localNodes = []; }
   }
   if (!managerOnly) {
@@ -8101,7 +8153,7 @@ async function fetchSubTreePanels(includeNodes) {
         landings = (d.landings || []).map((l) => ({ index: l.index, title: centralLandingTitle(l) }));
       } catch (e) { /* 取不到就显示空 */ }
     }
-    const nodes = includeNodes ? (rm.nodes || []).map((n) => ({ id: n.node_id, name: n.name || ('#' + n.node_id), health: n.health || '' })) : [];
+    const nodes = includeNodes && !localNodesOnly ? await withInbounds((rm.nodes || []).map((n) => ({ id: n.node_id, name: n.name || ('#' + n.node_id), health: n.health || '' })), async (n) => api('/api/v1/central/nodes/' + encodeURIComponent(rm.id) + '/' + encodeURIComponent(n.id))) : [];
     panels.push({ id: rm.id, name: rm.name, online: rm.online, landings, nodes });
   }
   return panels;

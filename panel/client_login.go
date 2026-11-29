@@ -363,7 +363,7 @@ func (s *Server) loginNodesForUser(u *SubUser) []map[string]any {
 		out = append(out, map[string]any{"kind": "backend", "id": n.ID, "name": n.Name, "address": n.Address})
 	}
 	sel := s.effectiveSelectionForSubUser(u)
-	if len(sel) == 0 {
+	if !selectionHasLanding(sel) {
 		if rc, _, err := s.readRelayConf(); err == nil && rc != nil {
 			for _, l := range rc.Landings {
 				out = append(out, map[string]any{"kind": "landing", "id": fmt.Sprintf("local:%d", l.Index), "name": l.displayName(), "address": l.Landing})
@@ -372,7 +372,8 @@ func (s *Server) loginNodesForUser(u *SubUser) []map[string]any {
 		return out
 	}
 	// 非空勾选：本地落地按 relay.conf 取名/地址，远程落地不调远程，
-	// 取不到时 name/address 填编号原文。
+	// 取不到时 name/address 填编号原文。后端节点条目跳过（v1.4.47，
+	// 落地循环里不能把 Node 当成 Landing 读）。
 	var localByIndex map[int]Landing
 	if rc, _, err := s.readRelayConf(); err == nil && rc != nil {
 		localByIndex = map[int]Landing{}
@@ -381,6 +382,9 @@ func (s *Server) loginNodesForUser(u *SubUser) []map[string]any {
 		}
 	}
 	for _, ss := range sel {
+		if ss.Node > 0 {
+			continue
+		}
 		if ss.Panel == "local" {
 			id := fmt.Sprintf("local:%d", ss.Landing)
 			if l, ok := localByIndex[ss.Landing]; ok {

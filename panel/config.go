@@ -239,13 +239,16 @@ func validPanelName(name string) bool {
 // SubSelection 合并订阅里的一条勾选：Panel 是 "local"（本面板）或
 // 远程面板 id；落地条目 Landing 是落地编号（relay.conf 的 Index，
 // Node=0），后端节点条目 Node 是节点 id（Landing=0，v1.4.41：独立合
-// 并订阅的勾选树里加了后端节点，用户 2026-11-28 18:21 拍板；分组／
-// 订阅用户那路仍只认落地，带 Node 的条目在 validateMergedSelection
-// 里被拒）。
+// 并订阅的勾选树里加了后端节点，用户 2026-11-28 18:21 拍板）。
+// v1.4.47：节点条目可带 Inbounds（该节点上勾的入站 tag 列表），分组／
+// 订阅用户／独立合并订阅的勾选树共用同一套；空 = 该节点全部入站
+// （老数据没这个字段，读出来就是空，正好是全部，不动老订阅行为）。
+// 落地条目上的 Inbounds 无意义，规范化时直接丢掉。
 type SubSelection struct {
-	Panel   string `json:"panel"`
-	Landing int    `json:"landing"`
-	Node    int64  `json:"node,omitempty"`
+	Panel    string   `json:"panel"`
+	Landing  int      `json:"landing"`
+	Node     int64    `json:"node,omitempty"`
+	Inbounds []string `json:"inbounds,omitempty"`
 }
 
 // IndependentMergedSub 一份独立合并订阅（v1.4.34，第 4 批）：字段与

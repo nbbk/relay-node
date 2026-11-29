@@ -693,7 +693,9 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 			UserID: userSubKey("subuser", u.ID), Kind: "subuser", ID: u.ID,
 			Name: u.Name, Email: nodeUserEmail("subuser", u.ID),
 			VLESSUUID: uuids[node.Address],
-			Inbounds:  backendAssignInbounds(u.BackendScope, u.BackendTargets, node),
+			// v1.4.47：勾选里的入站收窄与四级指派取交集，文档与订阅
+			// 口径一致（不收窄时 intersectAllowed 原样返回，不动）。
+			Inbounds: intersectAllowed(backendAssignInbounds(u.BackendScope, u.BackendTargets, node), selectionInboundsForNode(s.effectiveNodeSelectionForSubUser(u), node)),
 		})
 	}
 	for i := range s.cfg.IndependentMergedSubs {
@@ -718,7 +720,9 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 			UserID: indMergedSubKey(ims.ID), Kind: "indmerged", ID: ims.ID,
 			Name: ims.Name, Email: nodeUserEmail("indmerged", ims.ID),
 			VLESSUUID: uuids[node.Address],
-			Inbounds:  backendAssignInbounds(ims.BackendScope, ims.BackendTargets, node),
+			// v1.4.47：同上，勾选收窄与指派取交集（独立合并订阅的
+			// 指派本就是勾选同步过去的，这里是同一集合再交一次）。
+			Inbounds: intersectAllowed(backendAssignInbounds(ims.BackendScope, ims.BackendTargets, node), selectionInboundsForNode(ims.Selection, node)),
 		})
 	}
 	return users, changed

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 )
@@ -54,13 +55,33 @@ func (s *Server) groupMembers(id string) []groupMember {
 
 // effectiveSelectionForSubUser 一个订阅用户的生效落地集合：进了组就用组的，
 // 没进组用自己的勾选（空 = 全部落地）。组被删了、组里没落地时回落自己的勾选。
+// v1.4.47：看的是组里有没有落地条目，不是集合本身空不空——组只勾了
+// 后端节点（没落地）时，成员的落地仍回落自己的勾选，节点的收窄另走
+// effectiveNodeSelectionForSubUser。
 func (s *Server) effectiveSelectionForSubUser(u *SubUser) []SubSelection {
 	if u.GroupID != "" {
-		if g := s.findSubGroup(u.GroupID); g != nil && len(g.Selection) > 0 {
+		if g := s.findSubGroup(u.GroupID); g != nil && selectionHasLanding(g.Selection) {
 			return g.Selection
 		}
 	}
 	return u.Selection
+}
+
+// effectiveNodeSelectionForSubUser 一个订阅用户的生效节点勾选（v1.4.47）：
+// 进了组就用组的节点条目（不管组有没有落地条目），没进组用自己的节点
+// 条目。只取 Node>0 的条目；落地条目不管。组的节点条目是组级入站收窄
+// 的来源，与上面 effectiveSelectionForSubUser 的落地回落规则分开算——
+// 组可以只配节点不配落地，成员的落地回落自己的、节点的收窄仍跟组走。
+// 组没节点条目时回落自己的节点条目（空 = 不收窄）。
+func (s *Server) effectiveNodeSelectionForSubUser(u *SubUser) []SubSelection {
+	if u.GroupID != "" {
+		if g := s.findSubGroup(u.GroupID); g != nil {
+			if nodes := selectionNodeEntries(g.Selection); len(nodes) > 0 {
+				return nodes
+			}
+		}
+	}
+	return selectionNodeEntries(u.Selection)
 }
 
 // groupNameOf 分组显示名（列表徽章用）：没分组返回 ""。
@@ -220,6 +241,50 @@ func (s *Server) validateGroupSelection(sel []SubSelection) ([]SubSelection, str
 	return s.validateMergedSelection(sel)
 }
 
+// bumpNodesForSelectionChange 节点勾选变了时 bump 受影响的节点（v1.4.47）：
+// 新旧勾选里的本机节点 id 并集，各 bump 一次 ConfigVersion，agent
+// 60 秒内拉到新文档（文档里的 inbounds 跟着收窄）。
+func (s *Server) bumpNodesForSelectionChange(oldSel, newSel []SubSelection) {
+	ids := map[int64]bool{}
+	for _, e := range append(append([]SubSelection{}, oldSel...), newSel...) {
+		if e.Node > 0 && e.Panel == "local" {
+			ids[e.Node] = true
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	s.nodes.mu.Lock()
+	defer s.nodes.mu.Unlock()
+	changed := false
+	for _, n := range s.nodes.data.Nodes {
+		if ids[n.ID] {
+			n.ConfigVersion++
+			changed = true
+		}
+	}
+	if changed {
+		_ = s.nodes.saveLocked()
+	}
+}
+
+// localNodeIDsFromSelection 勾选集合里本面板后端节点的 id 列表（v1.4.47）：
+// 去重、按 id 升序。分组保存时 BackendNodeIDs 从勾选树派生——树是节点
+// 勾选的唯一事实来源，勾选树与后端节点列表两处写同一份数据会散
+// （详情页“保存落地”那路只带树的新勾选、不带节点列表的新值）。
+func localNodeIDsFromSelection(sel []SubSelection) []int64 {
+	seen := map[int64]bool{}
+	var out []int64
+	for _, e := range sel {
+		if e.Node > 0 && e.Panel == "local" && !seen[e.Node] {
+			seen[e.Node] = true
+			out = append(out, e.Node)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
 // handleSubGroupsCreate 新建分组：名字必填，落地可以先不勾（空组，
 // 建好后在组详情里再勾落地、加成员、勾后端节点）；成员选填。
 func (s *Server) handleSubGroupsCreate(w http.ResponseWriter, r *http.Request) {
@@ -260,10 +325,18 @@ func (s *Server) handleSubGroupsCreate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
-	backendNodes, err := s.validateBackendNodeIDs(req.BackendNodeIDs)
-	if err != nil {
-		writeJSON(w, 400, errResp(err.Error()))
-		return
+	// v1.4.47：请求里带了勾选集合时，后端节点 id 从勾选树的节点条目
+	// 派生（树是唯一事实来源，节点条目已在上面验过存在）；没带勾选
+	// 集合时用请求里的 backend_node_ids。
+	var backendNodes []int64
+	if req.Selection != nil {
+		backendNodes = localNodeIDsFromSelection(sel)
+	} else {
+		backendNodes, err = s.validateBackendNodeIDs(req.BackendNodeIDs)
+		if err != nil {
+			writeJSON(w, 400, errResp(err.Error()))
+			return
+		}
 	}
 	id := "sg-" + randomTokenHex(6)
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -328,10 +401,16 @@ func (s *Server) handleSubGroupsUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
-	backendNodes, err := s.validateBackendNodeIDs(req.BackendNodeIDs)
-	if err != nil {
-		writeJSON(w, 400, errResp(err.Error()))
-		return
+	// v1.4.47：同新建——带勾选集合时后端节点 id 从勾选树派生。
+	var backendNodes []int64
+	if req.Selection != nil {
+		backendNodes = localNodeIDsFromSelection(sel)
+	} else {
+		backendNodes, err = s.validateBackendNodeIDs(req.BackendNodeIDs)
+		if err != nil {
+			writeJSON(w, 400, errResp(err.Error()))
+			return
+		}
 	}
 	g := s.findSubGroup(id)
 	if g == nil {

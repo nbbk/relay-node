@@ -114,6 +114,8 @@ func equalInt64Slice(a, b []int64) bool {
 // validateIndMergedNodeEntries 校验独立合并订阅勾选里的后端节点条目：
 // 本机节点要存在；远程节点要快照里有，且远程面板版本 ≥1.4.19（节点
 // 详情接口是 1.4.19 切片 9 加的，保存与取订阅时要靠它拿地址与入站）。
+// v1.4.47：勾的入站 tag 也要在该节点上真实存在（本机直接查，远程拉
+// 一次节点详情查）。
 func (s *Server) validateIndMergedNodeEntries(nodes []SubSelection) error {
 	for _, e := range nodes {
 		if e.Panel == "local" {
@@ -122,6 +124,9 @@ func (s *Server) validateIndMergedNodeEntries(nodes []SubSelection) error {
 			s.nodes.mu.Unlock()
 			if n == nil {
 				return fmt.Errorf("本面板没有编号 %d 的后端节点", e.Node)
+			}
+			if err := checkInboundTagsExist(n, e.Inbounds); err != nil {
+				return err
 			}
 			continue
 		}
@@ -146,6 +151,13 @@ func (s *Server) validateIndMergedNodeEntries(nodes []SubSelection) error {
 		}
 		if !found {
 			return fmt.Errorf("远程面板 %s 没有编号 %d 的后端节点", rem.Name, e.Node)
+		}
+		d, err := s.remoteNodeDetail(*rem, e.Node)
+		if err != nil || d == nil {
+			return fmt.Errorf("远程面板 %s 上编号 %d 的节点详情拉不到，入站校验不了", rem.Name, e.Node)
+		}
+		if err := checkInboundTagsExist(&BackendNode{ID: e.Node, Name: d.Name, Inbounds: d.Inbounds}, e.Inbounds); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -576,11 +588,16 @@ func (s *Server) handleIndMergedSubsUpdate(w http.ResponseWriter, r *http.Reques
 		ims.NextResetAt = nextResetAt
 		// v1.4.41：勾选里的后端节点集合变了时同步指派（本地节点＋远程
 		// 节点的本地同胎），让节点 agent 拿到 UUID、/m/ 能出链接；只
-		// 动节点勾选时才调，不动落地时原有指派原样保留。
+		// 动节点勾选时才调，不动落地时原有指派原样保留。v1.4.47：指派
+		// 仍只同步节点集合（scope "node"），入站收窄不进指派——收窄
+		// 由勾选在订阅拼装与 agent 文档两处取交集实现（见
+		// selectionInboundsForNode），一套机制管全部，不用两套 scope
+		// 拼“一个节点收窄、另一个节点全量”这种混搭。
 		if selGiven {
 			oldIDs := s.indMergedLocalNodeIDs(oldSel)
 			newIDs := s.indMergedLocalNodeIDs(sel)
-			if !equalInt64Slice(oldIDs, newIDs) {
+			nodeSetChanged := !equalInt64Slice(oldIDs, newIDs)
+			if nodeSetChanged {
 				targets := make([]string, 0, len(newIDs))
 				for _, nid := range newIDs {
 					targets = append(targets, strconv.FormatInt(nid, 10))
@@ -589,6 +606,12 @@ func (s *Server) handleIndMergedSubsUpdate(w http.ResponseWriter, r *http.Reques
 					writeJSON(w, 400, errResp(aerr.Error()))
 					return
 				}
+			}
+			// v1.4.47：只改入站勾选（节点集合没变）时指派不用动，但
+			// agent 文档里的 inbounds 变了，受影响的节点也要 bump，
+			// 否则 agent 拿不到收窄后的文档。
+			if !nodeSetChanged && !equalSelectionNodeEntries(oldSel, sel) {
+				s.bumpNodesForSelectionChange(oldSel, sel)
 			}
 		}
 		s.ensureNodeUUIDsForIndMerged(ims)

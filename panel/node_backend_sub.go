@@ -464,6 +464,68 @@ func twinRelayFor(cands []twinRelay, node BackendNode, in NodeInbound) (twinRela
 	return twinRelay{}, false
 }
 
+// entryAllowedInbounds 一条节点勾选在某台节点上允许的入站 tag 列表
+// （v1.4.47）：没勾入站 = 全部（nil）；勾了 = 只留该节点上真实存在
+// 的 tag，按节点入站顺序排。已删的 tag 在这里自然掉出去，不报错。
+func entryAllowedInbounds(e SubSelection, node *BackendNode) []string {
+	if len(e.Inbounds) == 0 || node == nil {
+		return nil
+	}
+	want := map[string]bool{}
+	for _, t := range e.Inbounds {
+		want[t] = true
+	}
+	var out []string
+	for _, in := range node.Inbounds {
+		if in.InboundTag != "" && want[in.InboundTag] {
+			out = append(out, in.InboundTag)
+		}
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+// selectionInboundsForNode 一份生效勾选在某台本机节点上的入站收窄
+// （v1.4.47）：找到该节点的勾选条目（Panel="local"），没条目或没勾
+// 入站 = 不收窄（nil）；勾了 = entryAllowedInbounds 的结果。
+func selectionInboundsForNode(sel []SubSelection, node *BackendNode) []string {
+	if node == nil {
+		return nil
+	}
+	for _, e := range sel {
+		if e.Node == node.ID && e.Panel == "local" {
+			return entryAllowedInbounds(e, node)
+		}
+	}
+	return nil
+}
+
+// intersectAllowed 两道入站过滤取交集（v1.4.47）：allowed 是四级指派
+// 的结果（nil = 全部），narrowed 是勾选的收窄（nil = 不收窄）；两边
+// 都是 nil = 全部（nil）；一边是 nil 取另一边；都有 = 交集，按
+// allowed 的顺序。结果是空切片（非 nil）= 该节点一个入站都不出。
+func intersectAllowed(allowed, narrowed []string) []string {
+	if narrowed == nil {
+		return allowed
+	}
+	if allowed == nil {
+		return narrowed
+	}
+	want := map[string]bool{}
+	for _, t := range narrowed {
+		want[t] = true
+	}
+	out := []string{}
+	for _, t := range allowed {
+		if want[t] {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // backendSubLinksForUser 取某份按人订阅（kind="subuser"/"indmerged"）在
 // 全部后端节点上的订阅链接（只读：不生成 UUID、不写 config、不 bump
 // 版本）。调用方是订阅内容生成（serveSubContent 与被管端订阅接口）。
@@ -479,6 +541,11 @@ func (s *Server) backendSubLinksForUser(kind, id string) []subLink {
 	var targets []string
 	var groupID string
 	var subLinkMode string
+	// effSel 是这份订阅的生效节点勾选（v1.4.47）：订阅用户按
+	// effectiveNodeSelectionForSubUser（进了组跟组走，不管组有没有
+	// 落地条目），独立合并订阅就是自己的 Selection。勾选里的入站收窄
+	// 在下面与四级指派的结果取交集。
+	var effSel []SubSelection
 	switch kind {
 	case "subuser":
 		found := false
@@ -489,6 +556,7 @@ func (s *Server) backendSubLinksForUser(kind, id string) []subLink {
 					return nil
 				}
 				uuids, scope, targets, groupID = u.NodeUUIDs, u.BackendScope, u.BackendTargets, u.GroupID
+				effSel = s.effectiveNodeSelectionForSubUser(u)
 				// 订阅级链接模式：合法的显式值才接管，空值或非法值
 				// 都按节点模式走（写接口已校验，非法值正常进不来，
 				// 这里是读路径兜底）。
@@ -512,6 +580,7 @@ func (s *Server) backendSubLinksForUser(kind, id string) []subLink {
 					return nil
 				}
 				uuids, scope, targets = ims.NodeUUIDs, ims.BackendScope, ims.BackendTargets
+				effSel = ims.Selection
 				found = true
 				break
 			}
@@ -542,6 +611,9 @@ func (s *Server) backendSubLinksForUser(kind, id string) []subLink {
 		// UUID，照常出链接；UUID 制协议缺 UUID 时该入站跳过）。
 		uuid := uuids[node.Address]
 		allowed := backendAssignInbounds(scope, targets, &node)
+		// v1.4.47：勾选里的入站收窄与四级指派取交集——没勾入站
+		// = 不收窄，老订阅行为不动。
+		allowed = intersectAllowed(allowed, selectionInboundsForNode(effSel, &node))
 		mode := linkModeOf(&node)
 		if subLinkMode != "" {
 			// 订阅级显式设置优先于节点级（订阅比节点更具体，

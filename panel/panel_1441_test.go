@@ -20,14 +20,14 @@ import (
 )
 
 func TestVersion1441(t *testing.T) {
-	if Version != "1.4.46" {
+	if Version != "1.4.47" {
 		t.Fatalf("Version 应为 1.4.41，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.46" {
+	if strings.TrimSpace(string(vb)) != "1.4.47" {
 		t.Fatalf("VERSION 文件应为 1.4.41，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -363,7 +363,8 @@ func TestIndMergedRemoteNodeTwin1441(t *testing.T) {
 
 // TestValidateIndMergedNodeEntries1441：节点条目校验——本机没有的节点拒掉；
 // 远程快照里没有的节点拒掉；远程版本低于 1.4.19（没有节点详情接口）拒掉；
-// 分组／订阅用户那路（validateMergedSelection）带 Node 的条目直接拒掉。
+// 分组／订阅用户那路（validateMergedSelection）带远程 Node 的条目拒掉
+// （v1.4.47 起本机节点条目放行，见 TestValidateMergedSelectionNodeEntries1447）。
 func TestValidateIndMergedNodeEntries1441(t *testing.T) {
 	s := newTestSubServer(t)
 	// 本机没有编号 99 的节点。
@@ -382,9 +383,10 @@ func TestValidateIndMergedNodeEntries1441(t *testing.T) {
 	if _, _, err := s.validateIndMergedSelection([]SubSelection{{Panel: "rm-1441", Node: 7}}); err == nil || !strings.Contains(err.Error(), "1.4.19+") {
 		t.Fatalf("远程版本太旧应拒绝（要 1.4.19+），实际 %v", err)
 	}
-	// 分组／订阅用户那路不认节点条目。
-	if _, _, err := s.validateMergedSelection([]SubSelection{{Panel: "local", Node: 1}}); err == nil || !strings.Contains(err.Error(), "不能有后端节点") {
-		t.Fatalf("分组／订阅用户勾选带节点条目应拒绝，实际 %v", err)
+	// v1.4.47：分组／订阅用户那路认本机节点条目（本机节点存在时放行，
+	// 见 TestValidateMergedSelectionNodeEntries1447），远程节点条目仍拒绝。
+	if _, _, err := s.validateMergedSelection([]SubSelection{{Panel: "rm-1441", Node: 7}}); err == nil || !strings.Contains(err.Error(), "只能勾本面板的后端节点") {
+		t.Fatalf("分组／订阅用户勾选带远程节点条目应拒绝，实际 %v", err)
 	}
 	// 规范化：落地与节点条目二选一，两者都空或两者都填的都丢掉；键的格式
 	// （排序按 Panel、Landing、Node，节点条目的 Landing=0 故排在前面）。
@@ -444,7 +446,7 @@ func TestHandleMeMachineIP1441(t *testing.T) {
 	if resp["machine_ip"] != "10.0.0.5" {
 		t.Fatalf("/api/v1/me 应带 machine_ip=10.0.0.5，实际 %v", resp)
 	}
-	if resp["version"] != "1.4.46" {
+	if resp["version"] != "1.4.47" {
 		t.Fatalf("/api/v1/me 的 version 应为 1.4.41，实际 %v", resp["version"])
 	}
 }

@@ -430,6 +430,9 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 	var groupID string
 	var userName string
 	var disabled bool
+	// effSel 是这份订阅的生效节点勾选（v1.4.47）：与订阅拼装同一口径，
+	// 勾选里收窄掉的入站在这里也拿不到单条链接。
+	var effSel []SubSelection
 	switch kind {
 	case "subuser":
 		u := findSubUserByID(s.cfg.SubUsers, userID)
@@ -438,6 +441,7 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		uuids, scope, targets, groupID, userName, disabled = u.NodeUUIDs, u.BackendScope, u.BackendTargets, u.GroupID, u.Name, u.Disabled
+		effSel = s.effectiveNodeSelectionForSubUser(u)
 	case "indmerged":
 		ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, userID)
 		if ims == nil {
@@ -445,6 +449,7 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		uuids, scope, targets, userName, disabled = ims.NodeUUIDs, ims.BackendScope, ims.BackendTargets, ims.Name, ims.Disabled
+		effSel = ims.Selection
 	}
 	if disabled {
 		writeJSON(w, 400, errResp("该用户已停用"))
@@ -454,7 +459,7 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 403, errResp("该用户不能访问这个节点"))
 		return
 	}
-	if allowed := backendAssignInbounds(scope, targets, node); allowed != nil {
+	if allowed := intersectAllowed(backendAssignInbounds(scope, targets, node), selectionInboundsForNode(effSel, node)); allowed != nil {
 		found := false
 		for _, tag := range allowed {
 			if tag == in.InboundTag {

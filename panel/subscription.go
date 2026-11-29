@@ -1777,7 +1777,8 @@ func (s *Server) serveSubContent(w http.ResponseWriter, r *http.Request, tok str
 		if u.TrafficLimitBytes > 0 {
 			userKey, userLimit, userLimitMode = userSubKey("subuser", u.ID), u.TrafficLimitBytes, u.TrafficLimitMode
 		}
-		if sel := s.effectiveSelectionForSubUser(u); len(sel) == 0 {
+		if sel := s.effectiveSelectionForSubUser(u); !selectionHasLanding(sel) {
+			// 没勾落地 = 全部落地（空集合，或只有后端节点条目时都一样，v1.4.47）。
 			links = s.collectSubLinks(nil)
 		} else {
 			links, localIndices = s.collectMergedSubLinksForSelection(sel, userKey)
@@ -2803,6 +2804,9 @@ func (s *Server) handleSubUsersUpdate(w http.ResponseWriter, r *http.Request) {
 		// 就跟新档位的分组；进了组，自己的 Selection 不动（保留在
 		// 记录里，出组后恢复），订阅按组的落地出；出组后按请求里的
 		// 新勾选出。
+		// v1.4.47：记下改前的生效节点勾选（进了组跟组走），下面改完
+		// 再比一次——自己的节点勾选、进组、出组都会改生效勾选。
+		oldEffNodeSel := s.effectiveNodeSelectionForSubUser(u)
 		if groupGiven {
 			u.GroupID = groupID
 		} else if planChanged && newPlan != nil {
@@ -2812,6 +2816,12 @@ func (s *Server) handleSubUsersUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		if u.GroupID == "" {
 			u.Selection = sel
+		}
+		// v1.4.47：生效节点勾选变了（节点或入站），agent 文档里的
+		// inbounds 跟着变，受影响的节点 bump，agent 60 秒内拉到新
+		// 列表。
+		if !equalSelectionNodeEntries(oldEffNodeSel, s.effectiveNodeSelectionForSubUser(u)) {
+			s.bumpNodesForSelectionChange(oldEffNodeSel, s.effectiveNodeSelectionForSubUser(u))
 		}
 		effSel := s.effectiveSelectionForSubUser(u)
 		u.Name = name
@@ -3175,18 +3185,30 @@ func (s *Server) handleSubQR(w http.ResponseWriter, r *http.Request) {
 // canonicalSelection 勾选集合规范化：去重、按面板+落地/节点排序，拼成唯一键。
 // 同一键就是同一份选择（顺序不同也算同一份）。落地条目（Landing≥1，
 // Node=0）与后端节点条目（Node>0，Landing=0）二选一，两者都空或两者都
-// 填的都丢掉；键里节点条目写成 panel:node:N。
+// 填的都丢掉；键里节点条目写成 panel:node:N，勾了入站时再拼 #tag1,tag2
+// （v1.4.47；空 = 全部入站，老数据没 Inbounds 字段，正好是全部）。
+// Inbounds 只认节点条目上的，落地条目上的直接丢掉；每个条目的 Inbounds
+// 去重＋去空＋排序。
 func canonicalSelection(sel []SubSelection) ([]SubSelection, string) {
-	seen := map[SubSelection]bool{}
+	seen := map[string]bool{}
 	out := []SubSelection{}
 	for _, e := range sel {
-		if e.Panel == "" || seen[e] {
+		if e.Panel == "" {
 			continue
 		}
 		if (e.Landing < 1) == (e.Node < 1) {
 			continue
 		}
-		seen[e] = true
+		if e.Node > 0 {
+			e.Inbounds = normalizeInboundTags(e.Inbounds)
+		} else {
+			e.Inbounds = nil
+		}
+		k := selectionEntryKey(e)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -3196,17 +3218,91 @@ func canonicalSelection(sel []SubSelection) ([]SubSelection, string) {
 		if out[i].Landing != out[j].Landing {
 			return out[i].Landing < out[j].Landing
 		}
-		return out[i].Node < out[j].Node
+		if out[i].Node != out[j].Node {
+			return out[i].Node < out[j].Node
+		}
+		return strings.Join(out[i].Inbounds, ",") < strings.Join(out[j].Inbounds, ",")
 	})
 	var parts []string
 	for _, e := range out {
-		if e.Node > 0 {
-			parts = append(parts, e.Panel+":node:"+strconv.FormatInt(e.Node, 10))
-		} else {
-			parts = append(parts, e.Panel+":"+strconv.Itoa(e.Landing))
-		}
+		parts = append(parts, selectionEntryKey(e))
 	}
 	return out, strings.Join(parts, ",")
+}
+
+// selectionEntryKey 一条勾选的唯一键（canonicalSelection 的去重与
+// 摘要键共用）：落地 panel:N，节点 panel:node:N，勾了入站再拼 #tag1,tag2。
+func selectionEntryKey(e SubSelection) string {
+	if e.Node > 0 {
+		k := e.Panel + ":node:" + strconv.FormatInt(e.Node, 10)
+		if len(e.Inbounds) > 0 {
+			k += "#" + strings.Join(e.Inbounds, ",")
+		}
+		return k
+	}
+	return e.Panel + ":" + strconv.Itoa(e.Landing)
+}
+
+// normalizeInboundTags 入站 tag 列表规范化：去空、去重、排序。
+func normalizeInboundTags(tags []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, t := range tags {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// selectionHasLanding 勾选集合里有没有落地条目（v1.4.47）：只有后端
+// 节点条目的集合不算有落地——生效勾选的“空 = 全部落地”回落看的是落
+// 地条目，不是集合本身空不空（节点条目进了分组／用户勾选后，len>0
+// 的集合也可能一个落地都没有）。
+func selectionHasLanding(sel []SubSelection) bool {
+	for _, e := range sel {
+		if e.Node < 1 && e.Landing >= 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// selectionLandingEntries 只取勾选集合里的落地条目（v1.4.47）。
+func selectionLandingEntries(sel []SubSelection) []SubSelection {
+	out := []SubSelection{}
+	for _, e := range sel {
+		if e.Node < 1 && e.Landing >= 1 {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// equalSelectionNodeEntries 两份勾选的节点条目是否相同（v1.4.47）：
+// 比规范化后的键（含入站），节点或入站变了都算不同。
+func equalSelectionNodeEntries(a, b []SubSelection) bool {
+	_, ka := canonicalSelection(selectionNodeEntries(a))
+	_, kb := canonicalSelection(selectionNodeEntries(b))
+	return ka == kb
+}
+
+// selectionNodeEntries 只取勾选集合里的后端节点条目（v1.4.47）。
+func selectionNodeEntries(sel []SubSelection) []SubSelection {
+	out := []SubSelection{}
+	for _, e := range sel {
+		if e.Node > 0 {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // validateMergedSelection 校验勾选集合：非空、面板存在、落地编号存在。
@@ -3234,10 +3330,24 @@ func (s *Server) validateMergedSelectionEntries(sel []SubSelection, key string) 
 		}
 	}
 	for _, e := range sel {
-		// 后端节点条目只有独立合并订阅能带（validateIndMergedSelection
-		// 单独校验），分组／订阅用户那路到这里直接拒掉。
+		// 后端节点条目（v1.4.47）：分组／订阅用户那路也能带，但只认
+		// 本面板的节点——远程面板的后端节点只在独立合并订阅里能勾
+		// （订阅用户的后端链接只出本机节点，远程条目在那路没意义）；
+		// 节点要存在，勾的入站 tag 也要在该节点上真实存在。
 		if e.Node > 0 {
-			return nil, "", fmt.Errorf("勾选集合里不能有后端节点（只有独立合并订阅能勾后端节点）")
+			if e.Panel != "local" {
+				return nil, "", fmt.Errorf("分组／订阅用户只能勾本面板的后端节点（远程面板的后端节点只在独立合并订阅里能勾）")
+			}
+			s.nodes.mu.Lock()
+			n := s.nodes.getNode(e.Node)
+			s.nodes.mu.Unlock()
+			if n == nil {
+				return nil, "", fmt.Errorf("本面板没有编号 %d 的后端节点", e.Node)
+			}
+			if err := checkInboundTagsExist(n, e.Inbounds); err != nil {
+				return nil, "", err
+			}
+			continue
 		}
 		if e.Panel == "local" {
 			if !localIdx[e.Landing] {
@@ -3269,6 +3379,29 @@ func (s *Server) validateMergedSelectionEntries(sel []SubSelection, key string) 
 		}
 	}
 	return sel, key, nil
+}
+
+// checkInboundTagsExist 校验一组入站 tag 是否都在节点上真实存在
+// （v1.4.47，勾选校验用）：空 = 全部入站，不校验；有一个不存在就
+// 400，点名是哪个 tag。
+func checkInboundTagsExist(node *BackendNode, tags []string) error {
+	if len(tags) == 0 || node == nil {
+		return nil
+	}
+	have := map[string]bool{}
+	for _, in := range node.Inbounds {
+		have[in.InboundTag] = true
+	}
+	for _, t := range tags {
+		if !have[t] {
+			name := strings.TrimSpace(node.Name)
+			if name == "" {
+				name = "#" + strconv.FormatInt(node.ID, 10)
+			}
+			return fmt.Errorf("后端节点 %s 上没有入站 %s", name, t)
+		}
+	}
+	return nil
 }
 
 // selectionSummary 把勾选集合写成人话（合并订阅列表与审计日志用）：
@@ -3337,31 +3470,40 @@ func (s *Server) selectionSummary(sel []SubSelection) string {
 }
 
 // backendNodeDisplayName 勾选摘要里的后端节点名：本机按节点 id 查名，
-// 远程按快照的 Nodes 查名；都查不到时用 "#<id>"。
+// 远程按快照的 Nodes 查名；都查不到时用 "#<id>"。勾了入站时在名字后
+// 拼上入站（v1.4.47，如“美国01（reality-443、xhttp-443）”）；没勾
+// 入站 = 全部入站，不拼。
 func (s *Server) backendNodeDisplayName(e SubSelection) string {
+	name := ""
 	if e.Panel == "local" {
 		s.nodes.mu.Lock()
 		n := s.nodes.getNode(e.Node)
 		s.nodes.mu.Unlock()
 		if n != nil && strings.TrimSpace(n.Name) != "" {
-			return n.Name
+			name = n.Name
 		}
-		return "#" + strconv.FormatInt(e.Node, 10)
-	}
-	s.centralMu.Lock()
-	snap := s.centralCache[e.Panel]
-	s.centralMu.Unlock()
-	if snap != nil {
-		for _, n := range snap.Nodes {
-			if n.NodeID == e.Node {
-				if strings.TrimSpace(n.Name) != "" {
-					return n.Name
+	} else {
+		s.centralMu.Lock()
+		snap := s.centralCache[e.Panel]
+		s.centralMu.Unlock()
+		if snap != nil {
+			for _, n := range snap.Nodes {
+				if n.NodeID == e.Node {
+					if strings.TrimSpace(n.Name) != "" {
+						name = n.Name
+					}
+					break
 				}
-				return "#" + strconv.FormatInt(e.Node, 10)
 			}
 		}
 	}
-	return "#" + strconv.FormatInt(e.Node, 10)
+	if name == "" {
+		name = "#" + strconv.FormatInt(e.Node, 10)
+	}
+	if len(e.Inbounds) > 0 {
+		name += "（" + strings.Join(e.Inbounds, "、") + "）"
+	}
+	return name
 }
 
 // remoteLandingDisplayName 远程落地显示名（快照里有备注名就用，没有用地址）。
@@ -3553,12 +3695,13 @@ func (s *Server) indMergedRemoteNodeLinks(imsID string) []subLink {
 			if nodeHasUser(twin, key) && s.backendAssignAllows(ims.BackendScope, ims.BackendTargets, "", twin) {
 				continue
 			}
-			out = append(out, s.backendNodeLinks(*twin, ims.NodeUUIDs[twin.Address], nil, "", relays)...)
+			// v1.4.47：现场补的也按勾选里的入站过滤（没勾 = 全部）。
+			out = append(out, s.backendNodeLinks(*twin, ims.NodeUUIDs[twin.Address], entryAllowedInbounds(e, twin), "", relays)...)
 			continue
 		}
 		// 无同胎：按远程详情现拼，UUID 为空（只出 SS／SOCKS5）。
 		node := BackendNode{ID: e.Node, Name: d.Name, Address: d.Address, LinkMode: d.LinkMode, Inbounds: d.Inbounds}
-		out = append(out, s.backendNodeLinks(node, "", nil, "", relays)...)
+		out = append(out, s.backendNodeLinks(node, "", entryAllowedInbounds(e, &node), "", relays)...)
 	}
 	return out
 }
