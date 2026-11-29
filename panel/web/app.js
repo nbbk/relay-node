@@ -1245,6 +1245,18 @@ function subLinkModeOptions(selected) {
     '<option value="relay"' + (cur === 'relay' ? ' selected' : '') + '>仅 B 中转</option>' +
     '<option value="both"' + (cur === 'both' ? ' selected' : '') + '>A 和 B 都出</option>';
 }
+// 走上游的入站汇总文案（v1.4.48）：只读汇总，不做第二处开关。
+// inbounds 是详情接口的入站列表（带 upstream 开关）；远程节点老面板
+// 没这字段时按“配了上游＝整节点走上游”算（与 agent 的老面板兜底同口径）。
+function upstreamInboundsLabel(inbounds, upHost) {
+  if (!upHost) return '';
+  const list = inbounds || [];
+  if (!list.length) return '暂无入站';
+  const on = list.filter((ib) => ib.upstream === undefined ? true : !!ib.upstream);
+  if (on.length === list.length) return '全部入站（' + list.length + ' 个）';
+  if (!on.length) return '没有入站走上游';
+  return on.map((ib) => ib.inbound_tag || '').filter(Boolean).join('、');
+}
 function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   const n = d.node || {};
   const bh = d.backend_health || n.backend_health || {};
@@ -1302,6 +1314,9 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<p class="muted small">' + linkModeHint + '</p>' +
     '<h3>上游 SOCKS5 代理</h3>' +
     '<div class="kv"><span>出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
+    // v1.4.48：走上游的入站汇总（只读一行，不做第二处开关）；没配上游
+    // 时整行不渲染。
+    (upHost ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
     upstreamForm +
     '<h3>流量（本期按人合计）</h3>' +
     '<div class="kv"><span>本期上行／下行</span><b>' + esc(fmtBytes(tr.up_period || 0)) + ' ／ ' + esc(fmtBytes(tr.down_period || 0)) + '</b></div>' +
@@ -1354,6 +1369,30 @@ async function openNodeDetailModal(nodeId, nodeName) {
       const modeEl = $('#node-upstream-mode', m);
       const savedHost = String((r && r.upstream_host) || '');
       if (modeEl) modeEl.textContent = savedHost ? '经 SOCKS5 上游 ' + savedHost + ':' + r.upstream_port : '直连';
+      // v1.4.48：走上游的入站汇总行就地更新。停用上游时行隐藏；之前
+      // 没配上游（行没渲染）现在配上了，插一行；地址换了但之前已配，
+      // 按打开弹窗时拉到的入站开关重算（开关本身这次没动）。首次配上
+      // 游时后端把没设过开关的入站全开了，d.inbounds 里 nil 的开关按
+      // “走上游”算，正好是“全部入站”。
+      const upIbEl = $('#node-upstream-inbounds', m);
+      if (!savedHost) {
+        if (upIbEl) { const row = upIbEl.closest('.kv'); if (row) row.remove(); }
+      } else if (upIbEl) {
+        upIbEl.textContent = upstreamInboundsLabel(d.inbounds, savedHost);
+      } else {
+        const modeRow = modeEl && modeEl.closest('.kv');
+        if (modeRow) {
+          const div = document.createElement('div');
+          div.className = 'kv';
+          const sp = document.createElement('span');
+          sp.textContent = '走上游的入站';
+          const b = document.createElement('b');
+          b.id = 'node-upstream-inbounds';
+          b.textContent = upstreamInboundsLabel(d.inbounds, savedHost);
+          div.appendChild(sp); div.appendChild(b);
+          modeRow.after(div);
+        }
+      }
       const pw = $('#node-upstream-pass', m);
       if (pw) pw.value = '';
       toast(savedHost ? '上游 SOCKS5 代理已保存，节点 60 秒内应用' : '上游代理已停用，节点改回直连，60 秒内应用', 'ok');
@@ -1624,6 +1663,7 @@ async function deleteRelayRoute(relayId, listen) {
 let currentInboundsNodeId = null;
 let currentInboundsNodeName = '';
 let currentInboundsNodeAddress = '';
+let currentInboundsNodeUpstreamHost = ''; // v1.4.48：当前入站列表所属节点的上游地址（空＝没配上游）
 let currentEditInboundId = null;
 let inboundsSearch = ''; // v1.4.35（P1-8）：入站列表搜索词
 let inboundsPage = 1; // v1.4.35（P1-8）：入站列表当前页
@@ -1844,6 +1884,10 @@ function wireNodeIbAddModal(m) {
   const ssPwWrap = $('#nodes-ib-ss-pw-wrap', m);
   const socksUserWrap = $('#nodes-ib-socks-user-wrap', m);
   const socksPwWrap = $('#nodes-ib-socks-pw-wrap', m);
+  // v1.4.48：走上游代理开关——节点没配上游时置灰（打不开）；新入站
+  // 默认关（后端没收到 upstream 时也写 false，两边同一口径）。
+  const upCb = $('#nodes-ib-upstream', m);
+  if (upCb) upCb.disabled = !String(currentInboundsNodeUpstreamHost || '').trim();
   if (ssMethodWrap) ssMethodWrap.style.display = 'none';
   if (ssPwWrap) ssPwWrap.style.display = 'none';
   if (socksUserWrap) socksUserWrap.style.display = 'none';
@@ -1910,6 +1954,12 @@ function wireNodeIbAddModal(m) {
       if (su) body.socks_username = su;
       body.socks_password = $('#nodes-ib-socks-password', m).value.trim() || randomPassword1401(16);
     }
+    // v1.4.48：倍率与编辑框同口径（parseTrafficMultiplier：空着＝1，
+    // 0.1–100 之外报错拦住）；走上游代理开关只在节点配了上游时提交。
+    const multAdd = parseTrafficMultiplier($('#nodes-ib-multiplier', m));
+    if (multAdd == null) return;
+    body.multiplier = multAdd;
+    if (currentInboundsNodeUpstreamHost && upCb) body.upstream = upCb.checked;
     try {
       await apiPost('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds', body);
       toast('入站已添加，节点 60 秒内应用', 'ok');
@@ -1942,6 +1992,8 @@ async function loadNodeInbounds(nodeId, nodeName, nodeAddress) {
     // 证书先拉（入站列表的证书列与置灰都读它；拉不到就当作没有证书）。
     await loadNodeCerts();
     const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
+    // v1.4.48：回包带 upstream_host，编辑框开关置灰与卡片出口行都读它。
+    currentInboundsNodeUpstreamHost = String(r.upstream_host || '').trim();
     renderNodeInbounds(r.inbounds || []);
   } catch (e) { showInboundsError('加载入站失败：' + e.message); }
 }
@@ -1992,6 +2044,10 @@ function renderNodeInbounds(inbounds) {
       // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
       // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
       (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
+      // v1.4.48：节点配了上游时标出口（直连／经 SOCKS5 上游）；没配上游
+      // 时不显示，免得每张卡都写直连添噪音。老数据 flag 为 undefined
+      // 时按“配了上游＝走上游”兜底（与后端迁移口径一致）。
+      (currentInboundsNodeUpstreamHost ? '<div class="kv"><span>出口</span><b>' + ((inb.upstream === undefined ? true : !!inb.upstream) ? '经 SOCKS5 上游' : '直连') + '</b></div>' : '') +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -2158,6 +2214,11 @@ function ibCompositeValue(inb) {
 function openInboundEditModal(inb) {
   currentEditInboundId = inb.inbound_id;
   const proto = ibCompositeValue(inb);
+  // v1.4.48：走上游代理开关。节点没配上游时置灰（打不开）；开关值只
+  // 在节点配了上游时才提交（置灰时不写，免得把已开的开关误写回关）。
+  // 老数据 flag 为 undefined 时按“配了上游＝走上游”兜底。
+  const hasUpstream = !!String(currentInboundsNodeUpstreamHost || '').trim();
+  const upstreamChecked = inb.upstream === undefined ? hasUpstream : !!inb.upstream;
   const opt = (v, label) => '<option value="' + v + '"' + (v === proto ? ' selected' : '') + '>' + label + '</option>';
   const m = openModal('<h2>编辑入站</h2>' +
     '<form id="nodes-inbound-edit-form">' +
@@ -2183,6 +2244,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
+    '<div><label class="checkbox-row" for="nodes-ib-edit-upstream"><input id="nodes-ib-edit-upstream" type="checkbox"' + (upstreamChecked ? ' checked' : '') + (hasUpstream ? '' : ' disabled') + '><span>走上游代理 <span class="hint">' + (hasUpstream ? '开＝该入站出站走节点上游 SOCKS5，关＝直连' : '先在节点上配上游') + '</span></span></label></div>' +
     '<div><label for="nodes-ib-edit-enabled">启用 <span class="hint">关掉后节点 60 秒内下线该入站</span></label><select id="nodes-ib-edit-enabled"><option value="true"' + (inb.enabled ? ' selected' : '') + '>启用</option><option value="false"' + (!inb.enabled ? ' selected' : '') + '>停用</option></select></div>' +
     '</div>' +
     '<div class="error-box hidden" id="nodes-ib-edit-error" hidden></div>' +
@@ -2246,6 +2308,8 @@ function openInboundEditModal(inb) {
     const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true' };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
+    // v1.4.48：走上游代理开关——节点没配上游时不提交（开关置灰，值不可信）。
+    if (hasUpstream) body.upstream = $('#nodes-ib-edit-upstream', m).checked;
     if (p.protocol === 'vless' && $('#nodes-ib-edit-flow', m).value.trim()) body.flow = $('#nodes-ib-edit-flow', m).value.trim();
     if (p.protocol === 'hysteria2' || p.protocol === 'tuic' || p.protocol === 'anytls' || p.protocol === 'trojan' || (p.protocol === 'vless' && p.security === 'tls')) body.domain = sni;
     if ($('#nodes-ib-edit-protocol', m).value === 'shadowsocks' || $('#nodes-ib-edit-protocol', m).value === 'ss2022') {
@@ -6944,7 +7008,7 @@ async function loadSubGroups() {
     // 落地数与成员数不再只藏在 summary 小字里。
     list.innerHTML = '<h3>分组</h3><div class="table-wrap"><table><thead><tr><th>名字</th><th>落地数</th><th>成员数</th><th>后端节点数</th><th>操作</th></tr></thead><tbody>' +
       pg.slice.map((g) => '<tr><td>' + esc(g.name || '') + (g.note ? '<br><span class="small muted">' + esc(g.note) + '</span>' : '') + '</td>' +
-        '<td>' + ((g.selection || []).length) + '</td>' +
+        '<td>' + ((g.selection || []).filter((e) => !e.node).length) + '</td>' +
         '<td>' + ((g.members || []).length) + '</td>' +
         '<td>' + ((g.backend_node_ids || []).length) + '</td>' +
         '<td><button class="btn secondary sm" type="button" data-sub-group-members="' + esc(g.id) + '">成员</button> <button class="btn secondary sm" type="button" data-sub-group-edit="' + esc(g.id) + '">编辑</button> <button class="btn danger sm" type="button" data-sub-group-delete="' + esc(g.id) + '">删除</button></td></tr>').join('') +
@@ -7330,8 +7394,18 @@ function renderSubEditTree(container, panels, checked, opts) {
   }));
   $$('[data-edit-inbound]', container).forEach((cb) => cb.addEventListener('change', () => {
     const key = cb.dataset.editInbound;
-    if (cb.checked) checked[key] = true;
-    else delete checked[key];
+    if (cb.checked) {
+      checked[key] = true;
+      // v1.4.48：勾入站自动勾上它的父节点（与“取消节点时清掉它下面
+      // 入站”对称）——入站键只在节点勾着时才收进 selection，只勾入站
+      // 不勾节点时保存会发空集合（前端还弹“已保存”）。父节点勾上后
+      // refresh() 会把面板／全选的半选态一起刷回来。
+      const nodeKey = key.slice(0, key.lastIndexOf(':'));
+      if (!checked[nodeKey]) {
+        checked[nodeKey] = true;
+        $$('[data-edit-node]', container).forEach((nc) => { if (nc.dataset.editNode === nodeKey) nc.checked = true; });
+      }
+    } else delete checked[key];
     refresh();
   }));
   refresh();

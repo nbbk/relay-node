@@ -362,13 +362,16 @@ func (s *Server) handleNodeInboundsList(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	inbounds := sanitizedInbounds(node.Inbounds)
+	upstreamHost := node.UpstreamHost
 	s.nodes.mu.Unlock()
 	items := make([]nodeInboundListItem, 0, len(inbounds))
 	for _, in := range inbounds {
 		ok, reason := backendInboundLinkable(in)
 		items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: ok, LinkReason: reason})
 	}
-	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "inbounds": items}))
+	// v1.4.48：回包带 upstream_host，前端据此决定入站编辑框里的
+	// “走上游代理”开关置灰与否、卡片出口行显不显示。
+	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "upstream_host": upstreamHost, "inbounds": items}))
 }
 
 // handleNodeInboundLink GET /api/v1/nodes/{id}/inbounds/{inbound_id}/link?user_id=...
@@ -520,6 +523,9 @@ type inboundRequest struct {
 	SocksUsername      string  `json:"socks_username"`
 	SocksPassword      string  `json:"socks_password"`
 	Multiplier         float64 `json:"multiplier"`
+	// Upstream 走上游代理（v1.4.48）：指针，nil＝没带这个字段＝不改；
+	// 新建时没带＝默认关（applyInboundRequest 的 isNew 分支写 false）。
+	Upstream           *bool   `json:"upstream,omitempty"`
 	Enabled            *bool   `json:"enabled"`
 }
 
@@ -579,12 +585,21 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 	if req.Multiplier != 0 {
 		in.Multiplier = req.Multiplier
 	}
+	if req.Upstream != nil {
+		in.Upstream = req.Upstream
+	}
 	if req.Enabled != nil {
 		in.Enabled = *req.Enabled
 	}
 	if isNew {
 		if in.Multiplier == 0 {
 			in.Multiplier = 1
+		}
+		if in.Upstream == nil {
+			// v1.4.48：新入站默认关（直连），不开上游。显式写
+			// false，不留 nil，免得 agent 的老面板 fallback 把它
+			// 算成“没设过”整节点走上游。
+			in.Upstream = boolPtr(false)
 		}
 		if strings.TrimSpace(in.Listen) == "" {
 			in.Listen = "0.0.0.0"
@@ -846,7 +861,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			RealityPrivateKey: priv, RealityPublicKey: pub,
 			RealityShortID: newRealityShortID(), RealityDest: realityDefaultDest,
 			RealityServerName: realityDefaultSNI, RealityFingerprint: "chrome",
-			Flow: "xtls-rprx-vision", Multiplier: 1, Enabled: true,
+			Flow: "xtls-rprx-vision", Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
 		})
 	}
 	// xhttp-443：VLESS＋REALITY＋XHTTP，TCP 8443（443 由 reality-443 独占）。
@@ -863,7 +878,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			RealityPrivateKey: priv, RealityPublicKey: pub,
 			RealityShortID: newRealityShortID(), RealityDest: realityDefaultDest,
 			RealityServerName: realityDefaultSNI, RealityFingerprint: "chrome",
-			Multiplier: 1, Enabled: true,
+			Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
 		})
 	}
 	// hy2-443：Hysteria2，UDP 443；要真实域名，没有就不生成。
@@ -872,7 +887,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			NodeID: node.ID, InboundID: s.nodes.nextInboundIDLocked(),
 			InboundTag: "hy2-443", Protocol: "hysteria2", Transport: "quic",
 			Security: "tls", Port: 443, Listen: "0.0.0.0", SNI: domain, Domain: domain,
-			Multiplier: 1, Enabled: true,
+			Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
 		})
 	}
 	if len(created) == 0 {

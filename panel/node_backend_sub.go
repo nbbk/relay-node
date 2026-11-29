@@ -502,6 +502,29 @@ func selectionInboundsForNode(sel []SubSelection, node *BackendNode) []string {
 	return nil
 }
 
+// selectionNodeInScope 生效节点勾选对某台本机节点的范围判定（v1.4.48）：
+// 勾选里没有本机节点条目 = 不限范围（老行为，指派说了算）；有本机节点
+// 条目 = 只出有条目的节点。跟落地一个口径（组里有落地条目＝订阅只出
+// 这些落地）。1.4.47 只在有条目的节点上做入站交集，没条目的节点根本
+// 没被排除——成员指派默认全部时，没勾的节点照常全量出现。
+// 注意不能拿 selectionInboundsForNode 的 nil 来判断“没条目”：有条目
+// 但没勾入站时它也返回 nil（= 不收窄）。
+func selectionNodeInScope(sel []SubSelection, node *BackendNode) bool {
+	if node == nil {
+		return false
+	}
+	hasLocal := false
+	for _, e := range sel {
+		if e.Node > 0 && e.Panel == "local" {
+			hasLocal = true
+			if e.Node == node.ID {
+				return true
+			}
+		}
+	}
+	return !hasLocal
+}
+
 // intersectAllowed 两道入站过滤取交集（v1.4.47）：allowed 是四级指派
 // 的结果（nil = 全部），narrowed 是勾选的收窄（nil = 不收窄）；两边
 // 都是 nil = 全部（nil）；一边是 nil 取另一边；都有 = 交集，按
@@ -604,6 +627,12 @@ func (s *Server) backendSubLinksForUser(kind, id string) []subLink {
 			continue
 		}
 		if !s.backendAssignAllows(scope, targets, groupID, &node) {
+			continue
+		}
+		// v1.4.48：生效节点勾选非空时只出有条目的节点（见
+		// selectionNodeInScope）；没节点条目时保持现在的行为
+		// （指派说了算），老数据不受影响。
+		if !selectionNodeInScope(effSel, &node) {
 			continue
 		}
 		// UUID 门控在协议级（v1.4.23）：uuid 可能为空，传给

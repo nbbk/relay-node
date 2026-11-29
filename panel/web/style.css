@@ -272,7 +272,13 @@ html[data-theme="dark"] .log-box{background:#020617}
    （动态视口，扣掉工具栏）+ 内容在 .modal-body 里纵向滚，按钮在框里滚到底就能点到。 */
 .modal-backdrop{position:fixed; inset:0; background:rgba(15,23,42,.55); display:flex; justify-content:center; padding:16px; overflow-y:auto; z-index:100}
 .modal{background:var(--surface); color:var(--text); border-radius:16px; box-shadow:var(--shadow-lg); width:100%; max-width:560px; max-height:88vh; max-height:90dvh; margin:auto; display:flex; flex-direction:column; overflow-y:auto; padding:22px; position:relative}
-.modal-body{overflow-y:auto; min-height:0}
+/* v1.4.48：弹窗纵向滚动条占位——.modal-body 里的 .kv 值是右对齐贴着
+   内容右缘的（无滚动条时 over 0）；叠加滚动条（overlay 模式，不占布
+   局位）会盖住最右约半个字，经典滚动条出现／消失时内容还会左右跳
+   15px。scrollbar-gutter:stable 恒留滚动条位：值永远不贴边、两种
+   模式下内容宽一致。只加在 .modal-body（真正滚动的容器），.modal
+   本身不加（它的滚动条落在 22px padding 区里，盖不到内容）。 */
+.modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable}
 .modal.wide{max-width:880px}
 /* v1.4.17：DNS 凭证获取教程弹窗（设置页「怎么获取？」入口点开）——
    步骤与注意列表缩进、行内代码等宽、链接过长时断行；命令块复用现成的 pre.cmd。 */

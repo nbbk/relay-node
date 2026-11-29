@@ -296,6 +296,8 @@
               <div id="nodes-ib-ss-pw-wrap"><label for="nodes-ib-ss-password">SS 密码 <span class="hint">留空自动生成：SS 是 16 位随机密码，SS2022 是 base64 密钥</span><button type="button" class="ib-help-btn" data-ib-help="ss-password" aria-label="SS 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-ss-password" placeholder="留空自动生成"></div>
               <div id="nodes-ib-socks-user-wrap"><label for="nodes-ib-socks-username">SOCKS5 用户名<button type="button" class="ib-help-btn" data-ib-help="socks-username" aria-label="SOCKS5 用户名填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-username" placeholder="如 user1"></div>
               <div id="nodes-ib-socks-pw-wrap"><label for="nodes-ib-socks-password">SOCKS5 密码 <span class="hint">留空自动生成 16 位随机密码</span><button type="button" class="ib-help-btn" data-ib-help="socks-password" aria-label="SOCKS5 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-password" placeholder="留空自动生成"></div>
+              <div><label for="nodes-ib-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-multiplier" type="number" min="0.1" max="100" step="0.1" value="1"></div>
+              <div><label class="checkbox-row" for="nodes-ib-upstream"><input id="nodes-ib-upstream" type="checkbox"><span>走上游代理 <span class="hint">开＝该入站出站走节点上游 SOCKS5，关＝直连；节点没配上游时不可选</span></span></label></div>
             </div>
             <p class="muted" id="nodes-ib-cert-hint"></p>
             <div class="btn-row"><button class="btn" type="submit">添加入站</button></div>

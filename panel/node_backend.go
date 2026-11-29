@@ -155,8 +155,17 @@ type NodeInbound struct {
 	Routes             string  `json:"routes,omitempty"`
 	Limits             string  `json:"limits,omitempty"`
 	Multiplier         float64 `json:"multiplier"`
+	// Upstream 走上游代理（v1.4.48）：按入站选出口。true＝该入站出站
+	// 走节点上游 SOCKS5，false＝直连；nil＝从没设过（老数据）——
+	// 读出来是 nil 时 load() 里按“节点配了上游就全开”迁移（保持
+	// 1.4.46 整节点走上游的行为），新入站新建时显式写 false。
+	Upstream           *bool   `json:"upstream,omitempty"`
 	Enabled            bool    `json:"enabled"`
 }
+
+// boolPtr is a *bool literal helper（v1.4.48）：新入站与默认三件套
+// 写显式的 false，迁移写显式的 true。
+func boolPtr(b bool) *bool { return &b }
 
 // ---------- §4.4 RelayRoute（中转路由） ----------
 
@@ -253,6 +262,20 @@ func (n *nodeBackendStore) load() {
 	}
 	if d.NodeCerts == nil {
 		d.NodeCerts = []NodeCert{}
+	}
+	// v1.4.48 迁移：上游按入站选。老数据入站里没有 upstream 字段
+	// （nil），节点配了上游时默认全开——保持 1.4.46“配了上游就整
+	// 节点走上游”的行为；已显式关掉（false）的不动。只改内存，
+	// 下次 saveLocked 时自然落盘；崩溃丢了也无妨，下次加载重算。
+	for _, node := range d.Nodes {
+		if node == nil || node.UpstreamHost == "" {
+			continue
+		}
+		for i := range node.Inbounds {
+			if node.Inbounds[i].Upstream == nil {
+				node.Inbounds[i].Upstream = boolPtr(true)
+			}
+		}
 	}
 	n.data = d
 }
@@ -684,6 +707,12 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 		if !s.backendAssignAllows(u.BackendScope, u.BackendTargets, u.GroupID, node) {
 			continue
 		}
+		// v1.4.48：生效节点勾选非空时只出有条目的节点（跟订阅链接
+		// 同口径）；否则订阅上不显示、UUID 还在节点上能连。
+		effNodeSel := s.effectiveNodeSelectionForSubUser(u)
+		if !selectionNodeInScope(effNodeSel, node) {
+			continue
+		}
 		uuids, c := ensureNodeUUIDs(u.NodeUUIDs, []string{node.Address})
 		if c {
 			u.NodeUUIDs = uuids
@@ -695,7 +724,7 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 			VLESSUUID: uuids[node.Address],
 			// v1.4.47：勾选里的入站收窄与四级指派取交集，文档与订阅
 			// 口径一致（不收窄时 intersectAllowed 原样返回，不动）。
-			Inbounds: intersectAllowed(backendAssignInbounds(u.BackendScope, u.BackendTargets, node), selectionInboundsForNode(s.effectiveNodeSelectionForSubUser(u), node)),
+			Inbounds: intersectAllowed(backendAssignInbounds(u.BackendScope, u.BackendTargets, node), selectionInboundsForNode(effNodeSel, node)),
 		})
 	}
 	for i := range s.cfg.IndependentMergedSubs {
@@ -711,6 +740,11 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 		if !s.backendAssignAllows(ims.BackendScope, ims.BackendTargets, "", node) {
 			continue
 		}
+		// v1.4.48：同上，生效节点勾选非空时只出有条目的节点。
+		effNodeSel := selectionNodeEntries(ims.Selection)
+		if !selectionNodeInScope(effNodeSel, node) {
+			continue
+		}
 		uuids, c := ensureNodeUUIDs(ims.NodeUUIDs, []string{node.Address})
 		if c {
 			ims.NodeUUIDs = uuids
@@ -722,7 +756,7 @@ func (s *Server) nodeBackendUsersForNode(node *BackendNode) ([]NodeConfigUser, b
 			VLESSUUID: uuids[node.Address],
 			// v1.4.47：同上，勾选收窄与指派取交集（独立合并订阅的
 			// 指派本就是勾选同步过去的，这里是同一集合再交一次）。
-			Inbounds: intersectAllowed(backendAssignInbounds(ims.BackendScope, ims.BackendTargets, node), selectionInboundsForNode(ims.Selection, node)),
+			Inbounds: intersectAllowed(backendAssignInbounds(ims.BackendScope, ims.BackendTargets, node), selectionInboundsForNode(effNodeSel, node)),
 		})
 	}
 	return users, changed
@@ -1004,6 +1038,7 @@ func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
 	// 换了地址：留空＝新上游没配这项，旧凭证不带过去。
 	changed := hostChanged || req.Port != node.UpstreamPort ||
 		newUsername != node.UpstreamUsername || newPassword != node.UpstreamPassword
+	hadUpstream := node.UpstreamHost != ""
 	node.UpstreamHost = host
 	if host == "" {
 		node.UpstreamPort = 0
@@ -1012,6 +1047,18 @@ func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
 	}
 	node.UpstreamUsername = newUsername
 	node.UpstreamPassword = newPassword
+	// v1.4.48：上游从“没配”变“配了”时，现有入站里从没设过开关的
+	// （nil）默认全开——与 load() 启动迁移同一口径，保持 1.4.46
+	// 行为；已显式关掉（false）的不动。停用上游时开关不动，下次
+	// 再配上游时重新全开没设过的。host 新配上时 hostChanged 一定
+	// 为真，changed 已含这一次，ConfigVersion 照常 bump。
+	if host != "" && !hadUpstream {
+		for i := range node.Inbounds {
+			if node.Inbounds[i].Upstream == nil {
+				node.Inbounds[i].Upstream = boolPtr(true)
+			}
+		}
+	}
 	if changed {
 		s.nodes.bumpNodeConfigVersionLocked(node)
 	}
