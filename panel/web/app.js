@@ -1668,6 +1668,9 @@ function openRelayRouteModal(route) {
       loadRelayRoutes();
     } catch (err) { showErr(err.message); }
   });
+  // v1.4.52：取消按钮（与添加入站弹窗同款做法）：点后直接关弹窗，不提交、
+  // 不保存任何内容；模板是克隆的，关弹窗即丢弃，下次打开是全新表单。
+  onIn(m, '#nodes-relay-cancel', 'click', closeModal);
 }
 async function deleteRelayRoute(relayId, listen) {
   const rt = relayRoutesCache.find((x) => Number(x.relay_id == null ? 0 : x.relay_id) === Number(relayId) && String(x.listen_addr || '') === String(listen));
@@ -2009,6 +2012,9 @@ function wireNodeIbAddModal(m) {
       loadNodeInbounds(currentInboundsNodeId, currentInboundsNodeName);
     } catch (err2) { showInboundsError(err2.message); }
   });
+  // v1.4.52：取消按钮（与编辑入站弹窗同款做法）：点后直接关弹窗，不提交、
+  // 不保存任何内容；模板是克隆的，关弹窗即丢弃，下次打开是全新表单。
+  onIn(m, '#nodes-ib-add-cancel', 'click', closeModal);
   syncCertGate();
 }
 async function loadNodeInbounds(nodeId, nodeName, nodeAddress) {

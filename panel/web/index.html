@@ -237,7 +237,7 @@
               <div><label for="nodes-relay-enabled">启用 <span class="hint">关掉后中转不再转这条路由</span><button type="button" class="ib-help-btn" data-ib-help="route-enabled" aria-label="启用填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-relay-enabled"><option value="true" selected>启用</option><option value="false">停用</option></select></div>
             </div>
             <p class="muted small" id="nodes-relay-listen-note" hidden>监听地址是路由的键，不可改；改监听请删了这条重建。</p>
-            <div class="btn-row"><button class="btn" type="submit" id="nodes-relay-submit">保存</button></div>
+            <div class="btn-row"><button class="btn" type="submit" id="nodes-relay-submit">保存</button><button class="btn secondary" type="button" id="nodes-relay-cancel">取消</button></div>
           </form>
         </template>
         <!-- 入站模板（v1.4.12）：三件套＋入站列表放 <template> 里，点“入站模板”时克隆
@@ -306,7 +306,7 @@
               </div></div>
             </div>
             <p class="muted" id="nodes-ib-cert-hint"></p>
-            <div class="btn-row"><button class="btn" type="submit">添加入站</button></div>
+            <div class="btn-row"><button class="btn" type="submit">添加入站</button><button class="btn secondary" type="button" id="nodes-ib-add-cancel">取消</button></div>
           </form>
         </template>
           <div class="nodes-panel hidden" role="tabpanel" id="nodes-panel-certs" aria-labelledby="nodes-tab-certs" hidden>
@@ -1271,7 +1271,7 @@
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-upstream" aria-labelledby="tut-tab-upstream" hidden>
             <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>
-            <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示出口（跟随节点时显示“经节点上游”或“直连”，自定义时显示“经自定义上游 地址:端口”）；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
+            <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示出口（跟随节点时显示“经节点上游”或“直连”，自定义时显示“经自定义上游 地址:端口”）；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站（只有节点配了上游或有自定义上游的入站时才有这一行，两者都没有时不出现，只看“出口方式”那行）。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
             <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传，自定义上游的密码也一样）。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 2.10 节。</p>
           </div>
