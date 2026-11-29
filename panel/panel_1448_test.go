@@ -22,15 +22,15 @@ import (
 )
 
 func TestVersion1448(t *testing.T) {
-	if Version != "1.4.49" {
-		t.Fatalf("Version 应为 1.4.49，实际 %q", Version)
+	if Version != "1.4.50" {
+		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.49" {
-		t.Fatalf("VERSION 文件应为 1.4.49，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.50" {
+		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -280,8 +280,10 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 style.css 失败：%v", err)
 	}
-	if !strings.Contains(string(css), ".modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable}") {
-		t.Fatalf("style.css 里 .modal-body 应恒留滚动条位（scrollbar-gutter:stable）")
+	// v1.4.50 改：右缘留位改成常驻（.modal-body 加 padding-right:18px），
+	// 不再依赖 1.4.49 的探针挂类；scrollbar-gutter:stable 仍在。
+	if !strings.Contains(string(css), ".modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable; padding-right:18px}") {
+		t.Fatalf("style.css 里 .modal-body 应恒留滚动条位并常驻右内边距 18px（.modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable; padding-right:18px}）")
 	}
 }
 

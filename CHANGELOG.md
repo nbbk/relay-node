@@ -2,6 +2,12 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.50 更新
+
+- 节点详情弹窗右侧裁切真修（1.4.48 复验发现、1.4.49 修法在真机上没修好：完整面板香港plus-美国01 的详情弹窗 9 处值末尾仍被盖约半个字，与 1.4.48 时一模一样）：根因是 1.4.49 的启动探针在真机 Windows Chrome 上量出经典滚动条值，`.overlay-scrollbars` 类根本没挂上——沙箱 Chromium 是经典滚动条，模拟的叠加模式是假的（触屏＋移动端模拟才能造出真叠加滚动条，探针 div 差为 0）；且 1.4.49 的修法只管 `.kv b`，漏了上游表单两个 hint（“配了地址时必填，1–65535”“选填；地址没换时留空＝不改”）。修法改成不再依赖探针：`.modal-body` 常驻 `padding-right:18px`，叠加滚动条（约 15px 宽）浮在内边距区里，盖不到任何内容（.kv 值、上游表单 hint／输入框全在内侧）；经典模式下只是内容窄 18px，无影响；探针函数 `detectOverlayScrollbars` 与 `safeInit` 里的调用、叠加模式值列规则全部删除。沙箱重渲染 6 组（经典／叠加模拟／移动端真叠加 × 1280×800 与 1920×965）全过：每行 .kv b 与每个表单 hint 的 overText ≤ -15、无横向滚动条；移动端真叠加下探针差为 0、body 内边距仍是常驻的 18px。
+- 测试：新增 Go panel_1450_test.go（版本断言 TestVersion1450＋常驻内边距 TestModalBodyPadding1450＋CHANGELOG TestChangelog1450，3 项）与 jsdom test-1450.js（10 项：静态 3、真实弹窗 7——用 nodeDetailModalHtml 生成香港plus-美国01 的真实详情弹窗、经 openModal 打开后 .modal-body 的 padding-right 算出来是 18px、10 行 .kv 与上游表单两个 hint 都在 DOM 里）；panel_1449_test.go 的叠加断言按新行为改（探针删除断言＋.modal-body 常驻规则断言），test-1449.js 的 A 节／D 节同口径改断言（27 项→26 项：D 节 3 项并成 2 项，全过）；写死版本号的 Go 断言 69 处与 jsdom 断言／mock 一并升到 1.4.50（含 `.reg-206/` 冻结副本）；27 个 kit-209 文件 PANEL 重指 kit-210。全量 Go：`TZ=UTC go test -race -timeout 45m -count=1`（Go 1.22.2，`~/workspace/toolchains/go/bin/go`），`ok relay-panel`，0 FAIL，顶层测试函数 834 个（1.4.49 的 831 个＋新增 3 个）。jsdom 全量回归 TOTAL pass=5869 fail=0 files_failed=0（1.4.49 的 5860 项＋新 test-1450.js 10 项－test-1449.js D 节并掉 1 项）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；本版无 agent 改动，不发新版 agent。升完真机验：完整面板香港plus-美国01 的详情弹窗各行右侧的值完整可见，不再被裁半个字（推仓前须先在真机上打开同一弹窗逐行核对 9 处）。
+
 ### v1.4.49 更新
 
 - 面板内教程页（用户 2026-11-29 10:03、10:33 拍板：各种用法都要给配置教程，教程也要放进面板里单独一个页面，管理面板和完整面板都有）：面板内新增顶级页“教程”，9 个子选项卡（快速上手／部署安装／落地管理／节点与入站／订阅与分组／上游代理／流量与限流／备份恢复／排查），沿用 1.4.39 子选项卡样式，localStorage 记忆上次停留的选项卡，方向键在可见选项卡之间移动；管理面板模式下只显示与管理相关的 7 个主题（部署安装与落地管理隐藏，存了被隐藏的选项卡时回落到快速上手）；内容与仓库 TUTORIAL.md 同源，每面板末尾都有仓库章节指针。导航加第 13 项（书本图标，B 玻璃双色同款）；`MANAGER_PAGES` 改为 `['central', 'subscription', 'nodes', 'tutorial', 'settings']`。注意：教程节必须是 main 的直接子节点——初版插在了订阅节的闭合标签之前、嵌在 `#page-subscription` 里面，订阅节不激活时是 `display:none`，祖先藏住了整页教程（jsdom 只看 class 的断言全过，沙箱截图内容区是空的才暴露）；已移到 `</main>` 之前，13 个顶级 `.page` 全在 main.content 内，回归断言已补（Go 静态＋jsdom 父节点＋渲染高度）。

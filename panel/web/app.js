@@ -215,25 +215,6 @@ function syncThemeRadios(mode) {
   $$('input[name="ui-theme"]').forEach((r) => { r.checked = r.value === mode; });
   $$('.theme-radio-card').forEach((c) => c.classList.toggle('selected', c.dataset.theme === mode));
 }
-// v1.4.49：叠加滚动条检测——scrollbar-gutter:stable 只对经典滚动条
-// 留位，叠加滚动条（overlay）不占布局位、会浮在内容上盖住弹窗里 .kv
-// 右对齐的值的末尾半个字（1.4.48 真机复验：完整面板香港plus-美国01
-// 的详情弹窗仍被裁）。启动时测一次：一个能滚的 div，
-// offsetWidth-clientWidth 为 0 就是叠加（经典是 15），在 <html> 上挂
-// .overlay-scrollbars，CSS 给弹窗值列加右内边距；滚动条模式一台机器
-// 上不会中途变，启动时测一次够了。测不到（异常）就当经典，不加类。
-function detectOverlayScrollbars() {
-  try {
-    const d = document.createElement('div');
-    d.style.cssText = 'width:100px;height:100px;overflow:scroll;position:absolute;top:-9999px;left:-9999px;visibility:hidden';
-    d.innerHTML = '<div style="width:200px;height:200px"></div>';
-    document.body.appendChild(d);
-    const overlay = (d.offsetWidth - d.clientWidth) === 0;
-    d.remove();
-    document.documentElement.classList.toggle('overlay-scrollbars', overlay);
-    return overlay;
-  } catch (e) { return false; }
-}
 
 /* ---------- 导航 / 路由 ---------- */
 const PAGES = [
@@ -9337,7 +9318,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // 否则登录页和后台都出不来，页面就是白板。
   const safeInit = (fn) => { try { fn(); } catch (e) { /* 忽略：单个初始化失败不影响其他 */ } };
   safeInit(initTheme);
-  safeInit(detectOverlayScrollbars); // v1.4.49：叠加滚动条检测（挂 .overlay-scrollbars 类）
   safeInit(initLogos); // v1.3.20：登录页/侧边栏 Logo 加载成败回退（登录前就要能显示）
   safeInit(buildNav);
   safeInit(initNavMini); // v1.4.43：导航收起开关绑定 + 恢复上次状态

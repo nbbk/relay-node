@@ -277,18 +277,19 @@ html[data-theme="dark"] .log-box{background:#020617}
    跳 15px。scrollbar-gutter:stable 恒留滚动条位：值永远不贴边、经典
    与隐藏两种模式下内容宽一致。只加在 .modal-body（真正滚动的容器），
    .modal 本身不加（它的滚动条落在 22px padding 区里，盖不到内容）。
-   注意（v1.4.49 更正）：这条只对经典滚动条留位，叠加滚动条（overlay，
-   不占布局位）不认它——1.4.48 真机复验：完整面板香港plus-美国01 的
-   详情弹窗仍被裁半个字，管理面板美国01 没被裁只是那弹窗短、没滚出
-   滚动条。叠加情形见下面 .overlay-scrollbars 那条。 */
-.modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable}
-/* v1.4.49：叠加滚动条真修——叠加滚动条浮在内容上，盖住 .kv 右对齐
-   的值的末尾约半个字。JS 启动时测出叠加滚动条就在 <html> 上挂
-   .overlay-scrollbars，弹窗里的值列加 18px 右内边距（叠加滚动条约
-   15px 宽），文本永远不贴边；经典／隐藏滚动条模式下不加这个类，
-   1.4.48 验过的 -17 几何不动。只作用于弹窗里的值列，页面上的 .kv
-   （内容不到滚动容器右缘）不动。 */
-.overlay-scrollbars .modal-body .kv b{padding-right:18px}
+   注意：这条只对经典滚动条留位，叠加滚动条（overlay，不占布局位）
+   不认它。
+   v1.4.50：右缘留位改成常驻、不再依赖探针——1.4.49 的启动探针
+   （detectOverlayScrollbars，量 offsetWidth-clientWidth 判叠加、
+   挂 .overlay-scrollbars 类、只给 .kv b 加 18px）在真机上没生效：
+   完整面板香港plus-美国01 详情弹窗仍是原来那 9 处被裁；且探针
+   思路本身漏了上游表单的 label hint（不在 .kv b 里，真叠加模式
+   下实测只剩 -13.3px，不够 15px 滚动条宽）。改为 .modal-body 常驻
+   18px 右内边距：叠加滚动条（约 15px 宽）浮在内边距区里，盖不到
+   任何内容（.kv 值、上游表单 hint／输入框全在内边距内侧）；经典
+   模式下只是内容窄 18px，无影响。探针函数与 .overlay-scrollbars
+   规则已随本版删除。 */
+.modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable; padding-right:18px}
 .modal.wide{max-width:880px}
 /* v1.4.17：DNS 凭证获取教程弹窗（设置页「怎么获取？」入口点开）——
    步骤与注意列表缩进、行内代码等宽、链接过长时断行；命令块复用现成的 pre.cmd。 */

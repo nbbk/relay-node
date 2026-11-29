@@ -10,14 +10,13 @@ package main
 //     齐全；index.html 的选项卡顺序与 app.js 的 TUT_TABS 一致，
 //     data-manager="0" 的选项卡正好是 TUT_TABS 里不在
 //     TUT_MANAGER_TABS 里的两项（部署、落地）。
-//   - 叠加滚动条真修静态：style.css 有 .overlay-scrollbars 值列右
-//     内边距规则（1.4.48 的 scrollbar-gutter:stable 仍在，给经典
-//     滚动条留位）；app.js 有 detectOverlayScrollbars（探针 div
-//     量 offsetWidth-clientWidth）＋启动调用＋挂类。
+//   - 叠加滚动条真修静态（v1.4.50 改）：1.4.49 的探针已删，style.css
+//     的 .modal-body 常驻右内边距 18px（不再依赖探针挂类）；app.js
+//     里不应再有 detectOverlayScrollbars 与 overlay-scrollbars。
 //   - README 教程链接：不再链 relay-TUTORIAL.md，链 TUTORIAL.md；
 //     仓库根目录 TUTORIAL.md 有 2.9／2.10／2.11／4.15／4.16／4.17
-//     六节、版本戳 1.4.49、无 relay-README.md。
-//   - 版本断言 1.4.49。
+//     六节、版本戳 1.4.50、无 relay-README.md。
+//   - 版本断言 1.4.50。
 
 import (
 	"os"
@@ -27,15 +26,15 @@ import (
 )
 
 func TestVersion1449(t *testing.T) {
-	if Version != "1.4.49" {
-		t.Fatalf("Version 应为 1.4.49，实际 %q", Version)
+	if Version != "1.4.50" {
+		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.49" {
-		t.Fatalf("VERSION 文件应为 1.4.49，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.50" {
+		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -56,9 +55,6 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		`function showTutorialTab(id)`,
 		`function loadTutorialPage()`,
 		`function initTutorialTabs()`,
-		`function detectOverlayScrollbars()`,
-		`document.documentElement.classList.toggle('overlay-scrollbars', overlay)`,
-		`safeInit(detectOverlayScrollbars)`,
 		`safeInit(initTutorialTabs)`,
 	} {
 		if !strings.Contains(js, want) {
@@ -111,11 +107,13 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		t.Fatalf("读 style.css 失败：%v", err)
 	}
 	c := string(css)
-	if !strings.Contains(c, ".overlay-scrollbars .modal-body .kv b{padding-right:18px}") {
-		t.Fatalf("style.css 里应有叠加滚动条的值列右内边距规则（.overlay-scrollbars .modal-body .kv b）")
+	// v1.4.50：右缘留位改成常驻（不再依赖探针挂类）：.modal-body 常驻
+	// padding-right:18px，叠加滚动条浮在内边距区里，盖不到任何内容。
+	if !strings.Contains(c, ".modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable; padding-right:18px}") {
+		t.Fatalf("style.css 里 .modal-body 应有常驻右内边距规则（.modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable; padding-right:18px}）")
 	}
-	if !strings.Contains(c, ".modal-body{overflow-y:auto; min-height:0; scrollbar-gutter:stable}") {
-		t.Fatalf("style.css 里 1.4.48 的 .modal-body 恒留滚动条位规则（scrollbar-gutter:stable）不应丢")
+	if strings.Contains(c, ".overlay-scrollbars .modal-body .kv b{padding-right:18px}") {
+		t.Fatalf("style.css 里 1.4.49 的叠加模式值列规则应已随探针一起删掉")
 	}
 }
 
@@ -158,21 +156,24 @@ func TestTutorialTabsConsistent1449(t *testing.T) {
 	}
 }
 
-// TestOverlayScrollbarsDetect1449：detectOverlayScrollbars 用探针
-// div 量 offsetWidth 与 clientWidth 之差判叠加滚动条，差为 0 挂类。
-func TestOverlayScrollbarsDetect1449(t *testing.T) {
+// TestOverlayProbeRemoved1449：v1.4.50 删掉了 1.4.49 的启动探针
+// detectOverlayScrollbars（真机 Windows Chrome 上探针量出经典值、
+// 类根本没挂上，修法没生效）与 safeInit 里的调用；app.js 里不应再有
+// 探针函数与 overlay-scrollbars 挂类逻辑。
+func TestOverlayProbeRemoved1449(t *testing.T) {
 	aj, err := os.ReadFile("web/app.js")
 	if err != nil {
 		t.Fatalf("读 app.js 失败：%v", err)
 	}
 	js := string(aj)
-	for _, want := range []string{
-		`d.style.cssText = 'width:100px;height:100px;overflow:scroll;`,
-		`const overlay = (d.offsetWidth - d.clientWidth) === 0;`,
-		`return overlay;`,
+	for _, gone := range []string{
+		`function detectOverlayScrollbars()`,
+		`safeInit(detectOverlayScrollbars)`,
+		`overlay-scrollbars`,
+		`detectOverlayScrollbars`,
 	} {
-		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 的 detectOverlayScrollbars 缺探针逻辑：%s", want)
+		if strings.Contains(js, gone) {
+			t.Fatalf("app.js 里 1.4.49 的叠加探针应已删掉：%s", gone)
 		}
 	}
 }
@@ -203,7 +204,7 @@ func TestReadmeTutorialLink1449(t *testing.T) {
 		"### 4.15 分组勾了节点",
 		"### 4.16 入站连不上",
 		"### 4.17 面板内教程",
-		"面板版本现状以 **1.4.49** 为准",
+		"面板版本现状以 **1.4.50** 为准",
 		"勾入站时父节点自动勾上",
 		"组里有节点条目时，订阅只出有条目的节点",
 	} {

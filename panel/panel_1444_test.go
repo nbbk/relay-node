@@ -17,15 +17,15 @@ import (
 )
 
 func TestVersion1444(t *testing.T) {
-	if Version != "1.4.49" {
-		t.Fatalf("Version 应为 1.4.49，实际 %q", Version)
+	if Version != "1.4.50" {
+		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.49" {
-		t.Fatalf("VERSION 文件应为 1.4.49，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.50" {
+		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
