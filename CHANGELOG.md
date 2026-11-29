@@ -2,6 +2,14 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.54 更新
+
+- 订阅健康检查（六项优化第 ④ 项）：2026-11-26 用户 nianba 的订阅链接扫码导入失败、客户端报「订阅已失效」，根因是线上数据问题——该用户的 TokenHash 与 TokenEnc 解密后对不上（最可疑是备份恢复时哈希与密文分开混配）；1.4.28 起启动与备份恢复后自检（checkSubTokenPairs）只写服务端日志告警、不自动轮换、不在界面上标出。本版把检查摆到界面上：复用同一判定（tokenPairBroken：空字段不算失配、密文解不开跳过、其余按 verifySubToken 判定），订阅用户列表与独立合并订阅列表各行多一个 `token_broken` 字段，失配的行在状态格标红“令牌异常”，点开编辑弹窗顶上挂说明（令牌对不上、链接拉不到订阅、点操作菜单「轮换链接」修）；对得上的不标、不打扰。一键轮换本来就有（POST .../rotate＋操作菜单“轮换链接”，二次确认也在），本版只补确认文案（旧链接立即失效、须重新导入新链接、其他人的链接不受影响），轮换后新链接能用、旧链接 404、该行标记消失、其他人照常；轮换是面板侧令牌操作，不动 agent 配置、不 bump 节点配置版本，轮换操作记审计日志。客户端同步发 0.1.24：订阅拉取失败不再只显示原始报错，按原因给人话提示——410/404「订阅链接已失效，请重新导入最新链接，或联系管理员在面板里轮换一次」；401「订阅令牌不对，请重新导入链接」；网络／超时「网络不通，稍后重试」（401 以前落入 default 被误报成网络问题）。
+- install-node-backend.sh 的 VERSION 从 0.1.10 提到 0.1.14（agent Release v0.1.14 已有 8 个资产，不会 404；新装节点直接装上会自升级的版本，免得装完 0.1.10 还要手动跳一次——0.1.13 及更早的 agent 没有升级代码，面板目标设了也收不到，1.4.53 吃狗粮时已证实）。
+- 教程同步改写：TUTORIAL.md §2.11 末尾与面板内教程页“订阅与分组”一节各加一小段（令牌异常是什么意思、轮换后要重新导入新链接）。
+- 测试：新增 Go panel_1454_test.go（7 项：tokenPairBroken 判定 TestTokenPairBroken1454＋自检 TestCheckSubTokenPairs1454＋订阅用户列表 TestSubUsersListTokenBroken1454＋独立合并订阅列表 TestIndMergedListTokenBroken1454＋轮换修复 TestRotateFixesBrokenToken1454＋版本断言 TestVersion1454＋CHANGELOG TestChangelog1454）与 jsdom test-1454.js（29 项：静态 16、状态格 7、编辑弹窗 6）。全量 Go：`TZ=UTC go test -race -timeout 45m -count=1`（Go 1.22.2，`~/workspace/toolchains/go/bin/go`），`ok relay-panel 607.930s`，0 FAIL，顶层测试函数 858 个（1.4.53 的 851 个＋新增 7 个）。jsdom 全量回归 TOTAL pass=5997 fail=0 files_failed=0（1.4.53 的 5968 项＋新 test-1454.js 29 项）。写死版本号的 Go 断言 85 处与 jsdom 断言／mock 97 处一并升到 1.4.54（含 `.reg-206/` 冻结副本）；32 个 jsdom 测试文件的 PANEL 重指 kit-214。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：订阅用户列表里失配的行标“令牌异常”、编辑弹窗顶上有说明、轮换真点一次（旧链接立即失效、新链接能用、标记消失）；客户端真机拉一次失效链接看提示。
+
 ### v1.4.53 更新
 
 - agent 一键升级（六项优化第 ① 项）：以前 agent 发新版要 SSH 上每台节点手动换二进制、核 SHA、重启；现在面板上设一个目标版本，各节点 60 秒内拉到后自己下载新版、验 SHA、换二进制、重启，全自动。设计：面板配置里一个全局目标版本字段 `TargetAgentVersion`（空＝不升级），设置时面板当场去 GitHub 拉 amd64／arm64 两个 `.sha256` 校验（64 位 hex 才存，拉不到或格式不对 → 400 不落盘）；随 agent 每 60 秒拉配置时一起下发（配置文档新字段 `agent_upgrade`：目标版本＋分架构 `{url, sha256}`）；agent 按自身架构取 map、下载、验 SHA，换之前留 `.bak`，换完先跑 `node-backend version` 核对是目标版本，再 `systemctl restart` 重启自己；重启后 180 秒／3 个拉取周期内须完成一次成功拉取＋核心在跑，否则回滚 `.bak`；失败退避（首次 10 分钟起、指数、上限 6 小时）＋冷却期（24 小时，目标一变即解除）防升级-回滚死循环；只升不降；下载地址与 SHA 来源是面板下发（agent 不查 GitHub Release、不调 GitHub API）。中断只在重启那一段，约 10–30 秒（在途 TCP 会断，与今天手动换二进制同类中断）；下载／验 SHA／换文件全程零中断；流量损失上限一个 60 秒窗口。agent 侧同步发 0.1.14：新文件 `upgrade.go`（下载／验 SHA／换二进制／自重启／回滚），`State` 加 pending 字段（目标一变 ETag 变、之后全是 304，不持久化则失败一次就永不重试），`runAgent` 主循环每轮检查，下载用独立 plain `http.Client`（绝不能用 mTLS 的 `newHTTPClient`，会向 GitHub 出示面板客户端证书），流式下载边下边算 SHA、临时文件与二进制同目录、大小上限 100MB，换二进制用 rename（旧→`.bak`、临时→新、chmod 0755；覆盖写运行中二进制会报 Text file busy）。

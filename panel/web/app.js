@@ -6483,15 +6483,19 @@ function subUserTrafficCell(u) {
   return fmtBytes(u.traffic_used || 0) + ' / ' + fmtBytes(limit) + '（' + pct + '%）';
 }
 // 表格里的状态格（v1.4.27）：停用红、≥80% 黄、其余正常绿。
+// v1.4.54：令牌失配（TokenHash 与 TokenEnc 对不上）时前面再挂一个红
+// “令牌异常”徽标；编辑弹窗里有说明，操作菜单里点“轮换链接”修。
+// 订阅用户与独立合并订阅共用这一格（两边列表都调它）。
 function subUserStatusCell(u) {
-  if (u.traffic_disabled) return '<span class="badge red">已停用（' + esc(disabledReasonText(u.disabled_reason) || '流量用完') + '）</span>';
+  const broken = u.token_broken ? '<span class="badge red">令牌异常</span> ' : '';
+  if (u.traffic_disabled) return broken + '<span class="badge red">已停用（' + esc(disabledReasonText(u.disabled_reason) || '流量用完') + '）</span>';
   const mb = u.traffic_limit_mb || 0;
   if (mb && u.has_used) {
     const pct = Math.round((u.traffic_used || 0) / (mb * 1048576) * 100);
-    if (pct >= 100) return '<span class="badge red">已用 ' + pct + '%</span>';
-    if (pct >= 80) return '<span class="badge yellow">已用 ' + pct + '%</span>';
+    if (pct >= 100) return broken + '<span class="badge red">已用 ' + pct + '%</span>';
+    if (pct >= 80) return broken + '<span class="badge yellow">已用 ' + pct + '%</span>';
   }
-  return '<span class="badge green">正常</span>';
+  return broken + '<span class="badge green">正常</span>';
 }
 // 手动恢复一条停用的订阅（订阅用户或独立合并订阅共用）：
 // kind 是 'users' 或 'independent-merged'，恢复后刷新对应列表。
@@ -6546,7 +6550,7 @@ function openUserOpsMenu(kind, u) {
   if (!m) return;
   onIn(m, '#user-ops-close', 'click', closeModal);
   const act = (sel, fn) => { const b = m.querySelector(sel); if (b) b.addEventListener('click', () => { closeModal(); fn(); }); };
-  act('[data-sub-user-edit]', () => openSubEditModal({ kind: 'user', id: u.id, name: u.name, note: u.note, selection: u.selection || [], mode: u.mode, expires_at: u.expires_at, traffic_limit_mb: u.traffic_limit_mb, traffic_limit_mode: u.traffic_limit_mode, reset_mode: u.reset_mode, reset_day: u.reset_day, group_id: u.group_id || '', plan_id: u.plan_id || '', plan_name: u.plan_name || '', username: u.username || '', backend_scope: u.backend_scope || '', link_mode: u.link_mode || '' }));
+  act('[data-sub-user-edit]', () => openSubEditModal({ kind: 'user', id: u.id, name: u.name, note: u.note, selection: u.selection || [], mode: u.mode, expires_at: u.expires_at, traffic_limit_mb: u.traffic_limit_mb, traffic_limit_mode: u.traffic_limit_mode, reset_mode: u.reset_mode, reset_day: u.reset_day, group_id: u.group_id || '', plan_id: u.plan_id || '', plan_name: u.plan_name || '', username: u.username || '', backend_scope: u.backend_scope || '', link_mode: u.link_mode || '', token_broken: !!u.token_broken }));
     act('[data-sub-user-reset-pw]', () => openSubResetPasswordModal(u));
     if (disabled) act('[data-sub-user-resume]', () => resumeSubTraffic('users', id, u.disabled_reason));
     else act('[data-sub-user-disable]', () => disableSubTraffic('users', id));
@@ -6571,7 +6575,7 @@ function openUserOpsMenu(kind, u) {
       } catch (e) { toast('二维码失败：' + e.message, 'err'); }
     });
     act('[data-sub-user-rotate]', async () => {
-      const ok = await confirmModal('轮换订阅用户链接', '<p>轮换后这个人的旧订阅链接立即失效，客户端里要换成新链接。确定吗？</p>', '轮换', true);
+      const ok = await confirmModal('轮换订阅用户链接', '<p>轮换后这个人的旧订阅链接立即失效，客户端里要换成新链接；其他人的链接不受影响。确定吗？</p>', '轮换', true);
       if (!ok) return;
       try { await rotateSubUser(id); }
       catch (e) { toast('轮换失败：' + e.message, 'err'); }
@@ -7640,6 +7644,9 @@ async function openSubEditModal(opts) {
   if (!isIndMerged && !subGroupsCache.length) { try { await loadSubGroups(); } catch (e) { /* 分组拉不到时只留“不分组” */ } }
   const bs = opts.backend_scope || 'group';
   const m = openModal('<h2>' + esc(isIndMerged ? '编辑独立合并订阅' : '编辑订阅用户') + '</h2>' +
+    // v1.4.54：令牌失配时顶上挂一句说明（列表里已标“令牌异常”），
+    // 告诉管理员这条链接拉不到订阅、该点“轮换链接”。
+    (opts.token_broken ? '<div class="warn-box">' + (isIndMerged ? '这份合并订阅' : '这个用户') + '的订阅令牌对不上（常见于备份恢复时令牌与校验值混配），面板上显示的链接拉不到订阅。点操作菜单里的「轮换链接」生成新链接，旧链接立即失效，客户端要重新导入。</div>' : '') +
     '<p class="muted small">改勾选、改内容，链接不变：保存后旧订阅链接继续能用，下次更新订阅即按新勾选同步。</p>' +
     '<label class="small">' + esc(isIndMerged ? '名字（选填）：' : '名字：') + '<input type="text" data-edit-name style="width:200px" value="' + esc(opts.name || '') + '"></label>' +
     '<label class="small" style="margin-left:8px">备注：<input type="text" data-edit-note style="width:160px" value="' + esc(opts.note || '') + '" placeholder="选填"></label>' +
@@ -8526,7 +8533,7 @@ function openIndMergedOpsModal(s) {
       if (m2) { const qb = m2.querySelector('[data-sub-qr]'); if (qb) qb.click(); }
     } catch (e) { toast('二维码失败：' + e.message, 'err'); }
   });
-  act('[data-indmerged-edit]', () => openSubEditModal({ kind: 'indmerged', id: s.id, name: s.name, selection: s.selection || [], mode: s.mode, expires_at: s.expires_at, traffic_limit_mb: s.traffic_limit_mb, traffic_limit_mode: s.traffic_limit_mode, reset_mode: s.reset_mode, reset_day: s.reset_day }));
+  act('[data-indmerged-edit]', () => openSubEditModal({ kind: 'indmerged', id: s.id, name: s.name, selection: s.selection || [], mode: s.mode, expires_at: s.expires_at, traffic_limit_mb: s.traffic_limit_mb, traffic_limit_mode: s.traffic_limit_mode, reset_mode: s.reset_mode, reset_day: s.reset_day, token_broken: !!s.token_broken }));
   act('[data-indmerged-nodes]', () => openNodeAssignModal('indmerged', id, name));
   act('[data-indmerged-rotate-uuid]', () => rotateNodeUUID('indmerged', id, name));
   act('[data-indmerged-rotate]', async () => {

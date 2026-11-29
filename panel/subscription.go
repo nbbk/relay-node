@@ -1570,38 +1570,41 @@ func (s *Server) retiredSubAuditName(tok string) string {
 	return "订阅客户端"
 }
 
+// tokenPairBroken 单条记录的 TokenHash/TokenEnc 是不是失配：哈希或密
+// 文为空（没链接/老记录）不算失配；密文解不开跳过（密钥丢了走现有
+// legacy 提示）。与 checkSubTokenPairs 同一个判定，列表与自检共用，
+// 别各写一份（v1.4.54：订阅用户列表与独立合并订阅列表的 token_broken
+// 字段、详情弹窗的“令牌异常”标记都走它）。
+func (s *Server) tokenPairBroken(hash, enc string) bool {
+	if hash == "" || enc == "" {
+		return false
+	}
+	tok, err := s.decryptSubTokenNow(enc)
+	if err != nil {
+		return false
+	}
+	return !verifySubToken(tok, hash)
+}
+
 // checkSubTokenPairs 自检每个 SubUser 的 TokenHash 是否等于
 // SHA-256(decrypt(TokenEnc))：不一致说明卡片上显示的令牌与校验用的
 // 哈希不是一对（典型是备份恢复时哈希与密文分开混配），链接必然 404。
 // 只写服务端日志告警（log.Printf），不弹用户界面、不自动轮换——数据
 // 不一致在线上要靠轮换修复，代码修不了。TokenEnc 解不开的跳过（密钥
 // 丢了走现有 legacy 提示）。返回失配的用户 ID 列表（只记 ID，不记令牌）。
+// v1.4.54：判定抽到 tokenPairBroken，列表也用它标“令牌异常”。
 func (s *Server) checkSubTokenPairs() []string {
 	var bad []string
 	for i := range s.cfg.SubUsers {
 		u := &s.cfg.SubUsers[i]
-		if u.TokenHash == "" || u.TokenEnc == "" {
-			continue
-		}
-		tok, err := s.decryptSubTokenNow(u.TokenEnc)
-		if err != nil {
-			continue
-		}
-		if !verifySubToken(tok, u.TokenHash) {
+		if s.tokenPairBroken(u.TokenHash, u.TokenEnc) {
 			bad = append(bad, u.ID)
 			log.Printf("订阅令牌自检：订阅用户 %s（%s）的 TokenHash 与 TokenEnc 不匹配，卡片显示的链接会 404，请轮换后重新发链接", u.ID, u.Name)
 		}
 	}
 	for i := range s.cfg.IndependentMergedSubs {
 		ims := &s.cfg.IndependentMergedSubs[i]
-		if ims.TokenHash == "" || ims.TokenEnc == "" {
-			continue
-		}
-		tok, err := s.decryptSubTokenNow(ims.TokenEnc)
-		if err != nil {
-			continue
-		}
-		if !verifySubToken(tok, ims.TokenHash) {
+		if s.tokenPairBroken(ims.TokenHash, ims.TokenEnc) {
 			bad = append(bad, ims.ID)
 			log.Printf("订阅令牌自检：独立合并订阅 %s（%s）的 TokenHash 与 TokenEnc 不匹配，卡片显示的链接会 404，请轮换后重新发链接", ims.ID, ims.Name)
 		}
@@ -2221,6 +2224,10 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		// 订阅级链接模式（Unreleased）："" = 跟随节点；direct/relay/
 		// both = 订阅级显式设置（优先于节点级）。
 		LinkMode string `json:"link_mode,omitempty"`
+		// 令牌健康（v1.4.54）：TokenHash 与 TokenEnc 失配时 true，列表
+		// 状态格标“令牌异常”；没链接/老记录/解不开时 false，不打扰。
+		// 判定与 checkSubTokenPairs 共用 tokenPairBroken。
+		TokenBroken bool `json:"token_broken,omitempty"`
 	}
 	items := []item{}
 	for _, u := range s.cfg.SubUsers {
@@ -2239,7 +2246,7 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		if u.TrafficLimitBytes > 0 {
 			limitWarn = s.userLimitVersionWarn(s.effectiveSelectionForSubUser(&u))
 		}
-		items = append(items, item{ID: u.ID, Name: u.Name, Note: u.Note, CreatedAt: u.CreatedAt, Kind: kind, Summary: summary, HasLink: u.TokenEnc != "", Mode: u.Mode, Selection: u.Selection, ExpiresAt: u.ExpiresAt, LimitMB: u.TrafficLimitBytes / 1024 / 1024, LimitMode: u.TrafficLimitMode, ResetMode: u.ResetMode, ResetDay: u.ResetDay, NextResetAt: u.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: u.Disabled, DisabledReason: u.DisabledReason, ForwardCount: len(s.userForwardsFor(userSubKey("subuser", u.ID))), TrafficWarn: s.userTrafficWarnFor(userSubKey("subuser", u.ID), s.effectiveSelectionForSubUser(&u)), LimitWarn: limitWarn, GroupID: u.GroupID, GroupName: s.groupNameOf(u.GroupID), PlanID: u.PlanID, PlanName: s.planNameOf(u.PlanID), Username: u.Username, HasLogin: u.PasswordHash != "", BackendScope: u.BackendScope, BackendTargets: u.BackendTargets, LinkMode: u.LinkMode})
+		items = append(items, item{ID: u.ID, Name: u.Name, Note: u.Note, CreatedAt: u.CreatedAt, Kind: kind, Summary: summary, HasLink: u.TokenEnc != "", Mode: u.Mode, Selection: u.Selection, ExpiresAt: u.ExpiresAt, LimitMB: u.TrafficLimitBytes / 1024 / 1024, LimitMode: u.TrafficLimitMode, ResetMode: u.ResetMode, ResetDay: u.ResetDay, NextResetAt: u.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: u.Disabled, DisabledReason: u.DisabledReason, ForwardCount: len(s.userForwardsFor(userSubKey("subuser", u.ID))), TrafficWarn: s.userTrafficWarnFor(userSubKey("subuser", u.ID), s.effectiveSelectionForSubUser(&u)), LimitWarn: limitWarn, GroupID: u.GroupID, GroupName: s.groupNameOf(u.GroupID), PlanID: u.PlanID, PlanName: s.planNameOf(u.PlanID), Username: u.Username, HasLogin: u.PasswordHash != "", BackendScope: u.BackendScope, BackendTargets: u.BackendTargets, LinkMode: u.LinkMode, TokenBroken: s.tokenPairBroken(u.TokenHash, u.TokenEnc)})
 	}
 	writeJSON(w, 200, okResp(map[string]any{"users": items}))
 }

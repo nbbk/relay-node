@@ -271,6 +271,9 @@ func (s *Server) handleIndMergedSubsList(w http.ResponseWriter, r *http.Request)
 		LimitWarn      string         `json:"limit_warn,omitempty"`
 		BackendScope   string         `json:"backend_scope,omitempty"`
 		BackendTargets []string       `json:"backend_targets,omitempty"`
+		// 令牌健康（v1.4.54）：TokenHash 与 TokenEnc 失配时 true，列表
+		// 状态格标“令牌异常”；判定与 checkSubTokenPairs 共用 tokenPairBroken。
+		TokenBroken bool `json:"token_broken,omitempty"`
 	}
 	items := []item{}
 	for _, ims := range s.cfg.IndependentMergedSubs {
@@ -287,7 +290,7 @@ func (s *Server) handleIndMergedSubsList(w http.ResponseWriter, r *http.Request)
 		if ims.TrafficLimitBytes > 0 {
 			limitWarn = s.userLimitVersionWarn(ims.Selection)
 		}
-		items = append(items, item{ID: ims.ID, Name: ims.Name, CreatedAt: ims.CreatedAt, Selection: ims.Selection, Summary: summary, Empty: len(ims.Selection) == 0, HasLink: ims.TokenEnc != "", Mode: ims.Mode, ExpiresAt: ims.ExpiresAt, LimitMB: ims.TrafficLimitBytes / 1024 / 1024, LimitMode: ims.TrafficLimitMode, ResetMode: ims.ResetMode, ResetDay: ims.ResetDay, NextResetAt: ims.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: ims.Disabled, DisabledReason: ims.DisabledReason, ForwardCount: len(s.userForwardsFor(key)), TrafficWarn: s.userTrafficWarnFor(key, ims.Selection), LimitWarn: limitWarn, BackendScope: ims.BackendScope, BackendTargets: ims.BackendTargets})
+		items = append(items, item{ID: ims.ID, Name: ims.Name, CreatedAt: ims.CreatedAt, Selection: ims.Selection, Summary: summary, Empty: len(ims.Selection) == 0, HasLink: ims.TokenEnc != "", Mode: ims.Mode, ExpiresAt: ims.ExpiresAt, LimitMB: ims.TrafficLimitBytes / 1024 / 1024, LimitMode: ims.TrafficLimitMode, ResetMode: ims.ResetMode, ResetDay: ims.ResetDay, NextResetAt: ims.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: ims.Disabled, DisabledReason: ims.DisabledReason, ForwardCount: len(s.userForwardsFor(key)), TrafficWarn: s.userTrafficWarnFor(key, ims.Selection), LimitWarn: limitWarn, BackendScope: ims.BackendScope, BackendTargets: ims.BackendTargets, TokenBroken: s.tokenPairBroken(ims.TokenHash, ims.TokenEnc)})
 	}
 	writeJSON(w, 200, okResp(map[string]any{"subs": items}))
 }
