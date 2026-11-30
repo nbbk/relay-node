@@ -442,8 +442,11 @@ func TestGatewayCheckNoUpstream1350(t *testing.T) {
 	defer srv.Close()
 
 	items := s.runGatewayChecks(srv.URL, "", checkClient1350())
-	if items[1].OK || !strings.Contains(items[1].Reason, "CONFIG_UPSTREAM") {
-		t.Fatalf("配置 404 upstream not configured 应报未配上游，实际 ok=%v reason=%q", items[1].OK, items[1].Reason)
+	// 旧版 Worker 没配上游时回 "upstream not configured"：新版代码不再回这句
+	// （没配就回源面板取），这条分支只对还没重新部署的旧版 Worker 有意义，
+	// 原因应指去重新部署新版 worker.js，而不是让人填变量。
+	if items[1].OK || !strings.Contains(items[1].Reason, "旧版代码") || !strings.Contains(items[1].Reason, "重新部署") {
+		t.Fatalf("配置 404 upstream not configured 应报旧版代码、请重新部署，实际 ok=%v reason=%q", items[1].OK, items[1].Reason)
 	}
 	if !items[0].OK || !items[2].OK {
 		t.Fatal("另外两条应照常通")

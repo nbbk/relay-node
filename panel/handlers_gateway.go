@@ -17,8 +17,9 @@ package main
 // 需要填的值换成面板当前值：
 //   - Worker：ORIGIN 默认值填面板当前回源地址（协议按 HTTPS 开关，域名用
 //     证书域名，端口用面板端口）；没配证书域名时用占位符
-//     https://<面板域名>:11111 并在 note 里提示替换。CONFIG_UPSTREAM 不填
-//     （留空位，等 client-config.json 发布后填直链）。
+//     https://<面板域名>:11111 并在 note 里提示替换。CONFIG_UPSTREAM 不用填
+//     （1.4.57 起 Worker 没配上游时直接回源面板公开的 /client-config.json，
+//     面板已发布签名文件时即通；已配的上游继续优先走上游）。
 //     订阅路径（1.3.51）：订阅路由的主路径就是 s.subPath() 的返回值（配置
 //     SubPath 为空时它已经返回默认 sub，不用再判断一次），直接填进代码里
 //     （模板里的 subPath 行整行换成 const subPath = "<当前路径>";）；再加
@@ -45,7 +46,8 @@ package main
 // 下的三条路，逐条返回状态，不把敏感内容回传给前端：
 //   - /api/v1/public-info：200 通；404 说明 Worker 还是旧版（只接订阅）。
 //   - /client-config.json：200 通；404 时看响应体区分旧版 Worker
-//     （Not Found）与新版未配上游（upstream not configured）。
+//     （Not Found）与旧版未配上游（upstream not configured，新版代码
+//     没配上游会回源面板取，不再回这句）。
 //   - /sub/*：三类订阅各测一次（通用订阅、每人订阅取第一个用户、合并订阅
 //     取第一个；都是面板已有的令牌，只留在服务端，绝不返回给前端），每类返回
 //     状态、节点总数与中转/直连/其它计数（按 sing-box 配置里 outbound 的 tag
@@ -283,9 +285,10 @@ func (s *Server) gatewayInstallScript(origin, domain string) (string, error) {
 	return strings.Replace(tpl, anchor, anchor+block, 1), nil
 }
 
-// gatewayWrangler 填好值的 wrangler.toml：ORIGIN 与 SUB_PATH 按面板当前值填，
-// CONFIG_UPSTREAM 未发布时留空（Worker 里空值当未配置，/client-config.json 404）。
-// 套件通用版里三项都是示例值，按实改。
+// gatewayWrangler 填好值的 wrangler.toml：ORIGIN 与 SUB_PATH 按面板当前值填。
+// CONFIG_UPSTREAM 不再进 [vars]（1.4.57 起 Worker 没配上游时直接回源面板取，
+// 不用再手动加变量；套件通用版 wrangler.toml 里只留一行注释说明可选覆盖）。
+// 套件通用版里两项都是示例值，按实改。
 func (s *Server) gatewayWrangler(origin, subPath string) (string, error) {
 	raw, e := gatewayTemplates.ReadFile("gateway/wrangler.toml")
 	if e != nil {
@@ -295,7 +298,6 @@ func (s *Server) gatewayWrangler(origin, subPath string) (string, error) {
 	for _, kv := range [][2]string{
 		{`ORIGIN = "https://ccpanel.example.com:11111"`, `ORIGIN = "` + origin + `"`},
 		{`SUB_PATH = "sub"`, `SUB_PATH = "` + subPath + `"`},
-		{`CONFIG_UPSTREAM = "https://raw.githubusercontent.com/example/example/main/client-config.json"`, `CONFIG_UPSTREAM = ""`},
 	} {
 		if !strings.Contains(tpl, kv[0]) {
 			return "", fmt.Errorf("wrangler.toml 模板不匹配：找不到 %s", kv[0])
@@ -435,7 +437,7 @@ func (s *Server) checkGatewayClientConfig(base string, client *http.Client) gate
 		it.OK = true
 		it.Reason = "通"
 	case resp.StatusCode == 404 && strings.Contains(string(body), "upstream not configured"):
-		it.Reason = "新版 Worker 已部署，但还没配 CONFIG_UPSTREAM：client-config.json 尚未发布，等发布后把直链填到 Worker 变量里"
+		it.Reason = "Worker 还是旧版代码（没配上游就直接 404）：请按面板生成的最新 worker.js 重新部署；新版没配变量也会回源面板取，只要面板里已发布 client-config.json 就通"
 	case resp.StatusCode == 404 && strings.TrimSpace(string(body)) == "Not Found":
 		it.Reason = "Worker 还是旧版（只接订阅）：请按面板生成的最新 worker.js 重新部署"
 	case resp.StatusCode == 404:

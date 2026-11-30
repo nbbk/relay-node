@@ -26,14 +26,14 @@ import (
 )
 
 func TestVersion1449(t *testing.T) {
-	if Version != "1.4.56" {
+	if Version != "1.4.57" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.56" {
+	if strings.TrimSpace(string(vb)) != "1.4.57" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -204,7 +204,7 @@ func TestReadmeTutorialLink1449(t *testing.T) {
 		"### 4.15 分组勾了节点",
 		"### 4.16 入站连不上",
 		"### 4.17 面板内教程",
-		"面板版本现状以 **1.4.56** 为准",
+		"面板版本现状以 **1.4.57** 为准",
 		"勾入站时父节点自动勾上",
 		"组里有节点条目时，订阅只出有条目的节点",
 	} {

@@ -9,7 +9,7 @@
 1. 建一个仓库（公开即可——配置文件是签过名的公开文件，签名防篡改，不怕公开；不要把私钥放进去）。
 2. 把签好的 `client-config.json` 放仓库根目录。
 3. 仓库 Settings -> Pages -> Source 选 main 分支，保存。
-4. 地址就是 `https://<用户名>.github.io/<仓库名>/client-config.json`，把这个地址填到客户端远程配置的 GitHub Raw 那一路，或填进 Worker 的 `CONFIG_UPSTREAM`。
+4. 地址就是 `https://<用户名>.github.io/<仓库名>/client-config.json`，把这个地址填到客户端远程配置的 GitHub Raw 那一路；要让 Worker 优先走这个直链而不是回源面板，才填进 Worker 的 `CONFIG_UPSTREAM`（可选，不填也行）。
 
 更新：重新签名后把文件推上去就行。注意 Pages 有几分钟缓存，客户端拉取有本地缓存兜底，不用急。
 

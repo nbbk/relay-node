@@ -1,10 +1,10 @@
 # 订阅网关（Subscription Gateway）
 
-一个域名，三条路，全部挂在网关域名下面：
+一个域名，四条路，全部挂在网关域名下面：
 
 | 路径 | 去向 | 说明 |
 | --- | --- | --- |
-| `/<订阅路径>/* 与 /sub/*` | 面板回源 | 订阅拉取：路径里的令牌、查询参数原样透传；响应头（`subscription-userinfo`、Content-Disposition 文件名）原样回传。订阅路径是面板的自定义值（面板 1.3.20 反特征，默认 `sub`），两条都接 |
+| `/<订阅路径>/* 与 /sub/* 与 /m/*` | 面板回源 | 订阅拉取：路径里的令牌、查询参数原样透传；响应头（`subscription-userinfo`、Content-Disposition 文件名）原样回传。订阅路径是面板的自定义值（面板 1.3.20 反特征，默认 `sub`），自定义路径与默认 `/sub/` 都接；`/m/*` 是独立合并订阅的固定路径（面板 1.4.34 起），三条都接 |
 | `/api/v1/public-info` | 面板回源 | 公告 |
 | `/client-config.json` | 本地签名文件 / 上游直链 | 远程配置：字节精确，半个字节都不能差（客户端 Ed25519 验签） |
 | `/healthz` | 网关自己 | 自检，返回 `ok` |
@@ -19,7 +19,7 @@
 
 1. Worker 是唯一选择，Worker 一出问题订阅就断；
 2. 面板开关 HTTPS 后要同步改 Worker 回源协议，忘了改订阅就断；
-3. 线上跑的 Worker 只接了 `/sub/*`，公告与远程配置经它还是 404（2026-11-23 实测）。
+3. 线上跑的 Worker 只接了订阅那条路（自定义路径与 `/sub/`），`/m/`、公告与远程配置经它还是 404（2026-11-30 实测）。
 
 网关域名是稳定层：背后换哪种部署，客户端不用动。面板的订阅对外域名本来就是手动填的，改填网关域名就行；面板 1.3.50 起在设置页订阅位置有了“订阅网关”卡片，能直接生成填好当前值的部署代码、下载文件、检测三条路。
 
@@ -49,7 +49,7 @@
 2. 同步到网关，二选一：
    - 本地上传：`CONFIG_DIR=<网关配置目录> bash scripts/update-config.sh <签好的 client-config.json>`（原子写，写完打印新旧 sha256；Caddy 不用重启，立即生效）。
    - 从上游拉取：`bash scripts/update-config.sh --from-url <GitHub Raw 直链>`；或把直链记下来定时同步（`scripts/install.sh` 装的时候会问，记在 `/etc/sub-gateway/upstream.url`）。
-   - Worker / Vercel / Netlify：改 `CONFIG_UPSTREAM` 变量指向新的直链，重新部署。
+   - Worker：不用改变量——没配上游时回源面板取，面板里重新发布新签名文件就生效；配了 `CONFIG_UPSTREAM` 的才改它指向新直链，重新部署。Vercel / Netlify：改配置文件里 `/client-config.json` 那条的目标直链，重新部署。
 3. 验证：`curl https://<网关域名>/client-config.json | sha256sum`，跟签名时那份的 sha256 对一下；再在客户端里拉一次远程配置，看版本变了没有。
 
 轮换密钥时：先把新公钥编进客户端发版，再用新私钥签配置；顺序反了客户端会验签失败回退旧配置。
@@ -83,7 +83,7 @@ Caddy 反代默认要验上游证书，自签会失败（`502`）。过渡期可
 ### /client-config.json 404
 
 - Caddy/脚本：文件没放进配置目录（`CONFIG_DIR`）。放进去立即生效，不用重启。
-- Worker：`CONFIG_UPSTREAM` 没配，或上游直链错了（GitHub Raw 须是 `raw.githubusercontent.com` 的直链）。
+- Worker：先看面板里有没有发布签名文件——没配上游时 Worker 回源面板取，面板没发布就 404；配了上游的才看上游直链对不对（GitHub Raw 须是 `raw.githubusercontent.com` 的直链）。
 
 ### 公告 / 远程配置经 Worker 404
 

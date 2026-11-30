@@ -226,17 +226,17 @@ func TestRotateFixesBrokenToken1454(t *testing.T) {
 	}
 }
 
-// TestVersion1454 版本号与 VERSION 文件都是 1.4.56。
+// TestVersion1454 版本号与 VERSION 文件都是 1.4.57。
 func TestVersion1454(t *testing.T) {
-	if Version != "1.4.56" {
-		t.Fatalf("Version 应为 1.4.56，实际 %q", Version)
+	if Version != "1.4.57" {
+		t.Fatalf("Version 应为 1.4.57，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.56" {
-		t.Fatalf("VERSION 文件应为 1.4.56，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.57" {
+		t.Fatalf("VERSION 文件应为 1.4.57，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 

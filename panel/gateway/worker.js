@@ -4,11 +4,11 @@
 //   /<SUB_PATH>/* 与 /sub/* -> 面板回源 ORIGIN（订阅拉取）
 //   /m/*                  -> 面板回源 ORIGIN（独立合并订阅拉取，1.4.34 起固定走 /m/，不走自定义 subPath）
 //   /api/v1/public-info    -> 面板回源 ORIGIN（公告）
-//   /client-config.json    -> 上游签名文件 CONFIG_UPSTREAM（例如 GitHub Raw）
+//   /client-config.json    -> 上游签名文件 CONFIG_UPSTREAM（可选，没配就回源面板公开的 /client-config.json）
 //
-// 注意：现在线上跑的 Worker 只接了订阅那条路（/<SUB_PATH>/ 与 /sub/），
-// /m/、/api/v1/public-info 与 /client-config.json 还是 404（2026-11-30 实测）。
-// 要让这几条也走 Worker，就用这个文件重新部署。
+// 注意：旧版 Worker 只接订阅那条路，/m/、/api/v1/public-info 与 /client-config.json
+// 都是 404（2026-11-30 实测）。1.4.56 起生成代码已含 /m/，1.4.57 起远程配置
+// 没配变量也会回源面板取。用这个文件重新部署后四条都通。
 //
 // 绑定（wrangler.toml 的 [vars] 或 Worker 后台 Settings -> Variables）：
 //   ORIGIN          面板回源地址，例如 https://ccpanel.example.com:11111
@@ -18,8 +18,11 @@
 //                   订阅路由同时接 SUB_PATH 与默认 /sub/：路径改了之后老链接还能走 /sub/，
 //                   新链接走 /<SUB_PATH>/，两条都转发到回源同路径。面板改了订阅路径后要同步改这里（改完重新部署）。
 //                   面板生成版：已按面板当前值填好，不用再填，面板改了路径后重新生成一次。
-//   CONFIG_UPSTREAM 签好的 client-config.json 的直链，例如
+//   CONFIG_UPSTREAM 可选覆盖：签好的 client-config.json 的直链，例如
 //                   https://raw.githubusercontent.com/example/example/main/client-config.json
+//                   填了就优先走上游；没填 Worker 直接回源面板公开的
+//                   /client-config.json（面板已发布签名文件时即通），
+//                   不用再到 Worker 后台手动加变量。
 //
 // 透传原则：
 //   - 请求方法、查询参数（?format=singbox/clash）、请求头（含 UA，面板会按 UA 自适应）原样带过去；
@@ -43,11 +46,14 @@ export default {
     } else if (url.pathname === "/api/v1/public-info") {
       target = origin + url.pathname + url.search;
     } else if (url.pathname === "/client-config.json") {
-      // 远程配置：Worker 没有本地文件，直接反代上游签名文件，字节精确（不改不动）
-      if (!env.CONFIG_UPSTREAM) {
+      // 远程配置：优先反代上游签名文件 CONFIG_UPSTREAM（例如 GitHub Raw）；
+      // 没配就回源面板公开的 /client-config.json（1.4.29 起公开免鉴权，面板
+      // 已发布签名文件时即通），不用再手动加变量。字节精确（不改不动）。
+      // 上游和回源都没有（套件通用版里 ORIGIN 也没配）才回 404。
+      target = env.CONFIG_UPSTREAM || (origin ? origin + "/client-config.json" : "");
+      if (!target) {
         return new Response("client-config.json upstream not configured", { status: 404 });
       }
-      target = env.CONFIG_UPSTREAM;
     } else {
       return new Response("Not Found", { status: 404 });
     }

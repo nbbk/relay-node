@@ -58,7 +58,7 @@ func TestGatewaySubPathWorker1351(t *testing.T) {
 	if !strings.Contains(content, `startsWith("/" + subPath + "/")`) || !strings.Contains(content, `startsWith("/sub/")`) {
 		t.Fatal("Worker 路由应同时接主路径与 /sub/ 兜底")
 	}
-	// 1.4.56：独立合并订阅固定走 /m/，与自定义订阅路径无关，Worker 也要接。
+	// 1.4.57：独立合并订阅固定走 /m/，与自定义订阅路径无关，Worker 也要接。
 	if !strings.Contains(content, `startsWith("/m/")`) {
 		t.Fatal("Worker 路由应接 /m/（独立合并订阅）")
 	}
@@ -103,7 +103,7 @@ func TestGatewaySubPathCaddy1351(t *testing.T) {
 	if !strings.Contains(content, "handle /sub/*") {
 		t.Fatal("Caddyfile 里应保留 handle /sub/* 兜底")
 	}
-	// 1.4.56：独立合并订阅固定走 /m/，与自定义订阅路径无关，Caddyfile 也要接。
+	// 1.4.57：独立合并订阅固定走 /m/，与自定义订阅路径无关，Caddyfile 也要接。
 	if !strings.Contains(content, "handle /m/*") {
 		t.Fatal("Caddyfile 里应有 handle /m/*（独立合并订阅）")
 	}
@@ -134,7 +134,7 @@ func TestGatewaySubPathCaddy1351(t *testing.T) {
 	if strings.Count(content, "handle /sub/*") != 2 {
 		t.Fatalf("SubPath 为空时 Caddyfile 应有两条 handle /sub/*（主路由＋兜底），实际 %d 条", strings.Count(content, "handle /sub/*"))
 	}
-	// 1.4.56：/m/ 是另外一条，与 SubPath 无关，SubPath 为空时也应有一条。
+	// 1.4.57：/m/ 是另外一条，与 SubPath 无关，SubPath 为空时也应有一条。
 	if strings.Count(content, "handle /m/*") != 1 {
 		t.Fatalf("SubPath 为空时 Caddyfile 也应有一条 handle /m/*，实际 %d 条", strings.Count(content, "handle /m/*"))
 	}
@@ -159,7 +159,7 @@ func TestGatewaySubPathInstall1351(t *testing.T) {
 	if !strings.Contains(content, "handle /${SUB_PATH}/*") || !strings.Contains(content, "handle /sub/*") {
 		t.Fatal("脚本档里的 Caddyfile 应同时有 ${SUB_PATH} 主路由与 /sub/ 兜底")
 	}
-	// 1.4.56：独立合并订阅固定走 /m/，脚本生成的 Caddyfile 也要接。
+	// 1.4.57：独立合并订阅固定走 /m/，脚本生成的 Caddyfile 也要接。
 	if !strings.Contains(content, "handle /m/*") {
 		t.Fatal("脚本档里的 Caddyfile 应有 handle /m/*（独立合并订阅）")
 	}
@@ -190,16 +190,20 @@ func TestGatewayFiles1351(t *testing.T) {
 	if !strings.Contains(files[1].Content, `SUB_PATH = "x9f2"`) {
 		t.Fatal("wrangler.toml 里的 SUB_PATH 没按面板订阅路径填好")
 	}
-	if !strings.Contains(files[1].Content, `CONFIG_UPSTREAM = ""`) {
-		t.Fatal("wrangler.toml 里的 CONFIG_UPSTREAM 未发布时应留空")
+	// 1.4.57：CONFIG_UPSTREAM 不再进 [vars]（Worker 没配上游时回源面板取，
+	// 不用再手动加变量）；只留一行注释说明它是可选覆盖。
+	if strings.Contains(files[1].Content, "CONFIG_UPSTREAM = ") {
+		t.Fatal("wrangler.toml 的 [vars] 里不应再有 CONFIG_UPSTREAM（1.4.57 起 Worker 没配上游时回源面板取）")
+	}
+	if !strings.Contains(files[1].Content, "CONFIG_UPSTREAM（可选") {
+		t.Fatal("wrangler.toml 里应留一行注释说明 CONFIG_UPSTREAM 是可选覆盖")
 	}
 	if kit, ok := kitGatewayFile(t, "worker/wrangler.toml"); ok {
-		// 本测试的回源地址与套件示例值相同，ORIGIN 不用换；只换 SUB_PATH 与 CONFIG_UPSTREAM。
+		// 本测试的回源地址与套件示例值相同，ORIGIN 不用换；只换 SUB_PATH。
 		want := kit
 		want = strings.Replace(want, `SUB_PATH = "sub"`, `SUB_PATH = "x9f2"`, 1)
-		want = strings.Replace(want, `CONFIG_UPSTREAM = "https://raw.githubusercontent.com/example/example/main/client-config.json"`, `CONFIG_UPSTREAM = ""`, 1)
 		if files[1].Content != want {
-			t.Fatal("wrangler.toml 与套件模板不一致（除三个填值处外应逐字相同）")
+			t.Fatal("wrangler.toml 与套件模板不一致（除填值处外应逐字相同）")
 		}
 	}
 

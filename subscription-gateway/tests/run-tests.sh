@@ -94,6 +94,14 @@ grep -qi '^subscription-userinfo: upload=0; download=0; total=3221225472; expire
 N1X="$(python3 -c "import json;print(sum(1 for o in json.load(open('$TMP/b1x'))['outbounds'] if o['type']=='vless'))")"
 check "sub-path singbox 2 vless outbounds" "$N1X" "2"
 
+# 独立合并订阅 /m/（1.4.34 起固定路径，不走自定义 SUB_PATH）：与 /sub/ 同款
+curl -s -D "$TMP/h1m" -o "$TMP/b1m" --max-time 10 -A "$UA" "$GW/m/$TOKEN?format=singbox"
+S1M="$(grep -i '^HTTP/' "$TMP/h1m" | tail -1 | awk '{print $2}')"
+check "merged sub singbox status 200" "$S1M" "200"
+grep -qi '^subscription-userinfo: upload=0; download=0; total=3221225472; expire=1798732799' "$TMP/h1m" && ok "merged sub singbox userinfo passthrough" || bad "merged sub singbox userinfo passthrough" ""
+N1M="$(python3 -c "import json;print(sum(1 for o in json.load(open('$TMP/b1m'))['outbounds'] if o['type']=='vless'))")"
+check "merged sub singbox 2 vless outbounds" "$N1M" "2"
+
 curl -s -D "$TMP/h2" -o "$TMP/b2" --max-time 10 -A "$UA" "$GW/sub/$TOKEN?format=clash"
 S2="$(grep -i '^HTTP/' "$TMP/h2" | tail -1 | awk '{print $2}')"
 check "sub clash status 200" "$S2" "200"
@@ -140,6 +148,7 @@ DRY_RUN=1 ROOT_DIR="$DRY_ROOT" GATEWAY_DOMAIN=example.com PANEL_ORIGIN=https://c
 [ -f "$DRY_ROOT/etc/caddy/Caddyfile" ] && ok "dry-run Caddyfile written" || bad "dry-run Caddyfile written" ""
 grep -q 'handle /x9f2/\*' "$DRY_ROOT/etc/caddy/Caddyfile" && ok "dry-run Caddyfile has custom sub path" || bad "dry-run Caddyfile has custom sub path" ""
 grep -q 'handle /sub/\*' "$DRY_ROOT/etc/caddy/Caddyfile" && ok "dry-run Caddyfile keeps /sub/ fallback" || bad "dry-run Caddyfile keeps /sub/ fallback" ""
+grep -q 'handle /m/\*' "$DRY_ROOT/etc/caddy/Caddyfile" && ok "dry-run Caddyfile has /m/ route" || bad "dry-run Caddyfile has /m/ route" ""
 GATEWAY_DOMAIN="http://127.0.0.1:18080" SUB_PATH=x9f2 "$CADDY_BIN" validate --config "$DRY_ROOT/etc/caddy/Caddyfile" --adapter caddyfile >"$TMP/dry1v.out" 2>&1 \
   && ok "dry-run Caddyfile validates" || { bad "dry-run Caddyfile validates" ""; cat "$TMP/dry1v.out"; }
 grep -q 'tls_insecure_skip_verify' "$DRY_ROOT/etc/caddy/Caddyfile" && bad "dry-run self-signed N: no insecure" "(found)" || ok "dry-run self-signed N: no insecure"
