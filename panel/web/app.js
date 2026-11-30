@@ -1290,13 +1290,14 @@ function inboundUpstreamMode(inb) {
   if (m === 'follow' || m === 'custom' || m === 'direct') return m;
   return (inb.upstream === undefined || !!inb.upstream) ? 'follow' : 'direct';
 }
-// 一条入站的出口文案（v1.4.51）：卡片出口行与详情汇总共用。upHost 是
-// 节点级上游地址（空＝没配）；跟随节点且节点没配上游时就是直连。
+// 一条入站的上游出口文案（v1.4.51，v1.4.61 改文案）：卡片上游出口行与
+// 详情汇总共用。upHost 是节点级上游地址（空＝没配）；跟随节点且节点没
+// 配上游时是直连（未配上游）；显式选直连时是直连（不走代理）。
 function inboundUpstreamLabel(inb, upHost) {
   const mode = inboundUpstreamMode(inb);
   if (mode === 'custom') return '经自定义上游 ' + String(inb.upstream_host || '') + ':' + (inb.upstream_port || '—');
-  if (mode === 'direct') return '直连';
-  return upHost ? '经节点上游' : '直连';
+  if (mode === 'direct') return '直连（不走代理）';
+  return upHost ? '经节点上游' : '直连（未配上游）';
 }
 // 走上游的入站汇总文案（v1.4.51）：只读汇总，不做第二处开关。
 // 跟随节点的入站只在节点配了上游时才算走上游；自定义上游的入站
@@ -1326,14 +1327,14 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   // 不代写，select 置灰（避免 PUT 到本机错误的节点 id 上）。
   const linkModeDisabled = linkModeEditable === false ? ' disabled' : '';
   const linkModeHint = linkModeEditable === false ? '远程节点的链接模式请到远程面板上改。' : 'A＝直连链接（链接名后缀 -A），B＝中转链接（链接名后缀 -B）。「仅 A」只出直连，「A 和 B」两条都出，「仅 B」只出中转；改完立即生效，下次拉订阅就按新模式出链接。';
-  // 上游 SOCKS5 代理（v1.4.46）：出口方式直连／经上游 host:port；表单只
-  // 在本机节点详情里出现，远程节点共用模板时只显示出口方式（上游须到
+  // 上游 SOCKS5 代理（v1.4.46）：上游出口方式直连（未配上游）／经上游 host:port；表单只
+  // 在本机节点详情里出现，远程节点共用模板时只显示上游出口方式（上游须到
   // 远程面板上改，与链接模式同款做法）。老数据／老面板没这几个字段时
-  // 按没配上游（直连）显示。
+  // 按没配上游（直连（未配上游））显示。
   const upHost = String(n.upstream_host || '').trim();
   const upPort = n.upstream_port || '';
   const upUser = String(n.upstream_username || '');
-  const upstreamModeLabel = upHost ? '经 SOCKS5 上游 ' + upHost + ':' + (upPort || '—') : '直连';
+  const upstreamModeLabel = upHost ? '经 SOCKS5 上游 ' + upHost + ':' + (upPort || '—') : '直连（未配上游）';
   const upstreamForm = linkModeEditable === false ? '<p class="muted small">远程节点的上游代理请到远程面板上改。</p>' :
     '<div class="form-grid">' +
     '<div><label for="node-upstream-host">上游地址 <span class="hint">选填，IP 或域名；留空＝停用上游</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
@@ -1372,7 +1373,7 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<option value="relay"' + (linkMode === 'relay' ? ' selected' : '') + '>仅 B</option></select></div>' +
     '<p class="muted small">' + linkModeHint + '</p>' +
     '<h3>上游 SOCKS5 代理</h3>' +
-    '<div class="kv"><span>出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
+    '<div class="kv"><span>上游出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
     // v1.4.51：走上游的入站汇总（只读一行，不做第二处开关）；节点没
     // 配上游且没有自定义上游的入站时整行不渲染。
     ((upHost || (d.inbounds || []).some((ib) => inboundUpstreamMode(ib) === 'custom')) ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
@@ -1409,7 +1410,7 @@ async function openNodeDetailModal(nodeId, nodeName) {
   // v1.4.46：上游 SOCKS5 代理保存（本地节点才有表单；远程节点共用模板时
   // 不渲染表单，这段 wiring 找不到按钮就什么都不做）。失败弹窗保持打开、
   // 错误写进本节的错误区（与入站编辑弹窗同款做法），成功只 toast、不关
-  // 详情弹窗，出口方式一行就地更新。
+  // 详情弹窗，上游出口方式一行就地更新。
   if (m) onIn(m, '#node-upstream-save', 'click', async () => {
     const errBox = $('#node-upstream-error', m);
     const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); errBox.hidden = false; } toast(msg, 'err'); };
@@ -1427,7 +1428,7 @@ async function openNodeDetailModal(nodeId, nodeName) {
       const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/upstream', { method: 'PUT', body: JSON.stringify({ upstream_host: host, upstream_port: host ? port : 0, upstream_username: username, upstream_password: password }) });
       const modeEl = $('#node-upstream-mode', m);
       const savedHost = String((r && r.upstream_host) || '');
-      if (modeEl) modeEl.textContent = savedHost ? '经 SOCKS5 上游 ' + savedHost + ':' + r.upstream_port : '直连';
+      if (modeEl) modeEl.textContent = savedHost ? '经 SOCKS5 上游 ' + savedHost + ':' + r.upstream_port : '直连（未配上游）';
       // v1.4.51：走上游的入站汇总行就地更新。节点上游停用且没有自定
       // 义上游的入站时行隐藏；之前没配上游（行没渲染）现在配上了，
       // 插一行；地址换了但之前已配，按打开弹窗时拉到的入站档位重
@@ -1454,7 +1455,7 @@ async function openNodeDetailModal(nodeId, nodeName) {
       }
       const pw = $('#node-upstream-pass', m);
       if (pw) pw.value = '';
-      toast(savedHost ? '上游 SOCKS5 代理已保存，节点 60 秒内应用' : '上游代理已停用，节点改回直连，60 秒内应用', 'ok');
+      toast(savedHost ? '上游 SOCKS5 代理已保存，节点 60 秒内应用' : '上游代理已停用，节点改回直连（未配上游），60 秒内应用', 'ok');
     } catch (err) { showErr('保存失败：' + err.message); } finally {
       if (btn) { btn.disabled = false; btn.textContent = '保存上游代理'; }
     }
@@ -2125,9 +2126,9 @@ function renderNodeInbounds(inbounds) {
       // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
       // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
       (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
-      // v1.4.51：出口按入站上游三档显示（跟随节点／自定义地址／直连）；
-      // 跟随节点且节点没配上游时就是直连；老数据没 mode 时按旧开关兜底。
-      '<div class="kv"><span>出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
+      // v1.4.51：上游出口按入站上游三档显示（跟随节点／自定义地址／直连）；
+      // 跟随节点且节点没配上游时是直连（未配上游）；老数据没 mode 时按旧开关兜底。
+      '<div class="kv"><span>上游出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -3662,8 +3663,8 @@ function initSubwsTabs() {
 // 上次点的记 localStorage。管理面板模式下只显示相关主题：部署与
 // 落地两个选项卡隐藏（data-manager="0"），停在被隐藏的选项卡上时回
 // 快速上手；键盘方向键只在可见的选项卡之间移动。
-const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot'];
-const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot'];
+const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
+const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
 const TUT_TAB_KEY = 'relay-panel-tutorial-tab';
 function tutTabValid(id) { return TUT_TABS.indexOf(id) >= 0; }
 function tutTabVisible(id) { return !managerOnly || TUT_MANAGER_TABS.indexOf(id) >= 0; }

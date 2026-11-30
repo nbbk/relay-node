@@ -3,10 +3,10 @@ package main
 // v1.4.49：面板内教程页＋节点详情弹窗叠加滚动条真修＋仓库教程扩写。
 //
 // 覆盖：
-//   - 教程页静态：index.html 有教程页（9 个子选项卡，部署与落地标
-//     data-manager="0"，每面板末尾有仓库章节指针）；app.js 导航有教程、
-//     管理面板页里有教程、loadPage 分发教程、TUT_TABS 9 项、管理模式
-//     只留 7 项、showTutorialTab／loadTutorialPage／initTutorialTabs
+//   - 教程页静态：index.html 有教程页（10 个子选项卡，1.4.61 加中转配置，
+//     部署与落地标 data-manager="0"，每面板末尾有仓库章节指针）；app.js
+//     导航有教程、管理面板页里有教程、loadPage 分发教程、TUT_TABS 10 项、
+//     管理模式只留 8 项、showTutorialTab／loadTutorialPage／initTutorialTabs
 //     齐全；index.html 的选项卡顺序与 app.js 的 TUT_TABS 一致，
 //     data-manager="0" 的选项卡正好是 TUT_TABS 里不在
 //     TUT_MANAGER_TABS 里的两项（部署、落地）。
@@ -26,14 +26,14 @@ import (
 )
 
 func TestVersion1449(t *testing.T) {
-	if Version != "1.4.60" {
+	if Version != "1.4.61" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.60" {
+	if strings.TrimSpace(string(vb)) != "1.4.61" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -49,8 +49,8 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		`id: 'tutorial', title: '教程'`,
 		`const MANAGER_PAGES = ['central', 'subscription', 'nodes', 'tutorial', 'settings']`,
 		`else if (page === 'tutorial') return loadTutorialPage();`,
-		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot']`,
-		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'traffic', 'backup', 'troubleshoot']`,
+		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
+		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
 		`const TUT_TAB_KEY = 'relay-panel-tutorial-tab'`,
 		`function showTutorialTab(id)`,
 		`function loadTutorialPage()`,
@@ -74,10 +74,12 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		`id="tut-tab-nodes"`,
 		`id="tut-tab-subscription"`,
 		`id="tut-tab-upstream"`,
+		`id="tut-tab-relay"`,
 		`id="tut-tab-traffic"`,
 		`id="tut-tab-backup"`,
 		`id="tut-tab-troubleshoot"`,
 		`id="tut-panel-start"`,
+		`id="tut-panel-relay"`,
 		`id="tut-panel-troubleshoot"`,
 	} {
 		if !strings.Contains(html, want) {
@@ -132,7 +134,7 @@ func TestTutorialTabsConsistent1449(t *testing.T) {
 	for _, m := range matches {
 		tabs = append(tabs, m[1])
 	}
-	want := []string{"start", "deploy", "landing", "nodes", "subscription", "upstream", "traffic", "backup", "troubleshoot"}
+	want := []string{"start", "deploy", "landing", "nodes", "subscription", "upstream", "relay", "traffic", "backup", "troubleshoot"}
 	if len(tabs) != len(want) {
 		t.Fatalf("index.html 教程选项卡应为 %d 个，实际 %d 个：%v", len(want), len(tabs), tabs)
 	}
@@ -204,7 +206,7 @@ func TestReadmeTutorialLink1449(t *testing.T) {
 		"### 4.15 分组勾了节点",
 		"### 4.16 入站连不上",
 		"### 4.17 面板内教程",
-		"面板版本现状以 **1.4.60** 为准",
+		"面板版本现状以 **1.4.61** 为准",
 		"勾入站时父节点自动勾上",
 		"组里有节点条目时，订阅只出有条目的节点",
 	} {
