@@ -1242,6 +1242,8 @@ async function loadNodes() {
     const r = await api('/api/v1/nodes');
     nodesCache = r.nodes || [];
     renderNodesList();
+    // v1.4.59：节点列表刷新时，统计页正开着就跟着刷新（节点增删后数字别留旧的）。
+    if (nodesTabCurrent === 'stats') loadNodeStats();
     // 路由行里的目标节点名靠 nodesCache 对地址：节点到了就重画一次路由行。
     if (relayRoutesCache.length) renderRelayRoutes();
   } catch (e) {
@@ -3712,18 +3714,23 @@ function initTutorialTabs() {
     if (btn) btn.focus();
   });
 }
-/* ---------- 节点页子选项卡（v1.4.39） ---------- */
-const NODES_TABS = ['backend', 'relay', 'certs'];
+/* ---------- 节点页子选项卡（v1.4.39；v1.4.59 加“节点统计”） ---------- */
+const NODES_TABS = ['backend', 'relay', 'certs', 'stats'];
 const NODES_TAB_KEY = 'relay-panel-nodes-tab';
+let nodesTabCurrent = 'backend'; // 当前切在哪个子选项卡上（节点列表刷新时统计页要不要跟着刷新就读它）
 function nodesTabValid(id) { return NODES_TABS.indexOf(id) >= 0; }
 function showNodesTab(id) {
   if (!nodesTabValid(id)) id = 'backend';
+  nodesTabCurrent = id;
   NODES_TABS.forEach((t) => {
     const btn = document.getElementById('nodes-tab-' + t);
     if (btn) btn.setAttribute('aria-selected', t === id ? 'true' : 'false');
     setVisible(document.getElementById('nodes-panel-' + t), t === id);
   });
   try { localStorage.setItem(NODES_TAB_KEY, id); } catch (e) { /* 隐私模式等存不了就每次回后端节点 */ }
+  // v1.4.59：切到节点统计时现拉一次入站（不新加接口、不轮询）；切样式
+  // 不重拉，只重渲染。
+  if (id === 'stats') loadNodeStats();
 }
 function initNodesTabs() {
   let saved = null;
@@ -3750,6 +3757,149 @@ function initNodesTabs() {
     const btn = document.getElementById('nodes-tab-' + NODES_TABS[idx]);
     if (btn) btn.focus();
   });
+}
+/* ---------- 节点页“节点统计”子选项卡（v1.4.59） ---------- */
+// 三层：总数（后端节点 N 个、入站 M 个）→ 每个节点（入站数、按协议分解）
+// → 每个入站明细（名称／协议／端口／启用状态）。数据只读已有加载链：
+// 节点列表（loadNodes 的 nodesCache）＋每台节点的入站（已有的
+// GET /api/v1/nodes/{id}/inbounds，入站模板弹窗同一条）；不新加接口、
+// 不新加轮询——点开这个选项卡时现拉一次，切样式不重拉。样式与集中管理
+// 那处同一套（A 卡片／B 表格／C 图表，右上角切换，默认卡片，选择各记
+// 各的 localStorage 键）；标签口径分清：这里数的是后端节点，集中管理
+// 那处只数中转／落地节点。
+let nodeStatsData = null; // {nodes:[{id,name,address,inbounds:[]}]}，null＝还没拉到
+function nodeStatsProtoGroup(inb) {
+  switch (inb.protocol) {
+    case 'vless': return 'VLESS';
+    case 'hysteria2': return 'HY2';
+    case 'tuic': return 'TUIC';
+    case 'trojan': return 'Trojan';
+    case 'shadowsocks': return 'SS';
+    case 'anytls': return 'AnyTLS';
+    case 'socks': return 'SOCKS5';
+    default: return inb.protocol || '其它';
+  }
+}
+const NODE_STATS_PROTO_ORDER = ['VLESS', 'HY2', 'TUIC', 'Trojan', 'SS', 'AnyTLS', 'SOCKS5'];
+const NODE_STATS_PROTO_COLORS = ['#2563EB', '#16A34A', '#D97706', '#7C3AED', '#DB2777', '#0891B2', '#65A30D', '#DC2626'];
+function nodeStatsGroupColor(g, groupNames) {
+  const i = groupNames.indexOf(g);
+  return NODE_STATS_PROTO_COLORS[(i < 0 ? 0 : i) % NODE_STATS_PROTO_COLORS.length];
+}
+// 汇总：总数、各协议计数（按固定顺序排、其余协议按名字排在后面）、
+// 每节点明细、全部入站明细行（按节点顺序、节点内按接口返回顺序）。
+function nodeStatsSummarize(nodes) {
+  const groups = {};
+  const perNode = [];
+  const detail = [];
+  let totalInbounds = 0, enabledInbounds = 0;
+  (nodes || []).forEach((n) => {
+    const inbs = n.inbounds || [];
+    const byGroup = {};
+    let enabled = 0;
+    const shortList = [];
+    inbs.forEach((inb) => {
+      const g = nodeStatsProtoGroup(inb);
+      groups[g] = (groups[g] || 0) + 1;
+      byGroup[g] = (byGroup[g] || 0) + 1;
+      if (inb.enabled) enabled++;
+      shortList.push(g + ' ' + (inb.port == null ? '—' : inb.port));
+      detail.push({ node: n.name || '', tag: inb.inbound_tag || '', proto: ibProtocolLabel(inb), port: inb.port, enabled: !!inb.enabled });
+    });
+    totalInbounds += inbs.length;
+    enabledInbounds += enabled;
+    perNode.push({ id: n.id, name: n.name || '', address: n.address || '', total: inbs.length, enabled, byGroup, short: shortList.join(' · ') });
+  });
+  const groupNames = Object.keys(groups).sort((a, b) => {
+    const ia = NODE_STATS_PROTO_ORDER.indexOf(a), ib = NODE_STATS_PROTO_ORDER.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b);
+  });
+  return { nodes: nodes || [], nodeCount: (nodes || []).length, totalInbounds, enabledInbounds, groups, groupNames, perNode, detail };
+}
+function nodeStatsGroupBreak(byGroup, groupNames) {
+  return groupNames.filter((g) => byGroup[g]).map((g) => '<i class="stats-dot" style="background:' + nodeStatsGroupColor(g, groupNames) + '"></i>' + esc(g) + ' ' + byGroup[g]).join('');
+}
+function nodeStatsTilesHtml(s) {
+  const names = s.perNode.map((n) => n.name).join(' · ') || '—';
+  const totalTiles = '<div class="stats-tile"><div class="t-label">后端节点</div><div class="t-num hot">' + s.nodeCount + '<small>个</small></div><div class="t-break">' + esc(names) + '</div></div>' +
+    '<div class="stats-tile"><div class="t-label">入站总数</div><div class="t-num">' + s.totalInbounds + '<small>个</small></div><div class="t-break">' + (nodeStatsGroupBreak(s.groups, s.groupNames) || '暂无入站') + '</div></div>' +
+    '<div class="stats-tile"><div class="t-label">启用入站</div><div class="t-num">' + s.enabledInbounds + '<small>个</small></div><div class="t-break">停用 ' + (s.totalInbounds - s.enabledInbounds) + ' 个</div></div>' +
+    '<div class="stats-tile"><div class="t-label">协议种数</div><div class="t-num">' + s.groupNames.length + '<small>种</small></div><div class="t-break">' + esc(s.groupNames.join(' · ') || '—') + '</div></div>';
+  const nodeTiles = s.perNode.map((n) => '<div class="stats-tile"><div class="t-label">' + esc(n.name) + '</div>' +
+    '<div class="t-num">' + n.total + '<small>个入站</small></div>' +
+    '<div class="t-break">' + (esc(n.short) || '暂无入站') + '</div></div>').join('');
+  return '<div class="stats-tiles">' + totalTiles + '</div>' +
+    (nodeTiles ? '<div style="height:12px"></div><div class="stats-tiles">' + nodeTiles + '</div>' : '');
+}
+function nodeStatsTableHtml(s) {
+  const head = '<tr><th>节点</th><th>入站</th>' + s.groupNames.map((g) => '<th>' + esc(g) + '</th>').join('') + '<th>启用</th></tr>';
+  const rowHtml = (name, total, byGroup, enabled, isTotal) => '<tr' + (isTotal ? ' class="total"' : '') + '><td><span class="panel-name">' + esc(name) + '</span></td>' +
+    '<td>' + total + '</td>' + s.groupNames.map((g) => '<td>' + (byGroup[g] || 0) + '</td>').join('') + '<td>' + enabled + '</td></tr>';
+  return '<table class="stats-table">' + head +
+    rowHtml('全部', s.totalInbounds, s.groups, s.enabledInbounds, true) +
+    s.perNode.map((n) => rowHtml(n.name, n.total, n.byGroup, n.enabled, false)).join('') + '</table>';
+}
+function nodeStatsChartHtml(s) {
+  const donut = statsDonutHtml(s.groupNames.map((g) => ({ label: g, value: s.groups[g], color: nodeStatsGroupColor(g, s.groupNames) })), s.totalInbounds, '入站总数');
+  const max = Math.max.apply(null, s.perNode.map((n) => n.total).concat([0]));
+  const list = s.perNode.map((n) => {
+    const pct = max ? Math.round(100 * n.total / max) : 0;
+    return '<div class="stats-row"><div class="r-name" title="' + esc(n.name) + '">' + esc(n.name) + '</div>' +
+      '<div class="r-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="r-num">' + n.total + ' <span>个入站</span></div></div>';
+  }).join('');
+  return '<div class="stats-dash">' + donut + '<div class="stats-rows">' + (list || '<p class="muted small">还没有后端节点。</p>') + '</div></div>';
+}
+// 入站明细表：三种样式下面都放同一张（总数／每节点两层只有汇总，
+// 每条入站的名称／协议／端口／启用状态只在这里看全）。
+function nodeStatsDetailTableHtml(s) {
+  if (!s.detail.length) return '<p class="muted small" style="margin:16px 2px 0">还没有入站。</p>';
+  return '<div class="stats-detail-title">入站明细</div><table class="stats-table">' +
+    '<tr><th>节点</th><th>入站</th><th>协议</th><th>端口</th><th>状态</th></tr>' +
+    s.detail.map((d) => '<tr><td>' + esc(d.node) + '</td><td>' + esc(d.tag) + '</td><td>' + esc(d.proto) + '</td><td>' + esc(d.port == null ? '—' : String(d.port)) + '</td><td>' + (d.enabled ? '启用' : '停用') + '</td></tr>').join('') + '</table>';
+}
+function renderNodeStats() {
+  const box = $('#nodes-stats-body');
+  if (!box) return;
+  const s = nodeStatsData;
+  if (!s || !s.nodes.length) {
+    box.innerHTML = '<div class="card"><div class="empty">还没有后端节点。上面填名字与地址，生成入网令牌后去新落地机上跑安装命令。</div></div>';
+    return;
+  }
+  const sum = nodeStatsSummarize(s.nodes);
+  const view = loadStatsView(NODES_STATS_VIEW_KEY);
+  const body = view === 'table' ? nodeStatsTableHtml(sum) : view === 'chart' ? nodeStatsChartHtml(sum) : nodeStatsTilesHtml(sum);
+  box.innerHTML = '<div class="card" style="margin-bottom:12px"><div class="stats-head"><div><h3>节点统计</h3>' +
+    '<p class="muted small" style="margin:2px 0 0">后端节点与入站 · 只计数，不标在线／离线</p></div>' +
+    statsSwitcherHtml(NODES_STATS_VIEW_KEY, view) + '</div>' + body +
+    nodeStatsDetailTableHtml(sum) +
+    '<p class="small muted" style="margin:12px 0 0">数字跟着节点与入站走，增删改后切回这个选项卡就刷新。</p></div>';
+  wireStatsSwitcher(box, () => renderNodeStats());
+}
+async function loadNodeStats() {
+  const box = $('#nodes-stats-body');
+  if (!box) return;
+  if (!nodesCache.length) {
+    nodeStatsData = { nodes: [] };
+    renderNodeStats();
+    return;
+  }
+  nodeStatsData = null;
+  box.innerHTML = '<p class="muted">加载中…</p>';
+  const nodes = [];
+  for (const n of nodesCache) {
+    let inbs = [];
+    try {
+      const r = await api('/api/v1/nodes/' + encodeURIComponent(n.id) + '/inbounds');
+      inbs = r.inbounds || [];
+    } catch (e) { inbs = []; }
+    nodes.push({ id: n.id, name: n.name, address: n.address, inbounds: inbs });
+  }
+  nodeStatsData = { nodes };
+  renderNodeStats();
 }
 /* ---------- 落地证书页子选项卡（v1.4.39） ---------- */
 const CERTS_TABS = ['list', 'guide'];
@@ -8264,23 +8414,134 @@ async function loadCentral() {
   }
 }
 
-// ---------- 节点统计（v1.3.52） ----------
+// ---------- 节点统计（v1.3.52；v1.4.59 改 A/B/C 三种样式可切换） ----------
 // 集中管理页顶部的节点统计：总数（中转/直连/其它）+ 按面板分行
 // （本机一行、每台远程面板一行）。只计数，不标在线/离线——在线探测
 // 只是 TCP 握手，标了会误导；远程失联时行上注明“离线，显示上次数据”，
 // 数字是上次拉到的，不清零；从没拉成功过的标“尚未拉取”。
-function centralNodeCountText(c) {
+// v1.4.59：三种样式全做（A 大数字卡片／B 对比表格／C 环形图＋清单），卡片
+// 头右上角三段式切换，默认卡片；选择记 localStorage（relay-panel-*
+// 前缀，与 1.4.43 导航收起、1.4.14 列表视图同款做法），下次打开还是
+// 上次选的。样式只改排版，不动计数口径：只算登记面板的落地节点
+// （全部／本机／各登记面板 × 中转／直连／其它），后端节点不算进来。
+// 面板数可变：A 小卡自动换行、“全部”置顶；B 只加行；C 右边清单变长、
+// 环形不动。节点页“节点统计”子选项卡复用下面这套切换与环形 helper。
+const STATS_VIEWS = ['card', 'table', 'chart'];
+const STATS_VIEW_LABELS = { card: '卡片', table: '表格', chart: '图表' };
+const CENTRAL_STATS_VIEW_KEY = 'relay-panel-central-stats-view';
+const NODES_STATS_VIEW_KEY = 'relay-panel-nodes-stats-view';
+function loadStatsView(key) {
+  try { const v = localStorage.getItem(key); return STATS_VIEWS.indexOf(v) >= 0 ? v : 'card'; } catch (e) { return 'card'; }
+}
+function saveStatsView(key, v) {
+  if (STATS_VIEWS.indexOf(v) < 0) v = 'card';
+  try { localStorage.setItem(key, v); } catch (e) { /* 存不了就每次回卡片 */ }
+}
+// 三段式切换控件：点哪个就切到哪种样式并记下来；onPick 由调用方传
+// （一般是重渲染本处统计的函数）。
+function statsSwitcherHtml(key, current) {
+  return '<div class="stats-switcher" role="group" aria-label="统计样式">' +
+    STATS_VIEWS.map((v) => '<button type="button" class="sw' + (v === current ? ' active' : '') + '" data-stats-view="' + v + '" data-stats-key="' + esc(key) + '" aria-pressed="' + (v === current ? 'true' : 'false') + '">' + STATS_VIEW_LABELS[v] + '</button>').join('') + '</div>';
+}
+function wireStatsSwitcher(root, onPick) {
+  if (!root) return;
+  $$('[data-stats-view]', root).forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.statsView;
+    saveStatsView(b.dataset.statsKey, v);
+    onPick(v);
+  }));
+}
+// 环形图：segments [{label, value, color}]，total 为总数，centerLabel 是
+// 中心数字下面的小字。周长 2π×58≈364.4，每段按占比切；总数 0 时只画
+// 灰色底环。图例跟在环下面。
+function statsDonutHtml(segments, total, centerLabel) {
+  const C = 2 * Math.PI * 58;
+  let start = 0;
+  let arcs = '';
+  (segments || []).forEach((s) => {
+    const v = Number(s.value) || 0;
+    if (!v || !total) return;
+    const len = C * v / total;
+    arcs += '<circle cx="75" cy="75" r="58" fill="none" stroke="' + esc(s.color) + '" stroke-width="16" stroke-dasharray="' + len.toFixed(1) + ' ' + (C - len).toFixed(1) + '" stroke-dashoffset="' + (-start).toFixed(1) + '" transform="rotate(-90 75 75)"/>';
+    start += len;
+  });
+  const legend = (segments || []).filter((s) => (Number(s.value) || 0) > 0 || !total)
+    .map((s) => '<span><i class="stats-dot" style="background:' + esc(s.color) + '"></i>' + esc(s.label) + ' ' + (Number(s.value) || 0) + '</span>').join('');
+  return '<div class="stats-donut-wrap"><svg width="150" height="150" viewBox="0 0 150 150">' +
+    '<circle cx="75" cy="75" r="58" fill="none" stroke="rgba(100,116,139,.18)" stroke-width="16"/>' + arcs + '</svg>' +
+    '<div class="stats-donut-center"><div class="n">' + total + '</div><div class="l">' + esc(centerLabel) + '</div></div>' +
+    (legend ? '<div class="stats-legend">' + legend + '</div>' : '') + '</div>';
+}
+function statsRowNote(row) {
+  if (row.never_polled) return '（尚未拉取）';
+  if (row.offline) return '（离线，显示上次数据）';
+  return '';
+}
+// 集中管理统计的行：全部（置顶）＋本机＋每台远程面板；每行是
+// {name, count:{relay,direct,other}, note}。
+function centralStatsRows(st) {
+  const rows = [];
+  const total = st.total || {};
+  rows.push({ name: '全部节点', count: total, note: '', total: true });
+  rows.push({ name: (st.local && st.local.name) || '本机', count: (st.local && st.local.count) || {}, note: statsRowNote(st.local || {}) });
+  (st.remotes || []).forEach((row) => {
+    rows.push({ name: row.name || '—', count: row.count || {}, note: statsRowNote(row) });
+  });
+  return rows;
+}
+function centralCountTotal(c) {
+  c = c || {};
+  return (Number(c.relay) || 0) + (Number(c.direct) || 0) + (Number(c.other) || 0);
+}
+function centralCountBreak(c) {
   c = c || {};
   const relay = Number(c.relay) || 0, direct = Number(c.direct) || 0, other = Number(c.other) || 0;
-  return '共 ' + (relay + direct + other) + ' 个（中转 ' + relay + ' · 直连 ' + direct + ' · 其它 ' + other + '）';
+  return '<i class="stats-dot" style="background:#2563EB"></i>中转 ' + relay +
+    '<i class="stats-dot" style="background:#16A34A"></i>直连 ' + direct +
+    '<i class="stats-dot" style="background:#D97706"></i>其它 ' + other;
 }
-function centralNodeStatsRowHtml(row) {
-  const c = row.count || {};
-  const relay = Number(c.relay) || 0, direct = Number(c.direct) || 0, other = Number(c.other) || 0;
-  let note = '';
-  if (row.never_polled) note = '（尚未拉取）';
-  else if (row.offline) note = '（离线，显示上次数据）';
-  return '<div class="mini-row"><span>' + esc(row.name || '—') + '：</span><b>' + (relay + direct + other) + ' 个（中转 ' + relay + ' · 直连 ' + direct + ' · 其它 ' + other + '）' + esc(note) + '</b></div>';
+function centralStatsTilesHtml(st) {
+  const rows = centralStatsRows(st);
+  return '<div class="stats-tiles">' + rows.map((row, i) => {
+    const n = centralCountTotal(row.count);
+    return '<div class="stats-tile"><div class="t-label">' + esc(row.name) + '</div>' +
+      '<div class="t-num' + (i === 0 ? ' hot' : '') + '">' + n + '<small>个</small></div>' +
+      '<div class="t-break">' + centralCountBreak(row.count) + '</div>' +
+      (row.note ? '<div class="t-break">' + esc(row.note) + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function centralStatsTableHtml(st) {
+  const rows = centralStatsRows(st);
+  const max = Math.max.apply(null, rows.map((r) => centralCountTotal(r.count)).concat([0]));
+  return '<table class="stats-table"><tr><th>面板</th><th>中转</th><th>直连</th><th>其它</th><th>合计</th></tr>' +
+    rows.map((row) => {
+      const c = row.count || {};
+      const relay = Number(c.relay) || 0, direct = Number(c.direct) || 0, other = Number(c.other) || 0;
+      const n = relay + direct + other;
+      const pct = max ? Math.round(100 * n / max) : 0;
+      return '<tr' + (row.total ? ' class="total"' : '') + '><td><span class="panel-name">' + esc(row.name) + (row.note ? ' <span class="muted small">' + esc(row.note) + '</span>' : '') + '</span></td>' +
+        '<td>' + relay + '</td><td>' + direct + '</td><td>' + other + '</td>' +
+        '<td><span class="bar"><i style="width:' + pct + '%"></i></span>' + n + '</td></tr>';
+    }).join('') + '</table>';
+}
+function centralStatsChartHtml(st) {
+  const rows = centralStatsRows(st);
+  const total = st.total || {};
+  const relay = Number(total.relay) || 0, direct = Number(total.direct) || 0, other = Number(total.other) || 0;
+  const max = Math.max.apply(null, rows.slice(1).map((r) => centralCountTotal(r.count)).concat([0]));
+  const donut = statsDonutHtml([
+    { label: '中转', value: relay, color: '#2563EB' },
+    { label: '直连', value: direct, color: '#16A34A' },
+    { label: '其它', value: other, color: '#D97706' },
+  ], relay + direct + other, '全部节点');
+  const list = rows.slice(1).map((row) => {
+    const n = centralCountTotal(row.count);
+    const pct = max ? Math.round(100 * n / max) : 0;
+    return '<div class="stats-row"><div class="r-name" title="' + esc(row.name) + esc(row.note) + '">' + esc(row.name) + '</div>' +
+      '<div class="r-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="r-num">' + n + ' <span>个' + esc(row.note) + '</span></div></div>';
+  }).join('');
+  return '<div class="stats-dash">' + donut + '<div class="stats-rows">' + (list || '<p class="muted small">还没有登记的远程面板。</p>') + '</div></div>';
 }
 function renderCentralNodeStats() {
   const box = $('#central-node-stats');
@@ -8290,12 +8551,13 @@ function renderCentralNodeStats() {
   // v1.4.41：标题写清口径——这里数的只是落地自带的中转链接数（落地
   // 子节点），卡片上的“节点 N 个”数的是后端节点，两处定义不同，不要
   // 混着看；计数口径本身不动。
-  let h = '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 8px">节点统计 <span class="muted small">仅中转节点（落地子节点），后端节点不计入内</span></h3>' +
-    '<div class="mini-row"><span>全部节点：</span><b>' + esc(centralNodeCountText(st.total)) + '</b></div>';
-  h += centralNodeStatsRowHtml(st.local || { name: '本机', count: {} });
-  (st.remotes || []).forEach((row) => { h += centralNodeStatsRowHtml(row); });
-  h += '<p class="small muted" style="margin:8px 0 0">只计数，不标在线/离线；数字跟着登记走，增删落地后刷新就变。</p></div>';
-  box.innerHTML = h;
+  const view = loadStatsView(CENTRAL_STATS_VIEW_KEY);
+  const body = view === 'table' ? centralStatsTableHtml(st) : view === 'chart' ? centralStatsChartHtml(st) : centralStatsTilesHtml(st);
+  box.innerHTML = '<div class="card" style="margin-bottom:12px"><div class="stats-head"><div><h3>节点统计</h3>' +
+    '<p class="muted small" style="margin:2px 0 0">仅中转节点（落地子节点），后端节点不计入内</p></div>' +
+    statsSwitcherHtml(CENTRAL_STATS_VIEW_KEY, view) + '</div>' + body +
+    '<p class="small muted" style="margin:12px 0 0">只计数，不标在线/离线；数字跟着登记走，增删落地后刷新就变。</p></div>';
+  wireStatsSwitcher(box, () => renderCentralNodeStats());
 }
 
 // ---------- 集中管理详情弹窗（v1.3.4） ----------

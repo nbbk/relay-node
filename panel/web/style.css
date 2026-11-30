@@ -630,3 +630,54 @@ html[data-theme="glass"] #overview-stats .card:first-child .small{color:rgba(255
   html[data-theme="glass"] .content{padding:24px 14px 32px}
   html[data-theme="glass"] .card{padding:18px}
 }
+
+/* ---- 节点统计 A/B/C 三种样式（v1.4.59） ---- */
+/* 集中管理页“节点统计”卡与节点页“节点统计”子选项卡共用：卡片头右上角
+   三段式切换（卡片／表格／图表），默认卡片；选择记 localStorage
+   （relay-panel-*-stats-view），下次打开还是上次选的。排版与玻璃 token
+   照 ~/workspace/031-invest/mockups/node-stats-mockups.html：亮蓝强调、
+   深蓝灰文字、磨砂白大圆角卡片；颜色走 var()，三主题下都通。 */
+.stats-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.stats-head h3{margin:0}
+.stats-switcher{display:inline-flex;background:var(--surface-muted);border:1px solid var(--border);border-radius:999px;padding:3px;flex:0 0 auto}
+.stats-switcher .sw{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.stats-switcher .sw.active{background:var(--accent);color:var(--on-accent);box-shadow:0 2px 8px rgba(37,99,235,.35)}
+.stats-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:12px}
+.stats-tile{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 14px 12px;text-align:left}
+.stats-tile .t-label{font-size:13px;color:var(--muted);font-weight:600}
+.stats-tile .t-num{font-size:34px;font-weight:800;color:var(--text);line-height:1.15;font-variant-numeric:tabular-nums}
+.stats-tile .t-num small{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+.stats-tile .t-num.hot{color:var(--accent)}
+.stats-tile .t-break{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+.stats-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 3px 0 8px;vertical-align:1px}
+.stats-dot:first-child{margin-left:0}
+table.stats-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+table.stats-table th{text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
+table.stats-table th:first-child,table.stats-table td:first-child{text-align:left}
+table.stats-table td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;word-break:break-all}
+table.stats-table tr:last-child td{border-bottom:none}
+table.stats-table tr.total td{font-weight:700;color:var(--text);background:rgba(37,99,235,.06)}
+table.stats-table td .bar{display:inline-block;vertical-align:middle;width:64px;height:6px;border-radius:3px;background:var(--surface-muted);margin-right:8px;overflow:hidden}
+table.stats-table td .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.stats-dash{display:flex;gap:20px;align-items:center;margin-top:12px}
+.stats-donut-wrap{flex:0 0 150px;text-align:center;position:relative}
+.stats-donut-wrap svg{display:block;margin:0 auto}
+.stats-donut-center{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none}
+.stats-donut-center .n{font-size:26px;font-weight:800;color:var(--text);line-height:1}
+.stats-donut-center .l{font-size:11px;color:var(--muted);margin-top:3px}
+.stats-legend{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.stats-rows{flex:1;min-width:0}
+.stats-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.stats-row:last-child{border-bottom:none}
+.stats-row .r-name{flex:0 0 auto;max-width:40%;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats-row .r-bar{flex:1;height:8px;border-radius:4px;background:var(--surface-muted);overflow:hidden;min-width:20px}
+.stats-row .r-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3B82F6,#2563EB)}
+.stats-row .r-num{flex:0 0 auto;text-align:right;font-size:14px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.stats-row .r-num span{font-weight:400;color:var(--muted);font-size:12px}
+.stats-detail-title{font-size:13px;font-weight:600;color:var(--muted);margin:16px 2px 0}
+@media (max-width:640px){
+  .stats-tiles{grid-template-columns:repeat(2,1fr)}
+  .stats-dash{flex-direction:column}
+  .stats-rows{width:100%}
+  table.stats-table td .bar{width:36px}
+}

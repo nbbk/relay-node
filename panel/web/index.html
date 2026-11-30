@@ -191,6 +191,7 @@
             <button type="button" class="nodes-tab" role="tab" id="nodes-tab-backend" aria-controls="nodes-panel-backend" aria-selected="true" data-nodes-tab="backend">后端节点</button>
             <button type="button" class="nodes-tab" role="tab" id="nodes-tab-relay" aria-controls="nodes-panel-relay" aria-selected="false" data-nodes-tab="relay">中转路由</button>
             <button type="button" class="nodes-tab" role="tab" id="nodes-tab-certs" aria-controls="nodes-panel-certs" aria-selected="false" data-nodes-tab="certs">节点证书</button>
+            <button type="button" class="nodes-tab" role="tab" id="nodes-tab-stats" aria-controls="nodes-panel-stats" aria-selected="false" data-nodes-tab="stats">节点统计</button>
           </div>
           <div class="nodes-panel" role="tabpanel" id="nodes-panel-backend" aria-labelledby="nodes-tab-backend">
           <h2>入网新节点</h2>
@@ -350,6 +351,12 @@
           <div class="list-toolbar"><input id="node-certs-search" class="list-search" type="search" placeholder="搜索节点证书：域名、服务商…" aria-label="搜索节点证书"><button class="btn secondary sm" type="button" id="node-certs-view-toggle" aria-pressed="false">列表视图</button></div>
           <div id="node-certs-list" class="nodes-grid"></div>
         </div>
+          <div class="nodes-panel hidden" role="tabpanel" id="nodes-panel-stats" aria-labelledby="nodes-tab-stats" hidden>
+        <!-- 节点统计（v1.4.59）：后端节点＋入站，三层——总数 → 每个节点 →
+             每个入站明细。三种样式（卡片／表格／图表）右上角切换，默认卡片，
+             选择记 localStorage；数据只读节点列表与入站配置，不新加接口。 -->
+        <div id="nodes-stats-body"><p class="muted">加载中…</p></div>
+          </div>
           </div>
         </div>
       </section>
