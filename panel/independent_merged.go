@@ -194,19 +194,11 @@ func (s *Server) validateIndMergedSelection(sel []SubSelection) ([]SubSelection,
 }
 
 // handleIndMergedSub 公开订阅端点：GET /m/{token}。分发顺序与 handleSub
-// 一致：退场检查（旧切片）→ 新实体查找 → 404。mrg_ 令牌永远命中不了
-// 旧表（旧令牌全是 sub_ 前缀），退场检查只是兜底；SubUser 令牌不会
-// 走到这里（路径段不同）。到期后 410“订阅已过期”（与退场 410 不同文案）。
+// 一致：新实体查找 → 404。到期后 410“订阅已过期”。
 // 空订阅返回空内容，不 410、不报错。
 func (s *Server) handleIndMergedSub(w http.ResponseWriter, r *http.Request) {
 	tok := r.PathValue("token")
 	ip := clientIP(r)
-	if s.isRetiredSubToken(tok) {
-		s.subFailed(ip)
-		s.audit(s.retiredSubAuditName(tok), "拉取订阅", ip, "失败", "订阅已退场")
-		http.Error(w, retiredSubMsg, http.StatusGone)
-		return
-	}
 	ims, ok := s.findIndependentMergedSub(tok)
 	if !ok {
 		if s.subLocked(ip) {

@@ -15,17 +15,17 @@ import (
 // rotateMergedSub、openUserOpsMenu／openSubEditModal 的 merged 分支、
 // 通用订阅回填、subTokenGenerate／loadGenericSubLink／saveSubExpiry、
 // loadCentralSubTree 生成树一家。旧记录只读列表、退场提示、旧接口与
-// 退场 410 判定全部保留。前端行为由 jsdom test-1436-batch6.js 覆盖。
+// 退场 410 判定当时保留（v1.4.58 已随通用订阅彻底移除）。前端行为由 jsdom test-1436-batch6.js 覆盖。
 
 func TestVersion1436(t *testing.T) {
-	if Version != "1.4.57" {
+	if Version != "1.4.58" {
 		t.Fatalf("Version 应为 1.4.36，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.57" {
+	if strings.TrimSpace(string(vb)) != "1.4.58" {
 		t.Fatalf("VERSION 文件应为 1.4.36，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -113,9 +113,10 @@ func TestBatch6Frontend1436(t *testing.T) {
 }
 
 func TestOldMergedRoutesRemoved1436(t *testing.T) {
-	// v1.4.40：旧合并订阅接口整个移除（GET 列表与 DELETE 路由都不应再有）；
-	// 退场判定 isRetiredSubToken 与 410（StatusGone）不动——那是通用订阅
-	// 的退场路径，与旧合并订阅无关。
+	// v1.4.40：旧合并订阅接口整个移除（GET 列表与 DELETE 路由都不应再有）。
+	// v1.4.58：通用订阅彻底移除——退场判定 isRetiredSubToken 与文案
+	// retiredSubMsg 一起删，旧通用令牌不再 410、走 404（StatusGone 本身
+	// 还在，是订阅过期那条 410，与退场无关）。
 	hB, err := os.ReadFile("handlers.go")
 	if err != nil {
 		t.Fatalf("读 handlers.go 失败：%v", err)
@@ -134,10 +135,7 @@ func TestOldMergedRoutesRemoved1436(t *testing.T) {
 		t.Fatalf("读 subscription.go 失败：%v", err)
 	}
 	sub := string(subB)
-	if !strings.Contains(sub, "func (s *Server) isRetiredSubToken(tok string) bool") {
-		t.Fatalf("isRetiredSubToken 退场判定应保留")
-	}
-	if !strings.Contains(sub, "http.StatusGone") || !strings.Contains(sub, "retiredSubMsg") {
-		t.Fatalf("旧链接 410（StatusGone + retiredSubMsg）应保留")
+	if strings.Contains(sub, "isRetiredSubToken") || strings.Contains(sub, "retiredSubMsg") {
+		t.Fatal("通用订阅退场判定与文案应已移除")
 	}
 }

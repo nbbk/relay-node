@@ -273,16 +273,7 @@ type indMergedSubBackup struct {
 	BackendTargets    []string          `json:"backend_targets,omitempty"`
 }
 
-// subTokenBackup 备份文件里的通用订阅令牌（v1.3.29）：只在已设迁移口令
-// 时才进备份；未设口令时这一整节都不写，恢复后通用订阅按本机原值不动。
-type subTokenBackup struct {
-	Hash      string `json:"hash"`
-	Enc       string `json:"enc,omitempty"`
-	Mode      string `json:"mode,omitempty"`
-	ExpiresAt string `json:"expires_at,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-}
-
+// sanitizeSubUsers 脱敏订阅用户进备份：无迁移口令时不带令牌与密码哈希。
 func sanitizeSubUsers(users []SubUser, withTokens bool) []subUserBackup {
 	out := make([]subUserBackup, 0, len(users))
 	for _, u := range users {
@@ -522,10 +513,11 @@ func (s *Server) deleteScheduledBackup(id string) error {
 // 与脱敏后的 panel_config（不含密码哈希与 Telegram token，备份排程也记一份）。
 //
 // v1.3.29 整机迁移：另补按人转发与端口段、每订阅用量、nodes.txt、Logo、
-// 面板证书（只含 cert.pem/key.pem，不含 acme-key.pem，可重建）；通用订阅
-// 令牌与迁移信封只在已设异地备份口令（= 迁移口令）时才写——未设口令时
-// 保持旧脱敏口径，备份文件里记 migration_enc_missing:true，恢复后须
-// 轮换令牌，不静默降级。
+// 面板证书（只含 cert.pem/key.pem，不含 acme-key.pem，可重建）；迁移信封
+// 只在已设异地备份口令（= 迁移口令）时才写——未设口令时保持旧脱敏口径，
+// 备份文件里记 migration_enc_missing:true，恢复后须轮换令牌，不静默降级。
+// （v1.4.58：通用订阅令牌已彻底移除，不再进备份；备份文件里残留的
+// sub_token 键恢复时忽略。）
 func (s *Server) exportData() map[string]any {
 	relayConf, _ := os.ReadFile(filepath.Join(s.env.RealmDir, "relay.conf"))
 	toml, _ := os.ReadFile(filepath.Join(s.env.RealmDir, "config.toml"))
@@ -611,9 +603,6 @@ func (s *Server) exportData() map[string]any {
 		}
 	}
 	if s.migrationPassphraseSet() {
-		if s.cfg.SubTokenHash != "" {
-			out["sub_token"] = subTokenBackup{Hash: s.cfg.SubTokenHash, Enc: s.cfg.SubTokenEnc, Mode: s.cfg.SubTokenMode, ExpiresAt: s.cfg.SubTokenExpiresAt, CreatedAt: s.cfg.SubTokenCreatedAt}
-		}
 		if enc, err := s.buildMigrationEnvelope(); err == nil {
 			out["migration_enc"] = enc
 		} else {
@@ -629,9 +618,10 @@ func (s *Server) exportData() map[string]any {
 
 // importPayload 导入文件（手动导出与定时备份共用格式；定时备份多了
 // kind/label/traffic/sub_users/independent_merged_subs，手动导出没有这些键时不走那几步）。
-// v1.3.29：补 sub_token、按人转发、每订阅用量、nodes.txt、Logo、证书、
+// v1.3.29：补按人转发、每订阅用量、nodes.txt、Logo、证书、
 // 迁移信封与版本号；passphrase 只在导入请求体里带（前端恢复时用户现输），
-// 绝不进备份文件。
+// 绝不进备份文件。（v1.4.58：sub_token 已随通用订阅移除，旧备份文件里
+// 残留的 sub_token 键恢复时忽略。）
 type importPayload struct {
 	Version       string               `json:"version"`
 	RelayConf     string               `json:"relay_conf"`
@@ -648,7 +638,6 @@ type importPayload struct {
 	// 零值判断）；恢复时不校验内容（备份是本面板自己导出的，发布时
 	// 已校验过形状）。
 	ClientConfigJSON *string         `json:"client_config_json"`
-	SubToken         *subTokenBackup `json:"sub_token"`
 	UserForwards     []UserForward   `json:"user_forwards"`
 	UserPortStart    int             `json:"user_port_start"`
 	UserPortEnd      int             `json:"user_port_end"`
@@ -1155,17 +1144,7 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			}
 		}
 	}
-	// 通用订阅令牌（v1.3.29）：备份里有才走；本机已有令牌时优先本机
-	// （同机恢复不顶掉备份后轮换过的令牌），本机没有时用备份里的。
-	if p.SubToken != nil && s.cfg.SubTokenHash == "" && p.SubToken.Hash != "" {
-		s.cfg.SubTokenHash = p.SubToken.Hash
-		s.cfg.SubTokenEnc = p.SubToken.Enc
-		s.cfg.SubTokenMode = p.SubToken.Mode
-		s.cfg.SubTokenExpiresAt = p.SubToken.ExpiresAt
-		s.cfg.SubTokenCreatedAt = p.SubToken.CreatedAt
-		cfgChanged = true
-		o.addNote("通用订阅令牌已随备份恢复，旧链接继续可用")
-	}
+	// （v1.4.58：备份文件里残留的 sub_token 键忽略，不再恢复通用订阅令牌。）
 	// 按人转发与端口段（v1.3.29）：随备份恢复，恢复后按订阅逐条核对。
 	if p.UserForwards != nil {
 		s.cfg.UserForwards = p.UserForwards

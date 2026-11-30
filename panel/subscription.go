@@ -160,8 +160,7 @@ func (s *Server) collectSubLinks(landingIndices map[int]bool) []subLink {
 }
 
 // ---------- 订阅内容范围三选一（v1.3.17） ----------
-// 模式存在令牌记录上（通用订阅是 cfg.SubTokenMode，SubUser／独立合并订阅是
-// 各自的 Mode 字段），/sub/ 服务时按它过滤链接再渲染；与 ?mode=split|global
+// 模式存在令牌记录上（SubUser／独立合并订阅是各自的 Mode 字段），/sub/ 服务时按它过滤链接再渲染；与 ?mode=split|global
 // 的分流模式无关（那个只改 Clash 规则的 MATCH 走向，不改链接集合）。
 // 值：both=全部（中转+直连，默认）、relay=仅中转、direct=仅直连。
 // 老记录没有该字段一律按 both，已发出去的订阅链接行为不变。
@@ -1561,15 +1560,6 @@ func subUserAuditName(u *SubUser) string {
 	return "订阅客户端"
 }
 
-// retiredSubAuditName 已退场令牌的审计用户名：通用订阅记“通用订阅”。
-// （旧合并订阅已在 v1.4.40 彻底移除，记录删了就无从分辨，拉取直接 404。）
-func (s *Server) retiredSubAuditName(tok string) string {
-	if tok != "" && s.cfg.SubTokenHash != "" && verifySubToken(tok, s.cfg.SubTokenHash) {
-		return "通用订阅"
-	}
-	return "订阅客户端"
-}
-
 // tokenPairBroken 单条记录的 TokenHash/TokenEnc 是不是失配：哈希或密
 // 文为空（没链接/老记录）不算失配；密文解不开跳过（密钥丢了走现有
 // legacy 提示）。与 checkSubTokenPairs 同一个判定，列表与自检共用，
@@ -1624,48 +1614,17 @@ func (s *Server) findSubUser(tok string) (*SubUser, bool) {
 	return nil, false
 }
 
-// ---------- 退场（v1.4.27，方案 B） ----------
-// 通用订阅直接退场、旧链接不保留：命中通用订阅令牌的订阅请求一律 410；
-// 通用订阅的全部管理接口同样 410。config 里的 SubToken* 字段与备份
-// 记录留着备查与回滚，只是不再提供内容与新建。
-// （旧合并订阅已在 v1.4.40 彻底移除：记录连同退场分支一起删，旧合并
-// 令牌拉取现在走 404——记录没了，无从分辨它是旧合并令牌还是随机错令牌。）
-const retiredSubMsg = "该订阅已退场，请使用新的订阅链接"
-
-// handleRetiredSub 退场接口的统一回包：410＋退场文案。
-func handleRetiredSub(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 410, errResp(retiredSubMsg))
-}
-
-// isRetiredSubToken 令牌是不是已退场的订阅（只剩通用订阅）。
-// SubUser 与独立合并订阅令牌不是退场的，走正常流程。
-func (s *Server) isRetiredSubToken(tok string) bool {
-	if tok != "" && s.cfg.SubTokenHash != "" && verifySubToken(tok, s.cfg.SubTokenHash) {
-		return true
-	}
-	return false
-}
-
 // handleSub 公开订阅端点：GET /sub/{token}。令牌不对返回 404
 // （不返回 401，避免暴露端点存在）；内容实时生成。
 // 限流（v1.3.7）：先验令牌，对的永远放行（正常客户端不受影响）；
 // 错的才看锁——锁了返回 429，没锁记一次失败（只记 IP 与时间，绝不记令牌）
 // 再返回 404。
-// v1.4.27：通用订阅已退场，命中通用订阅令牌直接 410（旧链接失效）；
-// SubUser 与独立合并订阅令牌走正常流程；无效令牌仍 404。
-// v1.4.34：分发顺序是退场检查（通用订阅）→ 新实体（独立合并订阅）
-// → SubUser → 404；顺序错了，新令牌会被旧逻辑吞掉或 404。
-// v1.4.40：旧合并订阅已彻底移除，退场检查里不再有合并订阅分支。
+// v1.4.58：通用订阅已彻底移除，分发顺序是独立合并订阅 → SubUser → 404；
+// 旧通用订阅令牌与无效令牌一样走 404。到期后 410“订阅已过期”不变。
 // serveSubContent 里同款顺序（见该函数）。
 func (s *Server) handleSub(w http.ResponseWriter, r *http.Request) {
 	tok := r.PathValue("token")
 	ip := clientIP(r)
-	if s.isRetiredSubToken(tok) {
-		s.subFailed(ip)
-		s.audit(s.retiredSubAuditName(tok), "拉取订阅", ip, "失败", "订阅已退场")
-		http.Error(w, retiredSubMsg, http.StatusGone)
-		return
-	}
 	if s.subTokenValid(tok) {
 		// 到期检查（v1.3.20）：令牌本身对，但到期时间已过 → 410（不是 404，
 		// 让客户端分得清“令牌错了”还是“订阅到期了”），审计记“已过期”。
@@ -1715,11 +1674,8 @@ func (s *Server) handleSub(w http.ResponseWriter, r *http.Request) {
 }
 
 // subExpiryForToken 取一条令牌的到期时间（RFC3339，空 = 永久）：
-// 通用订阅、每人链接、独立合并订阅三处都查；令牌不存在返回 false。
+// 每人链接、独立合并订阅两处都查；令牌不存在返回 false。
 func (s *Server) subExpiryForToken(tok string) (string, bool) {
-	if tok != "" && s.cfg.SubTokenHash != "" && verifySubToken(tok, s.cfg.SubTokenHash) {
-		return s.cfg.SubTokenExpiresAt, true
-	}
 	if u, ok := s.findSubUser(tok); ok {
 		return u.ExpiresAt, true
 	}
@@ -1747,7 +1703,7 @@ func (s *Server) serveSubContent(w http.ResponseWriter, r *http.Request, tok str
 	// 与上面 resolveSubMode 的分流模式（split|global）是两回事。
 	contentMode := "both"
 	// backendKind/backendID 按人订阅的用户身份（v1.4.20，切片 10）：
-	// 后端节点链接只进按人订阅，通用订阅没有用户身份、不含后端节点。
+	// 后端节点链接只进按人订阅。
 	backendKind, backendID := "", ""
 	// 按人限流（v1.3.25）：命中的订阅开了限流时，订阅里的中转节点改用
 	// 该用户的端口（本面板上的转发），SNI 与域名不变。已停用的订阅
@@ -1757,12 +1713,7 @@ func (s *Server) serveSubContent(w http.ResponseWriter, r *http.Request, tok str
 	var userKey string
 	var userLimit int64
 	var userLimitMode string
-	if tok != "" && s.cfg.SubTokenHash != "" && verifySubToken(tok, s.cfg.SubTokenHash) {
-		// v1.4.27：通用订阅已退场（handleSub 已拦，这里是兜底，绝不
-		// 再提供内容）。
-		http.Error(w, retiredSubMsg, http.StatusGone)
-		return
-	} else if ims, ok := s.findIndependentMergedSub(tok); ok {
+	if ims, ok := s.findIndependentMergedSub(tok); ok {
 		// 独立合并订阅（v1.4.34）：不进分组，生效勾选就是自己的
 		// Selection；空集合 = 还没勾落地，collect 出空链接（不 410）。
 		backendKind, backendID = "indmerged", ims.ID
@@ -1792,7 +1743,7 @@ func (s *Server) serveSubContent(w http.ResponseWriter, r *http.Request, tok str
 	}
 	// 后端节点进订阅（v1.4.20，切片 10）：按人订阅追加该用户在后端
 	// 节点上的链接（REALITY／AnyTLS／SOCKS5，XHTTP 已在渲染层滤掉）；
-	// 通用订阅（backendKind 为空）不追加。
+	// backendKind 为空时不追加。
 	if backendKind != "" {
 		links = append(links, s.backendSubLinksForUser(backendKind, backendID)...)
 		// v1.4.41：独立合并订阅勾选里的远程后端节点（本地节点条目已由
@@ -1940,43 +1891,14 @@ func (s *Server) subURL(r *http.Request, tok string) string {
 	return scheme + "://" + r.Host + "/" + s.subPath() + "/" + tok
 }
 
-func (s *Server) handleSubTokenGet(w http.ResponseWriter, r *http.Request) {
-	// v1.4.27：通用订阅已退场（见文件顶部退场注释）。
-	handleRetiredSub(w, r)
-}
-
-// handleSubTokenGenerate 生成（或轮换）单面板订阅令牌：哈希与密文一起存，
-// 链接随时能重新复制；已有令牌时旧链接立即失效。记审计日志（不记令牌本身）。
-// v1.3.17：请求可带 mode（both|relay|direct，不带默认 both），存进
-// SubTokenMode，轮换时同样按表单当前选择存（生成表单的显式选择）。
-// v1.3.20：请求可带 expires_at（日期或 RFC3339，空串 = 永久）；不带
-// expires_at 字段时保持原到期时间（轮换不改到期时间）。
-func (s *Server) handleSubTokenGenerate(w http.ResponseWriter, r *http.Request) {
-	// v1.4.27：通用订阅已退场，不再生成/轮换。
-	handleRetiredSub(w, r)
-}
-
-// handleSubTokenSetExpiry 只改通用订阅的到期时间，不换令牌、不换链接
-// （v1.3.20，设置页用）：expires_at 空 = 永久；填日期（如 2026-12-31）
-// 或 RFC3339。没有通用订阅令牌时 400。
-func (s *Server) handleSubTokenSetExpiry(w http.ResponseWriter, r *http.Request) {
-	// v1.4.27：通用订阅已退场。
-	handleRetiredSub(w, r)
-}
-
-func (s *Server) handleSubTokenRevoke(w http.ResponseWriter, r *http.Request) {
-	// v1.4.27：通用订阅已退场。
-	handleRetiredSub(w, r)
-}
-
 // ---------- 重新复制订阅链接（v1.3.7，会话认证） ----------
-// GET /api/v1/subscriptions/link?kind=generic|user|indmerged&id=...
+// GET /api/v1/subscriptions/link?kind=user|indmerged&id=...
 // 有密文就解密拼链接返回（前端直接复制；二维码也用这条链接生成）。
 // 1.3.7 之前生成的旧链接没有密文，返回 legacy:true 与提示，前端弹轮换确认
 // （轮换一次后就有密文了）；密钥丢了/密文损坏也按旧链接处理，不编链接。
 // 绝不走公开的 /sub/ 路径；复制是只读操作，不记审计日志（明文令牌
 // 绝不进审计日志）。
-// v1.4.27：通用订阅已退场，kind=generic 一律 410；
+// v1.4.58：通用订阅已彻底移除，kind 只剩 user 与 indmerged；
 // kind=user 仍可取（订阅用户的链接只存了密文，创建/轮换回包丢了之后
 // 只能从这里恢复，否则刷新页面后就只能轮换——轮换让旧链接立即失效）。
 // 路由已包 requireAuth，只给管理员取。
@@ -2013,11 +1935,6 @@ func (s *Server) handleSubLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind != "user" {
-		// 通用订阅已退场（见文件顶部退场注释）；非法 kind 400。
-		if kind == "generic" {
-			handleRetiredSub(w, r)
-			return
-		}
 		writeJSON(w, 400, errResp("没有这种订阅"))
 		return
 	}

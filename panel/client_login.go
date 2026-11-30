@@ -295,7 +295,7 @@ func (s *Server) clientSubscriptionURLForUser(r *http.Request, u *SubUser) strin
 // clientSubscriptionURL 登录成功返回的订阅完整链接（契约 §3.2）。
 // v1.4.27：管理员登录兜底取第一份已启用的 SubUser 的订阅（见
 // firstEnabledSubUser）；没有 SubUser 时返回 ""，调用方不给
-// subscription_url 字段。通用订阅与合并订阅已退场，不再从这里取。
+// v1.4.58：通用订阅已彻底移除、合并订阅已退场，不再从这里取。
 func (s *Server) clientSubscriptionURL(r *http.Request) string {
 	if u := s.firstEnabledSubUser(); u != nil {
 		return s.clientSubscriptionURLForUser(r, u)

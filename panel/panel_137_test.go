@@ -138,11 +138,11 @@ func mustSubKey137(t *testing.T, s *Server) []byte {
 func TestSubLinkEndpoint137(t *testing.T) {
 	s := newTestSubServer(t)
 
-	// 1.4.27：通用订阅已退场，取链接接口里 generic 一律 410；1.4.40：
-	// 旧合并订阅彻底移除，kind=merged 不再是合法 kind，按非法 kind 400；
-	// kind=user 恢复解密返回（见 TestSubLinkUserRefresh137）。
-	if rec := callLink137(t, s, "generic", ""); rec.Code != 410 {
-		t.Fatalf("kind=generic 的取链接应 410，实际 %d：%s", rec.Code, rec.Body.String())
+	// v1.4.58：通用订阅彻底移除，取链接接口里 generic 是非法 kind，
+	// 直接 400（与 1.4.40 的 kind=merged 同款）；kind=user 恢复解密
+	// 返回（见 TestSubLinkUserRefresh137）。
+	if rec := callLink137(t, s, "generic", ""); rec.Code != 400 {
+		t.Fatalf("kind=generic 的取链接应 400，实际 %d：%s", rec.Code, rec.Body.String())
 	}
 	if rec := callLink137(t, s, "merged", ""); rec.Code != 400 {
 		t.Fatalf("kind=merged 的取链接应 400（旧合并订阅已移除），实际 %d：%s", rec.Code, rec.Body.String())
@@ -340,14 +340,14 @@ func TestSubLinkRequiresAuth137(t *testing.T) {
 	if rec.Code != 401 {
 		t.Fatalf("没登录调取回链接应 401，实际 %d", rec.Code)
 	}
-	// 登录后 → 410（取链接接口已随通用/合并订阅退场）。
+	// 登录后 → 400（kind=generic 是非法 kind，通用订阅已在 1.4.58 彻底移除）。
 	cookie := loginTestCookie(t, h)
 	req = httptest.NewRequest("GET", "/api/v1/subscriptions/link?kind=generic", nil)
 	req.Header.Set("Cookie", cookie)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 410 {
-		t.Fatalf("登录后取链接接口应 410（已退场），实际 %d：%s", rec.Code, rec.Body.String())
+	if rec.Code != 400 {
+		t.Fatalf("登录后取链接接口应 400（kind 已非法），实际 %d：%s", rec.Code, rec.Body.String())
 	}
 }
 

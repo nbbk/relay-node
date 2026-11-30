@@ -19,7 +19,7 @@ import (
 // TestVersion1427 版本断言与 VERSION 一致（订阅体系统一 B＋订阅级
 // LinkMode，v1.4.27）。
 func TestVersion1427(t *testing.T) {
-	if Version != "1.4.57" {
+	if Version != "1.4.58" {
 		t.Fatalf("Version 应为 1.4.33，实际 %q", Version)
 	}
 }
@@ -681,20 +681,21 @@ func TestGuestSubLink1427(t *testing.T) {
 	}
 }
 
-// ---------- 退场 ----------
+// ---------- 移除（v1.4.58：通用订阅彻底移除） ----------
 
-func TestRetiredGenericSub1427(t *testing.T) {
+func TestRemovedGenericSub1427(t *testing.T) {
 	s := newTestServer144(t)
 	h := s.routes()
 	cookie := loginCookie144(t, h)
-	genTok := setupGenericSub1345(t, s)
+	genTok := generateSubToken()
 	imsTok := setupIndMergedSub1426(t, s, "ims-1427-a", false, true)
-	// 旧通用订阅链接 410。
+	// v1.4.58：通用订阅彻底移除——旧通用令牌无记录可认，与随机错令牌
+	// 一样走 404，不再 410、文案里不再有“已退场”。
 	req := httptest.NewRequest("GET", "/"+s.subPath()+"/"+genTok, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 410 || !strings.Contains(rec.Body.String(), "已退场") {
-		t.Fatalf("旧通用订阅应 410 退场，实际 %d：%s", rec.Code, rec.Body.String())
+	if rec.Code != 404 || strings.Contains(rec.Body.String(), "已退场") {
+		t.Fatalf("旧通用订阅应 404 且无退场文案，实际 %d：%s", rec.Code, rec.Body.String())
 	}
 	// 独立合并订阅链接仍 200（不受通用退场影响；mrg_ 令牌走 /sub/ 同样解析）。
 	req = httptest.NewRequest("GET", "/"+s.subPath()+"/"+imsTok, nil)
@@ -745,28 +746,32 @@ func TestOldMergedSubRemoved1427(t *testing.T) {
 	}
 }
 
-func TestRetiredGenericAPIs1427(t *testing.T) {
+func TestRemovedGenericAPIs1427(t *testing.T) {
 	s := newTestServer144(t)
 	h := s.routes()
 	cookie := loginCookie144(t, h)
-	// 通用订阅接口一律 410。
-	code, _ := getJSON144(t, h, cookie, "/api/v1/settings/subscription")
-	if code != 410 {
-		t.Fatalf("GET 通用订阅应 410，实际 %d", code)
+	// v1.4.58：通用订阅彻底移除——四个管理接口的路由已删。未注册的
+	// API 路径会落到 catch-all 静态前端（handleRoot → 200 首页），所以
+	// 不能按 HTTP 404 断言；照 1.4.40 旧合并订阅的做法（TestOldMergedRoutesRemoved1436），
+	// 直接读 handlers.go 源码确认路由字符串不存在。
+	hB, err := os.ReadFile("handlers.go")
+	if err != nil {
+		t.Fatalf("读 handlers.go 失败：%v", err)
 	}
-	for _, p := range []string{
-		"/api/v1/settings/subscription/generate",
-		"/api/v1/settings/subscription/expiry",
-		"/api/v1/settings/subscription/revoke",
+	handlers := string(hB)
+	for _, route := range []string{
+		`GET /api/v1/settings/subscription`,
+		`POST /api/v1/settings/subscription/generate`,
+		`POST /api/v1/settings/subscription/expiry`,
+		`POST /api/v1/settings/subscription/revoke`,
 	} {
-		code, _ := postJSON144(t, h, cookie, p, `{}`)
-		if code != 410 {
-			t.Fatalf("%s 应 410，实际 %d", p, code)
+		if strings.Contains(handlers, route) {
+			t.Fatalf("通用订阅管理接口应已移除：%s", route)
 		}
 	}
-	code, _ = getJSON144(t, h, cookie, "/api/v1/subscriptions/link?kind=generic")
-	if code != 410 {
-		t.Fatalf("GET 取链接应 410，实际 %d", code)
+	code, _ := getJSON144(t, h, cookie, "/api/v1/subscriptions/link?kind=generic")
+	if code != 400 {
+		t.Fatalf("GET 取链接 kind=generic 应 400（kind 已非法），实际 %d", code)
 	}
 	// 订阅文件名称接口不 410（共用设置，订阅用户下载还在用）。
 	code, resp := postJSON144(t, h, cookie, "/api/v1/settings/subscription-filename", `{"name":"my-sub"}`)

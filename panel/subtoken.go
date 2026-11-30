@@ -188,14 +188,11 @@ func validAnySubTokenFormat(tok string) bool {
 	return validSubTokenFormat(tok) || validIndependentMergedTokenFormat(tok)
 }
 
-// subTokenValid 令牌是否有效（格式 + 三处存储任一命中）：限流前先验，
+// subTokenValid 令牌是否有效（格式 + 两处存储任一命中）：限流前先验，
 // 对的令牌永远放行，不受锁影响。
 func (s *Server) subTokenValid(tok string) bool {
 	if !validAnySubTokenFormat(tok) {
 		return false
-	}
-	if s.cfg.SubTokenHash != "" && verifySubToken(tok, s.cfg.SubTokenHash) {
-		return true
 	}
 	if _, ok := s.findSubUser(tok); ok {
 		return true

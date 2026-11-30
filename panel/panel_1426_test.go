@@ -48,18 +48,18 @@ func setupSubUser1426(t *testing.T, s *Server, id, username string) string {
 	return tok
 }
 
-// TestClientLoginIndMergedSub1426 只有独立合并订阅与通用订阅时，管理员登录
-// 不再给 subscription_url（两类订阅已退场，不再从登录回包取）。
+// TestClientLoginIndMergedSub1426 只有独立合并订阅时，管理员登录
+// 不给 subscription_url（独立合并订阅不从登录回包取；通用订阅已在
+// 1.4.58 彻底移除）。
 func TestClientLoginIndMergedSub1426(t *testing.T) {
 	s := newTestServer144(t)
-	setupGenericSub1345(t, s)
 	setupIndMergedSub1426(t, s, "ims-1426-a", false, true)
 	code, resp := clientLogin1345(t, s, `{"username":"admin","password":"test-password-123"}`)
 	if code != 200 {
 		t.Fatalf("应 200，实际 %d：%v", code, resp)
 	}
 	if _, ok := resp["subscription_url"]; ok {
-		t.Fatalf("只有独立合并/通用订阅时不应给 subscription_url，实际 %v", resp["subscription_url"])
+		t.Fatalf("只有独立合并订阅时不应给 subscription_url，实际 %v", resp["subscription_url"])
 	}
 	if resp["account_type"] != "admin" || resp["plan"] != nil {
 		t.Fatalf("管理员登录 account_type 应为 admin、plan 为 null，实际 %v", resp)
@@ -67,10 +67,9 @@ func TestClientLoginIndMergedSub1426(t *testing.T) {
 }
 
 // TestClientLoginIndMergedSubFirstEnabled1426 有订阅用户时管理员登录取
-// 第一份已启用的 SubUser 的订阅，不是独立合并订阅也不是通用订阅。
+// 第一份已启用的 SubUser 的订阅，不是独立合并订阅。
 func TestClientLoginIndMergedSubFirstEnabled1426(t *testing.T) {
 	s := newTestServer144(t)
-	setupGenericSub1345(t, s)
 	setupIndMergedSub1426(t, s, "ims-1426-first", false, true)
 	firstTok := setupSubUser1426(t, s, "su-1426-first", "u-first")
 	setupSubUser1426(t, s, "su-1426-second", "u-second")
@@ -128,28 +127,27 @@ func TestClientLoginFirstEnabledSkipsExpired1426(t *testing.T) {
 }
 
 // TestClientLoginIndMergedSubFallback1426 合并订阅停用/无链接/密文解不开
-// 时，管理员登录仍不回落通用订阅（通用订阅同样已退场）。
+// 时，管理员登录仍不给 subscription_url（通用订阅已在 1.4.58 彻底移除，
+// 没有回落对象）。
 func TestClientLoginIndMergedSubFallback1426(t *testing.T) {
 	s := newTestServer144(t)
 	setupIndMergedSub1426(t, s, "ims-1426-off", true, true)
-	setupGenericSub1345(t, s)
 	_, resp := clientLogin1345(t, s, `{"username":"admin","password":"test-password-123"}`)
 	if _, ok := resp["subscription_url"]; ok {
-		t.Fatalf("独立合并订阅停用时不应回落通用订阅，实际 %v", resp["subscription_url"])
+		t.Fatalf("独立合并订阅停用时不应给 subscription_url，实际 %v", resp["subscription_url"])
 	}
 
 	s2 := newTestServer144(t)
 	s2.cfg.IndependentMergedSubs = append(s2.cfg.IndependentMergedSubs, IndependentMergedSub{ID: "ims-1426-bad", TokenEnc: "not-valid-ciphertext"})
-	setupGenericSub1345(t, s2)
 	_, resp2 := clientLogin1345(t, s2, `{"username":"admin","password":"test-password-123"}`)
 	if _, ok := resp2["subscription_url"]; ok {
-		t.Fatalf("独立合并订阅密文解不开时不应回落通用订阅，实际 %v", resp2["subscription_url"])
+		t.Fatalf("独立合并订阅密文解不开时不应给 subscription_url，实际 %v", resp2["subscription_url"])
 	}
 }
 
-// TestClientLoginNoSubUserNoGeneric1426 既无 SubUser、又无可用合并/通用
-// 订阅时，登录成功但不给 subscription_url 字段。
-func TestClientLoginNoSubUserNoGeneric1426(t *testing.T) {
+// TestClientLoginNoSubUser1426 既无 SubUser、又无可用合并订阅时，登录成功
+// 但不给 subscription_url 字段。
+func TestClientLoginNoSubUser1426(t *testing.T) {
 	s := newTestServer144(t)
 	code, resp := clientLogin1345(t, s, `{"username":"admin","password":"test-password-123"}`)
 	if code != 200 {

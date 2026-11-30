@@ -186,35 +186,21 @@ func TestSubUserAgent(t *testing.T) {
 	}
 }
 
-func TestSubTokenRotateRevoke(t *testing.T) {
+func TestSubTokenGenericRemoved(t *testing.T) {
 	s := newTestSubServer(t)
-	// 1.4.27：通用订阅已退场，生成与撤销接口一律 410；旧通用令牌拉取
-	// 也 410（不再是轮换/撤销语义）。轮换与撤销现在由订阅用户承担，
-	// 见 TestSubUsers130。
-	gen := func(body string) *httptest.ResponseRecorder {
-		t.Helper()
-		req := httptest.NewRequest("POST", "/api/v1/settings/subscription/generate", strings.NewReader(body))
-		rec := httptest.NewRecorder()
-		s.handleSubTokenGenerate(rec, req)
-		return rec
-	}
-	if rec := gen(`{}`); rec.Code != 410 {
-		t.Fatalf("生成通用订阅应 410（已退场），实际 %d %s", rec.Code, rec.Body.String())
-	}
-	if rec := gen(`{}`); rec.Code != 410 {
-		t.Fatalf("再次生成通用订阅也应 410，实际 %d", rec.Code)
-	}
-	req := httptest.NewRequest("POST", "/api/v1/settings/subscription/revoke", strings.NewReader(`{}`))
+	// v1.4.58：通用订阅彻底移除，生成与撤销接口已删（handler 不存在）；
+	// handleSubLink 的 kind=generic 现在是非法 kind，直接 400；
+	// 旧通用令牌拉取走 404。轮换与撤销由订阅用户承担，见 TestSubUsers130。
+	req := httptest.NewRequest("GET", "/api/v1/subscriptions/link?kind=generic", nil)
 	rec := httptest.NewRecorder()
-	s.handleSubTokenRevoke(rec, req)
-	if rec.Code != 410 {
-		t.Fatalf("撤销通用订阅应 410（已退场），实际 %d %s", rec.Code, rec.Body.String())
+	s.handleSubLink(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("kind=generic 的取链接应 400（已移除），实际 %d %s", rec.Code, rec.Body.String())
 	}
-	// 旧通用令牌（直接写配置的遗留记录）拉取 → 410。
+	// 旧通用令牌（无任何记录可认）拉取 → 404。
 	tok := generateSubToken()
-	s.cfg.SubTokenHash = hashSubToken(tok)
-	if r := callSub(t, s, tok, "/sub/"+tok, ""); r.Code != 410 {
-		t.Fatalf("旧通用订阅链接应 410（已退场），实际 %d", r.Code)
+	if r := callSub(t, s, tok, "/sub/"+tok, ""); r.Code != 404 {
+		t.Fatalf("旧通用订阅链接应 404（已移除），实际 %d", r.Code)
 	}
 }
 

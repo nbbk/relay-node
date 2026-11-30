@@ -118,26 +118,17 @@ func TestSubPermanentTokenUnaffected(t *testing.T) {
 	}
 }
 
-// TestSubGenericExpirySetRotateKeepsExpiry 1.4.27：通用订阅已退场，
-// 生成、设到期、取链接接口一律 410。“到期时间轮换不变”的行为现在
-// 由订阅用户承担，见 TestSubUserEditExpiry。
+// TestSubGenericExpirySetRotateKeepsExpiry v1.4.58：通用订阅彻底移除——
+// 生成、设到期、取链接三个管理接口已删；handleSubLink 的 kind=generic
+// 现在是非法 kind，直接 400。“到期时间轮换不变”的行为由订阅用户承担，
+// 见 TestSubUserEditExpiry。
 func TestSubGenericExpirySetRotateKeepsExpiry(t *testing.T) {
 	s := newTestSubServer(t)
-	code, resp := subModeCreatePOST(t, func(w http.ResponseWriter, r *http.Request) { s.handleSubTokenGenerate(w, r) },
-		"/api/v1/settings/subscription/generate", `{"mode":"both"}`)
-	if code != 410 {
-		t.Fatalf("生成通用订阅应 410（已退场），实际 %d %v", code, resp)
-	}
-	code, resp = subModeCreatePOST(t, func(w http.ResponseWriter, r *http.Request) { s.handleSubTokenSetExpiry(w, r) },
-		"/api/v1/settings/subscription/expiry", `{"expires_at":"2027-02-17"}`)
-	if code != 410 {
-		t.Fatalf("设通用订阅到期时间应 410（已退场），实际 %d %v", code, resp)
-	}
 	req := httptest.NewRequest("GET", "/api/v1/subscriptions/link?kind=generic", nil)
 	rec := httptest.NewRecorder()
 	s.handleSubLink(rec, req)
-	if rec.Code != 410 {
-		t.Fatalf("取通用订阅链接应 410（已退场），实际 %d", rec.Code)
+	if rec.Code != 400 {
+		t.Fatalf("取通用订阅链接应 400（kind 已非法），实际 %d", rec.Code)
 	}
 }
 
@@ -359,8 +350,7 @@ func TestLogoUploadDeletePublic(t *testing.T) {
 // 与不带的二维码不同；订阅路径改了之后，旧路径链接应被拒绝、新路径链接可用。
 func TestSubQRChangesWithURL(t *testing.T) {
 	s := newTestSubServer(t)
-	tok := generateSubToken()
-	s.cfg.SubTokenHash = hashSubToken(tok)
+	tok := generateSubToken() // 只借格式进链接，handleSubQR 不验令牌
 	qr := func(url string) (int, string) {
 		body, _ := json.Marshal(map[string]string{"url": url})
 		req := httptest.NewRequest("POST", "/api/v1/subscription/qr", bytes.NewReader(body))

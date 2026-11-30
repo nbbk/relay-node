@@ -33,7 +33,9 @@ func setGatewayToken1351(t *testing.T, s *Server, seed byte) string {
 	if err != nil {
 		t.Fatalf("encryptSubTokenNow: %v", err)
 	}
-	s.cfg.SubTokenEnc = enc
+	// v1.4.58：通用订阅已彻底移除，令牌放进第一个订阅用户（/sub/ 路径与
+	// 检测取令牌都走 SubUser，与原来 SubTokenEnc 的用法等价）。
+	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: enc}}
 	return tok
 }
 
@@ -402,12 +404,12 @@ func TestGatewayCheckSub404Both4041351(t *testing.T) {
 	if items[2].OK {
 		t.Fatalf("两边都 404 时订阅项应不通，实际 ok=%v reason=%q", items[2].OK, items[2].Reason)
 	}
-	// 通用订阅那行（下标 2）报原来的原因；合并/每人没有令牌，报无此类型订阅。
-	if items[2].Subs[2].Reason != "订阅令牌不对（或网关没配订阅这条路）" {
-		t.Fatalf("两边都 404 时通用订阅行应报原来的原因，实际 reason=%q", items[2].Subs[2].Reason)
+	// 每人订阅那行（下标 1）报原来的原因；独立合并订阅没有令牌，报无此类型订阅。
+	if items[2].Subs[1].Reason != "订阅令牌不对（或网关没配订阅这条路）" {
+		t.Fatalf("两边都 404 时每人订阅行应报原来的原因，实际 reason=%q", items[2].Subs[1].Reason)
 	}
-	if !items[2].Subs[0].Skipped || !items[2].Subs[1].Skipped {
-		t.Fatal("合并/每人没有令牌时那两行应报无此类型订阅（Skipped）")
+	if !items[2].Subs[0].Skipped {
+		t.Fatal("独立合并订阅没有令牌时那行应报无此类型订阅（Skipped）")
 	}
 }
 
@@ -425,8 +427,8 @@ func TestGatewayCheckSub404NoOrigin1351(t *testing.T) {
 	if items[2].OK {
 		t.Fatalf("没回源地址时订阅项应不通，实际 ok=%v reason=%q", items[2].OK, items[2].Reason)
 	}
-	if items[2].Subs[2].Reason != "订阅令牌不对（或网关没配订阅这条路）" {
-		t.Fatalf("没回源地址时通用订阅行应回落到原来的原因，实际 reason=%q", items[2].Subs[2].Reason)
+	if items[2].Subs[1].Reason != "订阅令牌不对（或网关没配订阅这条路）" {
+		t.Fatalf("没回源地址时每人订阅行应回落到原来的原因，实际 reason=%q", items[2].Subs[1].Reason)
 	}
 }
 
@@ -460,42 +462,32 @@ func TestGatewayCheckSub200NoProbe1351(t *testing.T) {
 	}
 }
 
-// ---------- 5. 检测三类订阅与分类计数 ----------
+// ---------- 5. 检测两类订阅与分类计数 ----------
 
-// TestGatewayCheckTokens1351 三类令牌各取一个：通用订阅、每人订阅取第一个用户、
+// TestGatewayCheckTokens1351 两类令牌各取一个：每人订阅取第一个用户、
 // 独立合并订阅取第一个；解不开的跳过、那类就不测。
 func TestGatewayCheckTokens1351(t *testing.T) {
 	s := newTestServer1350(t)
 	encMerged := mustEnc1351(t, s, "sub_"+strings.Repeat("m", 64))
 	encUser := mustEnc1351(t, s, "sub_"+strings.Repeat("u", 64))
-	encGeneric := mustEnc1351(t, s, "sub_"+strings.Repeat("g", 64))
 
-	// 三种都有：三类各一个。
+	// 两种都有：两类各一个。
 	s.cfg.IndependentMergedSubs = []IndependentMergedSub{{ID: "ims-1", TokenEnc: encMerged}}
 	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: encUser}}
-	s.cfg.SubTokenEnc = encGeneric
 	toks := s.gatewayCheckTokens()
-	if len(toks) != 3 || toks["indmerged"] != "sub_"+strings.Repeat("m", 64) || toks["subuser"] != "sub_"+strings.Repeat("u", 64) || toks["generic"] != "sub_"+strings.Repeat("g", 64) {
-		t.Fatalf("三种都有时应三类各取一个，实际 %v", toks)
+	if len(toks) != 2 || toks["indmerged"] != "sub_"+strings.Repeat("m", 64) || toks["subuser"] != "sub_"+strings.Repeat("u", 64) {
+		t.Fatalf("两种都有时应两类各取一个，实际 %v", toks)
 	}
-	// 只有通用订阅。
-	s.cfg.IndependentMergedSubs = nil
-	s.cfg.SubUsers = nil
-	toks = s.gatewayCheckTokens()
-	if len(toks) != 1 || toks["generic"] == "" {
-		t.Fatalf("只有通用订阅时应只取通用，实际 %v", toks)
-	}
-	// 独立合并订阅的解不开：那类跳过，其余两类照常。
+	// 独立合并订阅的解不开：那类跳过，其余一类照常。
 	s.cfg.IndependentMergedSubs = []IndependentMergedSub{{ID: "ims-1", TokenEnc: "bogus-ciphertext"}}
 	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: encUser}}
 	toks = s.gatewayCheckTokens()
-	if len(toks) != 2 || toks["indmerged"] != "" || toks["subuser"] == "" || toks["generic"] == "" {
-		t.Fatalf("独立合并订阅解不开时应跳过那类、取其余两类，实际 %v", toks)
+	if len(toks) != 1 || toks["indmerged"] != "" || toks["subuser"] == "" {
+		t.Fatalf("独立合并订阅解不开时应跳过那类、取其余一类，实际 %v", toks)
 	}
 	// 什么都没有。
 	s.cfg.IndependentMergedSubs = nil
 	s.cfg.SubUsers = nil
-	s.cfg.SubTokenEnc = ""
 	if len(s.gatewayCheckTokens()) != 0 {
 		t.Fatal("没有订阅时应一个令牌都取不到")
 	}
@@ -527,24 +519,23 @@ func singboxBodyTagged1351(t *testing.T, nodes []gatewaySubOutbound) string {
 	return string(b)
 }
 
-// TestGatewayCheckSubKinds1351 三类都测：每行写清类型与数量，中转/直连/其它
+// TestGatewayCheckSubKinds1351 两类都测：每行写清类型与数量，中转/直连/其它
 // 按 tag 分；缺某类时那行报无此类型订阅，不算不通。
 func TestGatewayCheckSubKinds1351(t *testing.T) {
 	s := newTestServer1350(t)
 	setGatewayCfg1350(s, true, "ccpanel.example.com", "gw.example.com")
 	s.cfg.IndependentMergedSubs = []IndependentMergedSub{{ID: "ims-1", TokenEnc: mustEnc1351(t, s, "sub_"+strings.Repeat("m", 64))}}
 	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: mustEnc1351(t, s, "sub_"+strings.Repeat("u", 64))}}
-	s.cfg.SubTokenEnc = mustEnc1351(t, s, "sub_"+strings.Repeat("g", 64))
 
-	// 桩网关：三类订阅各回不同的节点——独立合并 2 个（中转 1、直连 1），
-	// 每人 1 个（其它），通用 0 个。
+	// 桩网关：两类订阅各回不同的节点——独立合并 2 个（中转 1、直连 1），
+	// 每人 1 个（其它）。
 	gw := &stubHTTP1351{handler: func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/public-info" || r.URL.Path == "/client-config.json" {
 			w.WriteHeader(200)
 			fmt.Fprint(w, `{}`)
 			return
 		}
-		// 按令牌尾巴区分是哪类订阅：m=独立合并、u=每人、g=通用。
+		// 按令牌尾巴区分是哪类订阅：m=独立合并、u=每人。
 		body := singboxBody1350(0)
 		if strings.Contains(r.URL.Path, strings.Repeat("m", 64)) {
 			body = singboxBodyTagged1351(t, []gatewaySubOutbound{
@@ -565,10 +556,10 @@ func TestGatewayCheckSubKinds1351(t *testing.T) {
 	items := s.runGatewayChecks(srv.URL, "", checkClient1350())
 	sub := items[2]
 	if !sub.OK || sub.Nodes != 3 {
-		t.Fatalf("三类都通时订阅项应通、总数 3 个，实际 ok=%v nodes=%d reason=%q", sub.OK, sub.Nodes, sub.Reason)
+		t.Fatalf("两类都通时订阅项应通、总数 3 个，实际 ok=%v nodes=%d reason=%q", sub.OK, sub.Nodes, sub.Reason)
 	}
-	if len(sub.Subs) != 3 {
-		t.Fatalf("订阅项下应分三行，实际 %d 行", len(sub.Subs))
+	if len(sub.Subs) != 2 {
+		t.Fatalf("订阅项下应分两行，实际 %d 行", len(sub.Subs))
 	}
 	// 独立合并订阅行：2 个节点（中转 1，直连 1）。
 	m := sub.Subs[0]
@@ -585,14 +576,6 @@ func TestGatewayCheckSubKinds1351(t *testing.T) {
 	}
 	if u.Reason != "通，1 个节点（其它 1）" {
 		t.Fatalf("每人订阅行理由不对：%q", u.Reason)
-	}
-	// 通用订阅行：0 个节点（本机无落地是空的）。
-	g := sub.Subs[2]
-	if g.Kind != "generic" || g.Label != "通用订阅" || !g.OK || g.Nodes != 0 {
-		t.Fatalf("通用订阅行不对：%+v", g)
-	}
-	if g.Reason != "通，0 个节点（本机无落地是空的）" {
-		t.Fatalf("通用订阅行理由不对：%q", g.Reason)
 	}
 	// 检测返回里绝不能有令牌明文。
 	raw, _ := json.Marshal(items)
@@ -627,10 +610,7 @@ func TestGatewayCheckSubMissingKind1351(t *testing.T) {
 	if !sub.Subs[1].Skipped || sub.Subs[1].Reason != "无此类型订阅" {
 		t.Fatalf("每人订阅缺令牌时那行应报无此类型订阅，实际 %+v", sub.Subs[1])
 	}
-	if !sub.Subs[2].Skipped || sub.Subs[2].Reason != "无此类型订阅" {
-		t.Fatalf("通用订阅缺令牌时那行应报无此类型订阅，实际 %+v", sub.Subs[2])
-	}
-	if !strings.Contains(sub.Reason, "每人订阅：无此类型订阅") || !strings.Contains(sub.Reason, "通用订阅：无此类型订阅") {
+	if !strings.Contains(sub.Reason, "每人订阅：无此类型订阅") {
 		t.Fatalf("整项理由汇总里应有缺类的文案，实际 %q", sub.Reason)
 	}
 }

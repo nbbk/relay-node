@@ -18,14 +18,14 @@ import (
 // test-1434-batch4.js 覆盖。
 
 func TestVersion1434(t *testing.T) {
-	if Version != "1.4.57" {
+	if Version != "1.4.58" {
 		t.Fatalf("Version 应为 1.4.34，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.57" {
+	if strings.TrimSpace(string(vb)) != "1.4.58" {
 		t.Fatalf("VERSION 文件应为 1.4.34，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -316,7 +316,7 @@ func TestIndMergedExpired1434(t *testing.T) {
 	h := s.routes()
 	cookie := loginCookie144(t, h)
 
-	// 到期后拉订阅回 410“订阅已过期”（与退场 410 不同文案）。
+	// 到期后拉订阅回 410“订阅已过期”（与旧令牌 404 不同）。
 	id, url := createIndMerged1434(t, h, cookie, `{"name":"过期测试","expires_at":"2020-01-01"}`)
 	_ = id
 	rec := fetchIndMerged1434(t, h, url)

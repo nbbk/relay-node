@@ -80,20 +80,10 @@ type PanelConfig struct {
 	// 远程管理令牌（v1.2.0，被管端）：只存 SHA-256 哈希，绝不存明文。
 	RemoteTokenHash      string `json:"remote_token_hash"`
 	RemoteTokenCreatedAt string `json:"remote_token_created_at"`
-	// 订阅令牌（v1.2.7，单面板全量订阅）：哈希做鉴权查表，密文（v1.3.7，
-	// AES-GCM，密钥在 PANEL_HOME/sub_token.key）用来重新拼链接，随时能
-	// 点复制重新拿；1.3.7 之前生成的没有密文，复制时提示轮换一次。
-	// 内容是实时生成的（全部落地），面板里增删节点后订阅内容自动跟着变，
-	// 不用重新导出。
-	// SubTokenMode（v1.3.17）：这条通用订阅的内容范围，both|relay|direct，
-	// 空（老记录）按 both；/sub/ 服务时按它过滤链接。
-	// SubTokenExpiresAt（v1.3.20）：通用订阅到期时间，RFC3339，空 = 永久；
-	// 到期后 /sub/{token} 返回 410，客户端更新拉不到节点；轮换不改它。
-	SubTokenHash      string `json:"sub_token_hash"`
-	SubTokenEnc       string `json:"sub_token_enc,omitempty"`
-	SubTokenCreatedAt string `json:"sub_token_created_at"`
-	SubTokenMode      string `json:"sub_token_mode,omitempty"`
-	SubTokenExpiresAt string `json:"sub_token_expires_at,omitempty"`
+	// 订阅令牌（v1.2.7，单面板全量订阅）：1.4.27 方案 B 退场，1.4.58
+	// 彻底移除——SubToken* 字段连同退场分支一起删，旧 config.json 里
+	// 残留的键由 loadConfig 启动时探到就落盘清掉（见下）；旧通用订阅
+	// 令牌拉取现在走 404（与随机错令牌无从分辨）。
 	// 订阅路径（v1.3.20，反特征）：订阅端点的路径段，默认 "sub"，即 /sub/{token}。
 	// 可改成任意单段路径（如 x9f2）；改了之后旧订阅链接全部失效（路由只注册
 	// 新路径），改路径会重启面板（路由在启动时注册）并要求重新登录。
@@ -104,7 +94,7 @@ type PanelConfig struct {
 	LogoMime string `json:"logo_mime,omitempty"`
 	// 订阅对外域名（v1.3.2）：部署完 Cloudflare Worker 后填 Worker 的域名
 	// （或在触发器里绑的自定义域名）。填了之后，面板里显示与复制的订阅链接
-	// （通用链接、每人链接、合并订阅、二维码）都改用 https://这个域名/sub/…，
+	// （每人链接、合并订阅、二维码）都改用 https://这个域名/sub/…，
 	// 不再用面板自己的地址；留空 = 用面板自己的地址（怎么打开就用什么）。
 	// 只存域名（可带端口），不带 scheme 与路径；Worker 代码里的源站地址
 	// （ORIGIN）不受这个设置影响，仍是面板真实地址。
@@ -129,12 +119,10 @@ type PanelConfig struct {
 	IndependentMergedSubs []IndependentMergedSub `json:"independent_merged_subs,omitempty"`
 	// 订阅用户（v1.3.0，一人一条订阅链接）：每人一个独立令牌，只存哈希；
 	// 名字用来认人，令牌泄露/撤销只影响那个人，其他人照常。
-	// 旧的面板级通用订阅令牌（SubTokenHash）保留不动，向后兼容，
-	// 已发出去的通用链接继续能用。
 	SubUsers []SubUser `json:"sub_users"`
 	// 分组（v1.3.26，权限组）：一组 = 一组落地 + 一组用户，组里的人用组里
 	// 的节点；成员归属存在 SubUser 的 GroupID 上（单字段，一人
-	// 最多一个组），这里只存组的落地集合与名称。通用订阅（全量）不进分组。
+	// 最多一个组），这里只存组的落地集合与名称。
 	SubGroups []SubGroup `json:"sub_groups,omitempty"`
 	// 套餐档位（v1.4.27，方案 B）：管理员自定义创建的档位模板；订阅用户
 	// 挂 PlanID，建用户时档位值作默认值（个人值优先覆盖）。空 = 还没建
@@ -984,6 +972,27 @@ func (s *Server) loadConfig() error {
 			log.Printf("旧合并订阅迁移：config.json 里 %d 条已退场记录清盘失败：%v（记录已不再被读）", n, err)
 		} else {
 			log.Printf("旧合并订阅迁移：已从 config.json 移除 %d 条已退场的旧合并订阅记录（B 方案，旧链接已失效）", n)
+		}
+	}
+	// v1.4.58 迁移：通用订阅已彻底移除（用户 2026-11-30 14:16 点选，
+	// 开发阶段不用的旧链接直接移除，不用考虑兼容）。结构体里已无
+	// SubToken* 字段，上面这行 unmarshal 本来就忽略它们；这里探到
+	// 文件里还残留旧键就立即落盘清掉（saveConfig 按新结构体写，
+	// sub_token_* 键就没了），并记一条日志。清盘失败只记日志、不拦
+	// 启动（记录反正不再被读）。
+	var subProbe map[string]json.RawMessage
+	if json.Unmarshal(data, &subProbe) == nil {
+		_, hasHash := subProbe["sub_token_hash"]
+		_, hasEnc := subProbe["sub_token_enc"]
+		_, hasMode := subProbe["sub_token_mode"]
+		_, hasExp := subProbe["sub_token_expires_at"]
+		_, hasCreated := subProbe["sub_token_created_at"]
+		if hasHash || hasEnc || hasMode || hasExp || hasCreated {
+			if err := s.saveConfig(); err != nil {
+				log.Printf("通用订阅迁移：config.json 里残留的 SubToken* 旧键清盘失败：%v（记录已不再被读）", err)
+			} else {
+				log.Printf("通用订阅迁移：已从 config.json 移除残留的 SubToken* 旧键（通用订阅已彻底移除，旧链接走 404）")
+			}
 		}
 	}
 	if s.cfg.Port == 0 {

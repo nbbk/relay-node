@@ -78,15 +78,15 @@ func TestSubAuditUserName1429(t *testing.T) {
 	if e.User != "独立合并一" || e.Result != "成功" {
 		t.Fatalf("独立合并订阅成功审计应记 Name，实际 %+v", e)
 	}
-	// 退场：通用订阅记“通用订阅”。
+	// v1.4.58：通用订阅彻底移除——旧通用令牌无记录可认，走 404，审计
+	// 记“订阅客户端／令牌不对”，不再有“通用订阅”退场审计。
 	genTok := generateSubToken()
-	s.cfg.SubTokenHash = hashSubToken(genTok)
-	if rec := callSub(t, s, genTok, "/sub/"+genTok, ""); rec.Code != 410 {
-		t.Fatalf("通用订阅令牌应 410，实际 %d", rec.Code)
+	if rec := callSub(t, s, genTok, "/sub/"+genTok, ""); rec.Code != 404 {
+		t.Fatalf("通用订阅令牌应 404，实际 %d", rec.Code)
 	}
 	e = lastAudit1429(t, s, "拉取订阅")
-	if e.User != "通用订阅" {
-		t.Fatalf("通用退场审计应记“通用订阅”，实际 %+v", e)
+	if e.User != "订阅客户端" || !strings.Contains(e.Detail, "令牌不对") {
+		t.Fatalf("通用令牌 404 审计应记“订阅客户端／令牌不对”，实际 %+v", e)
 	}
 }
 
@@ -186,7 +186,7 @@ func TestCheckSubTokenPairs1429(t *testing.T) {
 // 混配——恢复后本机哈希保留、密文留空，旧令牌（新哈希的令牌）拉订阅
 // 仍通；备份密文与本机哈希是同一令牌时，密文可以补进来。
 func TestRestoreTokenPairNotMixed1429(t *testing.T) {
-	src, _, userTok, _ := setupMigrationSource1329(t)
+	src, userTok, _ := setupMigrationSource1329(t)
 	p := backupPayload1329(t, src)
 	newTok := generateSubToken()
 

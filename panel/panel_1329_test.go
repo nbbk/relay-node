@@ -37,21 +37,13 @@ func setMigrationPassphrase1329(t *testing.T, s *Server, pass string) {
 // setupMigrationSource1329 造一台“源面板”A：带到期+限流的订阅用户与合并订阅、
 // 通用订阅、集中管理登记、通知与证书、Logo、nodes.txt、每订阅用量，
 // 外加 config.toml 里一条无主按人段（30099）与一条合法按人段（30001）。
-func setupMigrationSource1329(t *testing.T) (*Server, string, string, string) {
+func setupMigrationSource1329(t *testing.T) (*Server, string, string) {
 	t.Helper()
 	s := newTestSubServer(t)
 	setMigrationPassphrase1329(t, s, testMigrationPassphrase)
 
-	// 通用订阅令牌（明文留着，恢复后要在 B 上验旧链接能用）。
-	genTok := generateSubToken()
-	enc, err := s.encryptSubTokenNow(genTok)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.cfg.SubTokenHash = hashSubToken(genTok)
-	s.cfg.SubTokenEnc = enc
-	s.cfg.SubTokenMode = "both"
-	s.cfg.SubTokenCreatedAt = "2026-11-21T00:00:00Z"
+	// v1.4.58：通用订阅彻底移除，不再进备份、不再设 SubToken* 字段。
+	// 旧通用令牌恢复后与随机错令牌一样走 404（见下）。
 
 	// 订阅用户：带到期 + 限流（100MB，total），令牌明文留着验旧链接。
 	userTok := generateSubToken()
@@ -145,7 +137,7 @@ func setupMigrationSource1329(t *testing.T) (*Server, string, string, string) {
 	if err := os.WriteFile(filepath.Join(s.env.RealmDir, "config.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return s, genTok, userTok, nodesTxt
+	return s, userTok, nodesTxt
 }
 
 // backupPayload1329 从源面板取一份定时备份并解析成 importPayload。
@@ -166,7 +158,7 @@ func backupPayload1329(t *testing.T, s *Server) importPayload {
 // 到期/限流、按人转发、用量、nodes、Logo、证书与迁移信封；
 // 没设口令的备份保持旧脱敏口径（无令牌、无信封，migration_enc_missing=true）。
 func TestMigrationBackupContainsTokens1329(t *testing.T) {
-	s, _, _, _ := setupMigrationSource1329(t)
+	s, _, _ := setupMigrationSource1329(t)
 	data := s.buildScheduledBackupData("测试备份")
 	raw, _ := json.Marshal(data)
 	var m map[string]any
@@ -193,9 +185,9 @@ func TestMigrationBackupContainsTokens1329(t *testing.T) {
 	if u["traffic_limit_bytes"] != float64(100*1024*1024) {
 		t.Fatalf("限流应是 100MB，实际 %v", u["traffic_limit_bytes"])
 	}
-	st, _ := m["sub_token"].(map[string]any)
-	if st == nil || st["hash"] == "" {
-		t.Fatalf("备份应有通用订阅 sub_token.hash，实际 %v", m["sub_token"])
+	// v1.4.58：通用订阅彻底移除，设了口令的备份也不应再有 sub_token。
+	if _, ok := m["sub_token"]; ok {
+		t.Fatalf("备份不应再有通用订阅 sub_token，实际 %v", m["sub_token"])
 	}
 	for _, k := range []string{"user_forwards", "user_traffic", "nodes_txt", "logo_b64", "cert_pem", "cert_key_pem"} {
 		if _, ok := m[k]; !ok {
@@ -240,7 +232,7 @@ func TestMigrationBackupContainsTokens1329(t *testing.T) {
 // 恢复，旧订阅链接直接能用、到期与限流都在、超量停用一致、config.toml
 // 无孤儿按人段、远程登记在、Telegram/Cloudflare Token 在、证书原样回来。
 func TestMigrationCrossMachineRestore1329(t *testing.T) {
-	src, genTok, userTok, nodesTxt := setupMigrationSource1329(t)
+	src, userTok, nodesTxt := setupMigrationSource1329(t)
 	p := backupPayload1329(t, src)
 	if p.MigrationEnc == "" {
 		t.Fatalf("备份应有 migration_enc")
@@ -283,17 +275,11 @@ func TestMigrationCrossMachineRestore1329(t *testing.T) {
 	if ms.TokenHash != src.cfg.IndependentMergedSubs[0].TokenHash || ms.ExpiresAt != "2027-06-01T23:59:59Z" || ms.TrafficLimitBytes != 200*1024*1024 || ms.TrafficLimitMode != "monthly" || ms.NextResetAt != "2026-12-01T00:00:00Z" {
 		t.Fatalf("独立合并订阅令牌/到期/限流应全量恢复，实际 %+v", ms)
 	}
-	// 通用订阅：哈希回来，密文用恢复回来的 sub_token.key 能解出原令牌。
-	if dst.cfg.SubTokenHash != src.cfg.SubTokenHash {
-		t.Fatalf("通用订阅令牌哈希应恢复")
-	}
-	plain, err := dst.decryptSubTokenNow(dst.cfg.SubTokenEnc)
-	if err != nil || plain != genTok {
-		t.Fatalf("通用订阅密文应用恢复回来的密钥解出原令牌，实际 err=%v", err)
-	}
-	// 旧链接：每人订阅直接能用；通用订阅已退场，旧链接 410。
-	if rec := callSub(t, dst, genTok, "/sub/"+genTok, ""); rec.Code != 410 {
-		t.Fatalf("恢复后通用订阅旧链接应 410（已退场），实际 %d %s", rec.Code, rec.Body.String())
+	// v1.4.58：通用订阅彻底移除，不再进备份——旧通用令牌恢复后与随机
+	// 错令牌一样走 404，不再 410。
+	genTok := generateSubToken()
+	if rec := callSub(t, dst, genTok, "/sub/"+genTok, ""); rec.Code != 404 {
+		t.Fatalf("恢复后通用订阅旧链接应 404（已移除），实际 %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := callSub(t, dst, userTok, "/sub/"+userTok, ""); rec.Code != 200 {
 		t.Fatalf("恢复后每人订阅旧链接应 200，实际 %d %s", rec.Code, rec.Body.String())
@@ -382,7 +368,7 @@ func TestMigrationCrossMachineRestore1329(t *testing.T) {
 // TestMigrationWrongPassphraseNoWrite1329 口令错整单失败：不写任何文件，
 // 目标面板配置原样不动；没输口令也一样拦住。
 func TestMigrationWrongPassphraseNoWrite1329(t *testing.T) {
-	src, _, _, _ := setupMigrationSource1329(t)
+	src, _, _ := setupMigrationSource1329(t)
 	p := backupPayload1329(t, src)
 	dst := newTestSubServer(t)
 	cfgBefore, _ := os.ReadFile(filepath.Join(dst.env.PanelHome, "config.json"))

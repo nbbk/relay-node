@@ -5926,7 +5926,7 @@ async function centralTokenGenerate(rotated) {
   } catch (err) { toast('生成失败：' + err.message, 'err'); }
 }
 // ---------- “订阅出哪些节点”三选一（v1.3.17，下拉版 v1.3.21） ----------
-// 模式存在令牌记录上（通用订阅、每人链接、合并订阅各一条），/sub/ 服务时按
+// 模式存在令牌记录上（每人链接、独立合并订阅各一条），/sub/ 服务时按
 // 令牌过滤链接；与 ?mode=split|global 的分流方式无关（那个只改 Clash 规则
 // 的 MATCH 走向，不改链接集合）。
 // v1.3.21：三选一从 radio-card 改成 <select> 下拉；每个表单各记各的上次
@@ -6100,7 +6100,7 @@ function subLinkWithMode(url, format) {
 // 图片的复制/下载走页面已有的 data-copy-img / data-download-img 事件委托。
 // 二维码编的是 Clash 订阅链接（?format=clash，v1.3.23 起显式指定，不再靠
 // UA 嗅探：多数用户是 Clash 系，扫码导入直接拿 YAML）。
-let openQrKind = null; // 当前打开的设置页二维码弹窗：'generic' | 'user' | null
+let openQrKind = null; // 当前打开的设置页二维码弹窗：'user' | null（v1.4.58：通用订阅已移除，generic 不再传）
 async function showSubQrModal(kind) {
   openQrKind = kind;
   const m = openModal('<h2>订阅链接二维码</h2><p class="muted small">扫码后导入的是 Clash 订阅链接，直接进 Clash 系客户端；默认不带分流方式参数，选了全局才带 ?mode=global；换分流方式后二维码跟着重新生成。</p>' +
@@ -6114,7 +6114,7 @@ async function refreshSubQrModal(kind) {
   const img = document.querySelector('[data-qr-modal-img]');
   const fig = document.querySelector('[data-qr-modal-figure]');
   if (!img) { openQrKind = null; return; } // 弹窗已经关了（或被别的弹窗顶掉），不用再拉
-  const urlEl = kind === 'user' ? $('#sub-user-url-value') : $('#sub-url-value');
+  const urlEl = $('#sub-user-url-value'); // v1.4.58：通用订阅已移除，只剩 user 这一路
   const url = subLinkWithMode(urlEl ? urlEl.textContent : '', 'clash');
   try {
     const r = await apiPost('/api/v1/subscription/qr', { url });
@@ -6124,7 +6124,7 @@ async function refreshSubQrModal(kind) {
   } catch (err) { toast('二维码生成失败：' + err.message, 'err'); }
 }
 // ---------- 重新复制订阅链接（v1.3.7） ----------
-// 取回一条订阅链接：kind=generic|user|indmerged，id 只在 user/indmerged 时传。
+// 取回一条订阅链接：kind=user|indmerged，id 只在 user/indmerged 时传。
 // 有密文返回 {url, legacy:false}；旧链接返回 {legacy:true, message}。
 async function fetchSubLink(kind, id) {
   const q = new URLSearchParams({ kind });
@@ -6380,7 +6380,7 @@ async function saveSubFileName() {
 function rebaseShownSubUrls(domain) {
   const base = domain ? 'https://' + domain : location.origin;
   const seg = currentSubPath();
-  ['#sub-url-value', '#sub-user-url-value'].forEach((sel) => {
+  ['#sub-user-url-value'].forEach((sel) => {
     const el = $(sel);
     if (!el || !el.textContent) return;
     try {
@@ -7895,7 +7895,7 @@ async function checkGateway() {
       const st = c.ok ? '<b>通</b>' : '<span class="warn">不通</span>';
       const ms = (c.ms != null) ? '（' + c.ms + 'ms）' : '';
       if (c.name === 'subscription' && c.subs && c.subs.length) {
-        // 订阅那一项下分三行：每类一行，写清类型、状态与数量（中转/直连/其它）；
+        // 订阅那一项下分两行：每类一行，写清类型、状态与数量（中转/直连/其它）；
         // 没有令牌的那类只报“无此类型订阅”，不算不通。通的那行直接显示理由，
         // 理由里已写明节点数与分类（通，2 个节点（中转 1，直连 1））。
         const rows = c.subs.map((s) => {

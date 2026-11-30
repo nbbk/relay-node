@@ -17,19 +17,6 @@ import (
 	"time"
 )
 
-// setupGenericSub1345 给测试面板生成一条通用订阅，返回令牌明文。
-func setupGenericSub1345(t *testing.T, s *Server) string {
-	t.Helper()
-	tok := generateSubToken()
-	enc, err := s.encryptSubTokenNow(tok)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.cfg.SubTokenHash = hashSubToken(tok)
-	s.cfg.SubTokenEnc = enc
-	return tok
-}
-
 // clientLogin1345 直接调登录接口，返回状态码与响应体。
 func clientLogin1345(t *testing.T, s *Server, body string) (int, map[string]any) {
 	t.Helper()
@@ -44,11 +31,10 @@ func clientLogin1345(t *testing.T, s *Server, body string) (int, map[string]any)
 
 // TestClientLoginSuccess1345 正确密码登录成功：200、sess_ 令牌（64 位十六进制）、
 // 用户名回显、expires_at 约 30 天后；令牌只存哈希不存明文。
-// 1.4.27：只有通用订阅、没有 SubUser 时不再给 subscription_url（通用订阅
-// 已退场，登录回包的订阅只取 SubUser 的）。
+// v1.4.58：通用订阅已彻底移除，登录回包的订阅只取 SubUser 的；没有
+// SubUser 时不给 subscription_url。
 func TestClientLoginSuccess1345(t *testing.T) {
 	s := newTestServer144(t)
-	_ = setupGenericSub1345(t, s)
 	code, resp := clientLogin1345(t, s, `{"username":"admin","password":"test-password-123"}`)
 	if code != 200 {
 		t.Fatalf("正确密码应 200，实际 %d：%v", code, resp)
@@ -130,12 +116,12 @@ func TestClientLoginNoSubscription1345(t *testing.T) {
 	}
 }
 
-// TestClientLoginLegacySub1345 只有旧通用订阅链接（有哈希无密文，1.3.7 之前）：
-// 登录成功但不给 subscription_url（通用订阅已退场，不再从登录回包取）。
+// TestClientLoginLegacySub1345 只有一条解不开密文的 SubUser 旧链接：
+// 登录成功但不给 subscription_url（v1.4.58：通用订阅已彻底移除，
+// 旧通用链接那一路不存在了；解不开的 SubUser 密文同样不给链接）。
 func TestClientLoginLegacySub1345(t *testing.T) {
 	s := newTestServer144(t)
-	s.cfg.SubTokenHash = "deadbeef"
-	s.cfg.SubTokenEnc = ""
+	s.cfg.SubUsers = append(s.cfg.SubUsers, SubUser{ID: "su-legacy", Name: "旧用户", Username: "u-legacy", TokenHash: "deadbeef", TokenEnc: "deadbeef"})
 	code, resp := clientLogin1345(t, s, `{"username":"admin","password":"test-password-123"}`)
 	if code != 200 {
 		t.Fatalf("应 200，实际 %d：%v", code, resp)

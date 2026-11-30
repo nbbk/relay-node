@@ -265,13 +265,12 @@ func TestGatewayCodeInstall1350(t *testing.T) {
 func TestGatewayCodeNoToken1350(t *testing.T) {
 	s := newTestServer1350(t)
 	setGatewayCfg1350(s, true, "ccpanel.example.com", "gw.example.com")
-	// 往配置里放三条真实密文令牌：生成代码时一个字都不能漏出来。
+	// 往配置里放两条真实密文令牌：生成代码时一个字都不能漏出来。
 	tok := "sub_" + strings.Repeat("a", 64)
 	enc, err := s.encryptSubTokenNow(tok)
 	if err != nil {
 		t.Fatalf("encryptSubTokenNow: %v", err)
 	}
-	s.cfg.SubTokenEnc = enc
 	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: enc}}
 	s.cfg.IndependentMergedSubs = []IndependentMergedSub{{ID: "ims-1", TokenEnc: enc}}
 	for _, typ := range []string{"worker", "caddy", "install"} {
@@ -350,7 +349,7 @@ func TestGatewayCheckAllOK1350(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encryptSubTokenNow: %v", err)
 	}
-	s.cfg.SubTokenEnc = enc
+	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: enc}}
 
 	stub := &stubGateway1350{
 		publicInfoStatus: 200, publicInfoBody: `{"ok":true}`,
@@ -401,7 +400,7 @@ func TestGatewayCheckOldWorker1350(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encryptSubTokenNow: %v", err)
 	}
-	s.cfg.SubTokenEnc = enc
+	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: enc}}
 
 	// 旧版 Worker：公告与配置都 404 Not Found，订阅那条照常通。
 	stub := &stubGateway1350{
@@ -432,7 +431,7 @@ func TestGatewayCheckNoUpstream1350(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encryptSubTokenNow: %v", err)
 	}
-	s.cfg.SubTokenEnc = enc
+	s.cfg.SubUsers = []SubUser{{ID: "u1", Name: "甲", TokenEnc: enc}}
 	stub := &stubGateway1350{
 		publicInfoStatus: 200, publicInfoBody: `{"ok":true}`,
 		configStatus: 404, configBody: "client-config.json upstream not configured",

@@ -56,9 +56,9 @@ func tokenFromSubURL130(t *testing.T, raw string) string {
 func TestSubUsers130(t *testing.T) {
 	s := newTestSubServer(t)
 
-	// 旧的面板级通用令牌已退场：1.4.27 起旧通用链接直接 410
+	// v1.4.58：通用订阅彻底移除——旧通用令牌无任何记录可认，与随机错令牌
+	// 一样走 404，不再 410。panelTok 只是一条格式合法、无记录的令牌。
 	panelTok := generateSubToken()
-	s.cfg.SubTokenHash = hashSubToken(panelTok)
 
 	// 新建两人
 	rec := callJSON130(t, s.handleSubUsersCreate, "POST", "/api/v1/subscriptions/users", `{"name":"张三的手机","note":"备用机"}`)
@@ -91,9 +91,9 @@ func TestSubUsers130(t *testing.T) {
 	if rec := callSub(t, s, "sub_0000000000000000000000000000000000000000000000000000000000000000", "/sub/x", ""); rec.Code != 404 {
 		t.Fatalf("错令牌应 404，实际 %d", rec.Code)
 	}
-	// 旧通用令牌已退场：直接 410
-	if rec := callSub(t, s, panelTok, "/sub/"+panelTok, ""); rec.Code != 410 {
-		t.Fatalf("旧通用订阅链接应 410（已退场），实际 %d", rec.Code)
+	// 旧通用令牌已移除：无记录可认，与错令牌一样 404，不再 410。
+	if rec := callSub(t, s, panelTok, "/sub/"+panelTok, ""); rec.Code != 404 {
+		t.Fatalf("旧通用订阅链接应 404（已移除），实际 %d", rec.Code)
 	}
 	// 每人链接的 format/mode 参数都生效
 	clash := callSub(t, s, tokA, "/sub/"+tokA+"?format=clash&mode=global", "")
@@ -166,8 +166,8 @@ func TestSubUsers130(t *testing.T) {
 	if rec := callSub(t, s, tokA2, "/sub/"+tokA2, ""); rec.Code != 200 {
 		t.Fatalf("撤销 B 不应影响 A，实际 %d", rec.Code)
 	}
-	if rec := callSub(t, s, panelTok, "/sub/"+panelTok, ""); rec.Code != 410 {
-		t.Fatalf("旧通用链接已退场，应 410，实际 %d", rec.Code)
+	if rec := callSub(t, s, panelTok, "/sub/"+panelTok, ""); rec.Code != 404 {
+		t.Fatalf("旧通用链接已移除，应 404，实际 %d", rec.Code)
 	}
 }
 
@@ -201,7 +201,7 @@ func TestSubUserMerged130(t *testing.T) {
 
 // TestOldMergedSubRemoved130 1.4.40：旧合并订阅彻底移除——创建/列表接口与
 // 记录都不存在。旧合并令牌（无任何记录可认）拉取 /sub/ 时与随机错令牌
-// 一样走 404，不再 410（通用订阅令牌仍 410，见 TestSubUsers130）；同一勾选多名称、多令牌各归各人的能力，现在由订阅用户承担：
+// 一样走 404，不再 410（通用订阅令牌同样 404，见 TestSubUsers130）；同一勾选多名称、多令牌各归各人的能力，现在由订阅用户承担：
 // 每人一条独立令牌，见 TestSubUsers130。
 func TestOldMergedSubRemoved130(t *testing.T) {
 	s := newTestSubServer(t)

@@ -187,23 +187,13 @@ func TestSubModeCreateAndRotateKeepsMode(t *testing.T) {
 
 	// 1.4.40：旧合并订阅彻底移除——创建与轮换接口都不存在（独立合并订阅
 	// 的轮换见 TestIndMergedRotateDisableDelete1434）。
-
-	// 1.4.27：通用订阅已退场，生成一律 410。
-	code, resp = subModeCreatePOST(t, func(w http.ResponseWriter, r *http.Request) { s.handleSubTokenGenerate(w, r) },
-		"/api/v1/settings/subscription/generate", `{"mode":"relay"}`)
-	if code != 410 {
-		t.Fatalf("生成通用订阅应 410（已退场），实际 %d %v", code, resp)
-	}
-	code, resp = subModeCreatePOST(t, func(w http.ResponseWriter, r *http.Request) { s.handleSubTokenGenerate(w, r) },
-		"/api/v1/settings/subscription/generate", `{"mode":"direct"}`)
-	if code != 410 {
-		t.Fatalf("再生成通用订阅应 410（已退场），实际 %d %v", code, resp)
-	}
+	// v1.4.58：通用订阅彻底移除——生成接口 /api/v1/settings/subscription/generate
+	// 已删，不再有“生成通用订阅”这一路。
 }
 
 func TestSubModeInvalidRejected(t *testing.T) {
 	s := newTestSubServer(t)
-	// 1.4.27：通用订阅已退场，非法模式到不了校验，直接 410；
+	// v1.4.58：通用订阅彻底移除，生成接口已删，不再有“通用订阅”这一行；
 	// 订阅用户仍在，非法模式 400。
 	// 1.4.40：旧合并订阅彻底移除，不再有“合并订阅”这一行。
 	cases := []struct {
@@ -213,8 +203,6 @@ func TestSubModeInvalidRejected(t *testing.T) {
 		body    string
 		want    int
 	}{
-		{"通用订阅", func(w http.ResponseWriter, r *http.Request) { s.handleSubTokenGenerate(w, r) },
-			"/api/v1/settings/subscription/generate", `{"mode":"bogus"}`, 410},
 		{"每人链接", func(w http.ResponseWriter, r *http.Request) { s.handleSubUsersCreate(w, r) },
 			"/api/v1/subscriptions/users", `{"name":"张三","mode":"bogus"}`, 400},
 	}

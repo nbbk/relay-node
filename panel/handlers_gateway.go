@@ -48,7 +48,7 @@ package main
 //   - /client-config.json：200 通；404 时看响应体区分旧版 Worker
 //     （Not Found）与旧版未配上游（upstream not configured，新版代码
 //     没配上游会回源面板取，不再回这句）。
-//   - /sub/*：三类订阅各测一次（通用订阅、每人订阅取第一个用户、合并订阅
+//   - /sub/*：两类订阅各测一次（每人订阅取第一个用户、独立合并订阅
 //     取第一个；都是面板已有的令牌，只留在服务端，绝不返回给前端），每类返回
 //     状态、节点总数与中转/直连/其它计数（按 sing-box 配置里 outbound 的 tag
 //     分）；没有令牌的那类报“无此类型订阅”，不算不通；没有可用订阅时整项报
@@ -337,8 +337,8 @@ type gatewayCheckItem struct {
 
 // gatewayCheckSub 订阅检测里某一类订阅的结果。
 type gatewayCheckSub struct {
-	Kind    string `json:"kind"`  // indmerged | subuser | generic
-	Label   string `json:"label"` // 合并订阅 | 每人订阅 | 通用订阅
+	Kind    string `json:"kind"`  // indmerged | subuser
+	Label   string `json:"label"` // 独立合并订阅 | 每人订阅
 	OK      bool   `json:"ok"`
 	Skipped bool   `json:"skipped"` // 没有这种订阅的令牌，没测，不算不通
 	Status  int    `json:"status"`
@@ -448,19 +448,13 @@ func (s *Server) checkGatewayClientConfig(base string, client *http.Client) gate
 	return it
 }
 
-// gatewayCheckTokens 检测订阅用的三类令牌：通用订阅（SubTokenEnc）、
-// 每人订阅（取第一个 SubUsers 的令牌）、独立合并订阅（取第一个
-// IndependentMergedSubs 的令牌）。每类只取第一个能解出来的；解不开或没有就不测那类。令牌只留在服务端。
-// 三类都测，不再只挑一条——管理面板模式下通用订阅是空的（本机无落地，节点
-// 都在远程面板上，只有独立合并订阅有节点），只测通用会报“通，0 个节点”，
-// 路由明明是通的，容易误导。
+// gatewayCheckTokens 检测订阅用的两类令牌：每人订阅（取第一个 SubUsers
+// 的令牌）、独立合并订阅（取第一个 IndependentMergedSubs 的令牌）。
+// 每类只取第一个能解出来的；解不开或没有就不测那类。令牌只留在服务端。
+// 两类都测，不再只挑一条——管理面板模式下本机无落地，节点都在远程
+// 面板上，只有独立合并订阅有节点，只测一类容易误导。
 func (s *Server) gatewayCheckTokens() map[string]string {
 	out := map[string]string{}
-	if s.cfg.SubTokenEnc != "" {
-		if tok, err := s.decryptSubTokenNow(s.cfg.SubTokenEnc); err == nil && tok != "" {
-			out["generic"] = tok
-		}
-	}
 	for i := range s.cfg.SubUsers {
 		if s.cfg.SubUsers[i].TokenEnc != "" {
 			if tok, err := s.decryptSubTokenNow(s.cfg.SubUsers[i].TokenEnc); err == nil && tok != "" {
@@ -485,12 +479,11 @@ var gatewayNodeOutboundTypes = map[string]bool{
 	"hysteria2": true, "tuic": true,
 }
 
-// gatewaySubKinds 订阅检测的三类顺序：独立合并订阅、每人订阅、通用订阅。
-// 展示时按这个顺序分三行。
+// gatewaySubKinds 订阅检测的两类顺序：独立合并订阅、每人订阅。
+// 展示时按这个顺序分两行。
 var gatewaySubKinds = []struct{ kind, label string }{
 	{"indmerged", "独立合并订阅"},
 	{"subuser", "每人订阅"},
-	{"generic", "通用订阅"},
 }
 
 func (s *Server) checkGatewaySubscription(base, originBase string, client *http.Client) gatewayCheckItem {
@@ -614,13 +607,9 @@ func countGatewayNodes(outbounds []gatewaySubOutbound) (nodes, relay, direct, ot
 }
 
 // gatewaySubOKReason 某一类订阅通了的理由：节点数＋中转/直连/其它（只写
-// 非零的类）。0 个节点时不写分类；通用订阅 0 节点加一句本机无落地是空的
-// （管理面板模式的常见情况，路由是通的）。
+// 非零的类）。0 个节点时不写分类。
 func gatewaySubOKReason(kind string, nodes, relay, direct, other int) string {
 	if nodes == 0 {
-		if kind == "generic" {
-			return "通，0 个节点（本机无落地是空的）"
-		}
 		return "通，0 个节点"
 	}
 	var parts []string

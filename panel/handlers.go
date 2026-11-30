@@ -56,10 +56,8 @@ func (s *Server) routes() http.Handler {
 	// 独立合并订阅（v1.4.34）：公开端点 GET /m/{token}，与 /sub/ 并列；
 	// 路径段固定是 /m/，不走可自定义的 subPath。
 	mux.HandleFunc("GET /m/{token}", s.handleIndMergedSub)
-	mux.HandleFunc("GET /api/v1/settings/subscription", s.requireAuth(s.handleSubTokenGet))
-	mux.HandleFunc("POST /api/v1/settings/subscription/generate", s.requireAuth(s.handleSubTokenGenerate))
-	mux.HandleFunc("POST /api/v1/settings/subscription/expiry", s.requireAuth(s.handleSubTokenSetExpiry))
-	mux.HandleFunc("POST /api/v1/settings/subscription/revoke", s.requireAuth(s.handleSubTokenRevoke))
+	// v1.4.58：通用订阅已彻底移除，/api/v1/settings/subscription 四个
+	// 管理接口（GET 设置、POST generate/expiry/revoke）连同 handler 一起删。
 	mux.HandleFunc("POST /api/v1/settings/subscription-domain", s.requireAuth(s.handleSubPublicDomainSet))
 	mux.HandleFunc("POST /api/v1/settings/subscription-filename", s.requireAuth(s.handleSubFileNameSet))
 	mux.HandleFunc("POST /api/v1/settings/sub-path", s.requireAuth(s.handleSubPathSet))
