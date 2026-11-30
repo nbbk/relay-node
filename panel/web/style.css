@@ -390,6 +390,12 @@ html[data-theme="dark"] .log-box{background:#020617}
 .mini-card.offline{border-color:var(--red)}
 .mini-card h3{margin:0 0 6px; font-size:16px; word-break:break-all}
 .mini-card .mini-top{display:flex; justify-content:space-between; gap:8px; align-items:flex-start}
+/* v1.4.55：后端节点卡片标题不断词不断行——标题里的 IP 是整体、徽标是
+   整体：标题一行放不下时尾部省略（全名与地址在详情弹窗里），徽标不被
+   flex 挤窄、不断成两行。只修节点卡片（data-node-card），落地／证书／
+   集中管理卡片不动。 */
+.mini-card[data-node-card] .mini-top h3{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; word-break:normal; min-width:0}
+.mini-card[data-node-card] .mini-top>span{flex-shrink:0; white-space:nowrap}
 .mini-card .mini-row{display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:4px 0; color:var(--muted)}
 .mini-card .mini-row b{color:var(--text); font-weight:600; text-align:right; word-break:break-all}
 .mini-card .btn-row{margin-top:8px}

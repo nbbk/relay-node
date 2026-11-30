@@ -6395,6 +6395,11 @@ function rebaseShownSubUrls(domain) {
 // v1.3.20：列表搜索（名字/备注/勾选摘要）+ 分页（每页 20 条）+ 到期徽章 +
 // 每行“二维码”按钮（扫码导入，编的是这条订阅的链接）。
 let subUserPage = 1, subUserSearch = '';
+// v1.4.55：订阅页顶部一次性展示条（#sub-user-once）当前显示的是哪个订阅
+// 用户的链接（新建／复制／二维码／轮换时填进）。撤销成功后如果展示的正
+// 是被撤销用户的链接，就把它清掉——那条链接已失效，不能再留在那；显示
+// 的是别人的链接时不动。空串＝展示条没显示过任何用户的链接。
+let lastShownSubUserId = '';
 // ---------- 按订阅限流量（v1.3.25） ----------
 // 限流表单共用：data-tl-gb（上限 GB，0=不限流）、data-tl-mode（total|monthly）、
 // data-tl-reset（monthly|anniversary|custom）、data-tl-day（custom 时 1–31）。
@@ -6559,6 +6564,7 @@ function openUserOpsMenu(kind, u) {
         const r = await fetchSubLink('user', id);
         if (r.legacy) { await legacySubPrompt(() => rotateSubUser(id)); return; }
         $('#sub-user-url-value').textContent = r.url || '';
+        lastShownSubUserId = id;
         const box = $('#sub-user-once');
         if (box) { box.classList.remove('hidden'); box.hidden = false; }
         copyText(subLinkWithMode(r.url || '', ''), null);
@@ -6569,6 +6575,7 @@ function openUserOpsMenu(kind, u) {
         const r = await fetchSubLink('user', id);
         if (r.legacy) { await legacySubPrompt(() => rotateSubUser(id)); return; }
         $('#sub-user-url-value').textContent = r.url || '';
+        lastShownSubUserId = id;
         const box = $('#sub-user-once');
         if (box) { box.classList.remove('hidden'); box.hidden = false; }
         await showSubQrModal('user');
@@ -6585,7 +6592,11 @@ function openUserOpsMenu(kind, u) {
     act('[data-sub-user-revoke]', async () => {
       const ok = await confirmModal('撤销订阅用户', '<p>撤销后这个人的订阅链接立即失效，其他人照常。确定吗？</p>', '撤销', true);
       if (!ok) return;
-      try { await api('/api/v1/subscriptions/users/' + encodeURIComponent(id), { method: 'DELETE' }); toast('已撤销', 'ok'); loadSubUsers(); }
+      try { await api('/api/v1/subscriptions/users/' + encodeURIComponent(id), { method: 'DELETE' });
+        // v1.4.55：展示条正在显示的正是被撤销用户的链接时清掉它（已失效，
+        // 不能再留在那）；显示的是别人的链接时不动。
+        if (lastShownSubUserId && lastShownSubUserId === id) clearShownSubUserLink();
+        toast('已撤销', 'ok'); loadSubUsers(); }
       catch (e) { toast('撤销失败：' + e.message, 'err'); }
     });
 }
@@ -6635,6 +6646,7 @@ async function loadSubUsers() {
 async function rotateSubUser(id) {
   const r = await apiPost('/api/v1/subscriptions/users/' + encodeURIComponent(id) + '/rotate', {});
   $('#sub-user-url-value').textContent = r.url || '';
+  lastShownSubUserId = id;
   // v1.4.31：轮换只换链接，不显示账号——把新建成功时留下的账号区藏起来，
   // 免得显示成上一个新建用户的账号。
   const accBox = $('#sub-user-account');
@@ -6643,6 +6655,17 @@ async function rotateSubUser(id) {
   if (box) { box.classList.remove('hidden'); box.hidden = false; }
   toast('已轮换，旧链接已失效', 'ok'); loadSubUsers();
   return r;
+}
+// v1.4.55：清掉订阅页顶部一次性展示条（#sub-user-once）：链接文本、登录
+// 账号区与整个展示条一起藏起来，记录也清掉。只清展示条本身，不碰列表。
+function clearShownSubUserLink() {
+  const urlEl = $('#sub-user-url-value');
+  if (urlEl) urlEl.textContent = '';
+  const accBox = $('#sub-user-account');
+  if (accBox) { accBox.classList.add('hidden'); accBox.hidden = true; }
+  const box = $('#sub-user-once');
+  if (box) { box.classList.add('hidden'); box.hidden = true; }
+  lastShownSubUserId = '';
 }
 // ---------- 节点用户指派与轮换 UUID（v1.4.2，切片 3；v1.4.4 重构） ----------
 // “发到节点”弹窗：四级指派（全部／组／节点／入站）＋节点列表搜索。
@@ -6944,6 +6967,7 @@ async function openSubUserModal() {
       closeModal();
       const urlEl = $('#sub-user-url-value');
       if (urlEl) urlEl.textContent = r.url || '';
+      lastShownSubUserId = r.id || '';
       // v1.4.31（P0-9）：成功区同时显示生成的登录账号（后端回包带 username，
       // 空着建时就是自动生成的那个），密码是刚填的。
       const accEl = $('#sub-user-username-value');

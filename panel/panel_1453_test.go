@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// ---------- 1.4.53：检查更新要点两次的根因回归 ----------
+// ---------- 1.4.54：检查更新要点两次的根因回归 ----------
 //
 // 根因（2026-11-29 实测）：fetchLatestVersion 里自以为能破缓存的 ?t= 秒级
 // 时间戳，被 raw.githubusercontent.com 的 Fastly 边缘缓存完全忽略——不同
@@ -181,15 +181,15 @@ func TestFetchMainCommitSHA1453(t *testing.T) {
 }
 
 func TestVersion1453(t *testing.T) {
-	if Version != "1.4.53" {
-		t.Fatalf("Version 应为 1.4.53，实际 %q", Version)
+	if Version != "1.4.55" {
+		t.Fatalf("Version 应为 1.4.55，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.53" {
-		t.Fatalf("VERSION 文件应为 1.4.53，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.55" {
+		t.Fatalf("VERSION 文件应为 1.4.55，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -255,7 +255,7 @@ func TestSettingsDisplayVsCheckTiming1453(t *testing.T) {
 	}
 }
 
-// ---------- 1.4.53：agent 一键升级（面板侧） ----------
+// ---------- 1.4.54：agent 一键升级（面板侧） ----------
 
 func TestTargetAgentVersionSet1453(t *testing.T) {
 	// mock GitHub Release：按版本给两个 .sha256（sha256sum 格式）。
@@ -359,7 +359,7 @@ func TestTargetAgentVersionSet1453(t *testing.T) {
 }
 
 func TestNodeConfigIncludesUpstreamAndUpgrade1453(t *testing.T) {
-	// 回归：handleNodeBackendConfig 手拼响应体 1.4.53 之前漏发 upstream，
+	// 回归：handleNodeBackendConfig 手拼响应体 1.4.54 之前漏发 upstream，
 	// agent 的 doc.Upstream 恒为 nil，跟随节点模式的入站实际一直在走直连
 	// （1.4.46 起的旧 bug）。本版同时补发 upstream 与 agent_upgrade。
 	s := newTestServer1400(t)
