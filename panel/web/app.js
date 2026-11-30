@@ -6565,6 +6565,10 @@ function openUserOpsMenu(kind, u) {
         if (r.legacy) { await legacySubPrompt(() => rotateSubUser(id)); return; }
         $('#sub-user-url-value').textContent = r.url || '';
         lastShownSubUserId = id;
+        // v1.4.56：复制只换链接，不显示账号——把新建成功时留下的账号区
+        // 藏起来，免得显示成上一个新建用户的账号（与轮换 1.4.31 同款做法）。
+        const accBox = $('#sub-user-account');
+        if (accBox) { accBox.classList.add('hidden'); accBox.hidden = true; }
         const box = $('#sub-user-once');
         if (box) { box.classList.remove('hidden'); box.hidden = false; }
         copyText(subLinkWithMode(r.url || '', ''), null);
@@ -6576,6 +6580,10 @@ function openUserOpsMenu(kind, u) {
         if (r.legacy) { await legacySubPrompt(() => rotateSubUser(id)); return; }
         $('#sub-user-url-value').textContent = r.url || '';
         lastShownSubUserId = id;
+        // v1.4.56：二维码只换链接，不显示账号——把新建成功时留下的账号区
+        // 藏起来，免得显示成上一个新建用户的账号（与轮换 1.4.31 同款做法）。
+        const accBox = $('#sub-user-account');
+        if (accBox) { accBox.classList.add('hidden'); accBox.hidden = true; }
         const box = $('#sub-user-once');
         if (box) { box.classList.remove('hidden'); box.hidden = false; }
         await showSubQrModal('user');

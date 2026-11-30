@@ -58,6 +58,10 @@ func TestGatewaySubPathWorker1351(t *testing.T) {
 	if !strings.Contains(content, `startsWith("/" + subPath + "/")`) || !strings.Contains(content, `startsWith("/sub/")`) {
 		t.Fatal("Worker 路由应同时接主路径与 /sub/ 兜底")
 	}
+	// 1.4.56：独立合并订阅固定走 /m/，与自定义订阅路径无关，Worker 也要接。
+	if !strings.Contains(content, `startsWith("/m/")`) {
+		t.Fatal("Worker 路由应接 /m/（独立合并订阅）")
+	}
 	if kit, ok := kitGatewayFile(t, "worker/worker.js"); ok {
 		want := strings.Replace(kit, `env.ORIGIN || ""`, `env.ORIGIN || "https://ccpanel.example.com:11111"`, 1)
 		want = strings.Replace(want, `const subPath = (env.SUB_PATH || "sub").replace(/^\/+|\/+$/g, "") || "sub";`, `const subPath = "x9f2";`, 1)
@@ -99,6 +103,10 @@ func TestGatewaySubPathCaddy1351(t *testing.T) {
 	if !strings.Contains(content, "handle /sub/*") {
 		t.Fatal("Caddyfile 里应保留 handle /sub/* 兜底")
 	}
+	// 1.4.56：独立合并订阅固定走 /m/，与自定义订阅路径无关，Caddyfile 也要接。
+	if !strings.Contains(content, "handle /m/*") {
+		t.Fatal("Caddyfile 里应有 handle /m/*（独立合并订阅）")
+	}
 	if strings.Contains(content, "{$SUB_PATH}") {
 		t.Fatal("面板生成的 Caddyfile 里不应留 {$SUB_PATH} 占位符（值必须已经填好）")
 	}
@@ -126,6 +134,10 @@ func TestGatewaySubPathCaddy1351(t *testing.T) {
 	if strings.Count(content, "handle /sub/*") != 2 {
 		t.Fatalf("SubPath 为空时 Caddyfile 应有两条 handle /sub/*（主路由＋兜底），实际 %d 条", strings.Count(content, "handle /sub/*"))
 	}
+	// 1.4.56：/m/ 是另外一条，与 SubPath 无关，SubPath 为空时也应有一条。
+	if strings.Count(content, "handle /m/*") != 1 {
+		t.Fatalf("SubPath 为空时 Caddyfile 也应有一条 handle /m/*，实际 %d 条", strings.Count(content, "handle /m/*"))
+	}
 	if strings.Contains(content, "handle /x9f2/*") {
 		t.Fatal("SubPath 为空时 Caddyfile 路由里不应出现 handle /x9f2/*")
 	}
@@ -146,6 +158,10 @@ func TestGatewaySubPathInstall1351(t *testing.T) {
 	// 脚本写 Caddyfile 时用 ${SUB_PATH} 展开，装出来就是 /x9f2/*。
 	if !strings.Contains(content, "handle /${SUB_PATH}/*") || !strings.Contains(content, "handle /sub/*") {
 		t.Fatal("脚本档里的 Caddyfile 应同时有 ${SUB_PATH} 主路由与 /sub/ 兜底")
+	}
+	// 1.4.56：独立合并订阅固定走 /m/，脚本生成的 Caddyfile 也要接。
+	if !strings.Contains(content, "handle /m/*") {
+		t.Fatal("脚本档里的 Caddyfile 应有 handle /m/*（独立合并订阅）")
 	}
 }
 

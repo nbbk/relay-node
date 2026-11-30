@@ -1,12 +1,14 @@
 // 订阅网关 Cloudflare Worker（选项 A，现有部署的完整版）
 //
-// 三条路，全部挂在一个域名下：
+// 四条路，全部挂在一个域名下：
 //   /<SUB_PATH>/* 与 /sub/* -> 面板回源 ORIGIN（订阅拉取）
+//   /m/*                  -> 面板回源 ORIGIN（独立合并订阅拉取，1.4.34 起固定走 /m/，不走自定义 subPath）
 //   /api/v1/public-info    -> 面板回源 ORIGIN（公告）
 //   /client-config.json    -> 上游签名文件 CONFIG_UPSTREAM（例如 GitHub Raw）
 //
-// 注意：现在线上跑的 Worker 只接了 /sub/*，/api/v1/public-info 与 /client-config.json
-// 还是 404（2026-11-23 实测）。要让公告与远程配置也走 Worker，就用这个文件重新部署。
+// 注意：现在线上跑的 Worker 只接了订阅那条路（/<SUB_PATH>/ 与 /sub/），
+// /m/、/api/v1/public-info 与 /client-config.json 还是 404（2026-11-30 实测）。
+// 要让这几条也走 Worker，就用这个文件重新部署。
 //
 // 绑定（wrangler.toml 的 [vars] 或 Worker 后台 Settings -> Variables）：
 //   ORIGIN          面板回源地址，例如 https://ccpanel.example.com:11111
@@ -32,7 +34,7 @@ export default {
     const subPath = (env.SUB_PATH || "sub").replace(/^\/+|\/+$/g, "") || "sub";
 
     let target = null;
-    if (url.pathname.startsWith("/" + subPath + "/") || url.pathname.startsWith("/sub/")) {
+    if (url.pathname.startsWith("/" + subPath + "/") || url.pathname.startsWith("/sub/") || url.pathname.startsWith("/m/")) {
       // 订阅拉取：自定义路径与默认 /sub/ 都转发，路径里的令牌与查询参数原样带上。
       // 自定义路径是反特征（面板 1.3.20，订阅路径可改）；/sub/ 是兜底——
       // 2026-11-23 真机教训：新版 Worker 只写了 /sub/，面板订阅路径是自定义的
