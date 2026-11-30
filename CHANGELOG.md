@@ -2,6 +2,12 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.60 更新
+
+- 修节点页“节点统计”子选项卡点开全是空白（1.4.59 真机验出，用户 2026-11-30 20:05–20:08 报：选项卡位置对、第 4 位，但内容区连“加载中…”都没有；集中管理节点统计卡三样式全过，不受影响）。根因是 HTML 嵌套错：index.html 里 #nodes-panel-stats 嵌套在 #nodes-panel-certs 里面——证书面板的 div（第 313 行打开）在统计面板（第 354 行）打开之前没有闭合；showNodesTab('stats') 把证书父面板藏起来时，统计子面板跟着一起不可见。JS 逻辑本身没错（loadNodeStats、renderNodeStats、showNodesTab 都在）。修法：证书面板的 `</div>` 补在统计面板打开之前（#node-certs-card 闭合后立即闭合证书面板），并去掉尾部多余的一处 `</div>`，div 总数不变；四个 #nodes-panel-*（backend／relay／certs／stats）成为同级兄弟节点，共用父级 div.card.nodes-shell。解析器核实（Python html.parser）：四者父级相同、无互相嵌套、全文无未闭合标签；顺手扫了全文件 44 个 tabpanel：只有远程备份三子面板（rb-panel-*）嵌套在设置-备份面板里，那是子选项卡的有意设计（showRemoteBackupTab 只在三者之间切，从不藏父面板），不是同类 bug；13 个 section.page 也无嵌套。
+- 测试：新增 Go panel_1460_test.go（3 项：版本断言 TestVersion1460＋CHANGELOG TestChangelog1460＋四面板同级 TestNodesPanelsSiblings1460）；jsdom test-1460.js（新文件，19 项：静态 7、点开可见性 7、切走切回 4、刷新恢复 1）。全量 Go：`TZ=UTC go test -race -timeout 45m -count=1`（Go 1.22.2，`~/workspace/toolchains/go/bin/go`），`ok relay-panel 695.494s`，0 FAIL，顶层测试函数 885 个（1.4.59 的 882 个＋新增 3 个）。jsdom 全量回归 TOTAL pass=6153 fail=0 files_failed=0（1.4.59 的 6134 项＋新 test-1460.js 19 项，一次不间断整轮）。套件 tests/run-tests.sh 51 项全过。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；管理面板先不升 1.4.59，等 1.4.60 直接升；agent 不用动（仍是 0.1.14）。升完真机验：节点页点“节点统计”子选项卡有内容、三样式切换正常。
+
 ### v1.4.59 更新
 
 - 两处节点统计做成 A/B/C 三种样式可切换（用户 2026-11-30 16:21–16:22 定：两处都三种样式全做、可切换；样稿 ~/workspace/031-invest/mockups/node-stats-mockups.html）：①集中管理页“节点统计”卡：A 大数字卡片／B 对比表格／C 环形图＋清单，卡片头右上角三段式切换（卡片／表格／图表），默认卡片；选择记 localStorage（relay-panel-central-stats-view，与 1.4.43 导航收起、1.4.14 列表视图同款 relay-panel-* 前缀），下次打开还是上次选的。只改排版，不动计数口径（只算登记面板的落地节点：全部／本机／各登记面板 × 中转／直连／其它，后端节点不算进来；口径仍是 node_stats.go 的 computeNodeStats，本版没动它；旧的纯文字逐行排版 centralNodeStatsRowHtml／centralNodeCountText 删掉）。面板数可变：A 小卡自动换行、“全部”置顶；B 只加行；C 右边清单变长、环形不动；远程失联行仍注“离线，显示上次数据”，从没拉成功过的仍标“尚未拉取”。②节点页新增第 4 个子选项卡“节点统计”（排最后，管理面板与完整面板都有），同样三种样式可切换（键 relay-panel-nodes-stats-view，与集中管理那处各记各的），统计后端节点＋入站：总数（后端节点 N 个、入站 M 个、启用入站、协议种数）→ 每个节点（入站数、按协议分解）→ 每个入站明细（名称／协议／端口／启用状态，三种样式下面都放同一张明细表）。数据只读已有加载链（节点列表 nodesCache＋已有的 GET /api/v1/nodes/{id}/inbounds，点开选项卡时现拉一次，切样式不重拉），不新加接口、不新加轮询；节点列表刷新时统计页正开着就跟着刷新。两处标签口径分清：集中管理卡写明仅中转／落地节点，新子选项卡写明后端节点。排版与玻璃 token 照样稿（亮蓝强调、深蓝灰文字、磨砂白大圆角卡片；颜色走 CSS 变量，三主题下都通）。
