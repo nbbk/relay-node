@@ -17,14 +17,14 @@ import (
 )
 
 func TestVersion1444(t *testing.T) {
-	if Version != "1.4.66" {
+	if Version != "1.4.67" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.66" {
+	if strings.TrimSpace(string(vb)) != "1.4.67" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -75,16 +75,20 @@ func TestHistoryCheckbox1444(t *testing.T) {
 	}
 }
 
-// TestSidebarLinkNoBreak1444：侧边栏底部 landing-node 链接里的 sing-box
-// 包进 nowrap，不再断成 si／ng-box；第一条 relay-node 链接不动。
+// TestSidebarLinkNoBreak1444：侧边栏底部 landing-node 链接 1.4.67 已改成
+// “落地节点，早期停更”，sing-box 二选一那段文字随之取消（nowrap 包裹
+// 跟着取消）；第一条 relay-node 链接不动。
 func TestSidebarLinkNoBreak1444(t *testing.T) {
 	ih, err := os.ReadFile("web/index.html")
 	if err != nil {
 		t.Fatalf("读 index.html 失败：%v", err)
 	}
 	html := string(ih)
-	if !strings.Contains(html, `<span style="white-space:nowrap">sing-box</span> 二选一`) {
-		t.Fatalf("sing-box 没包进 nowrap")
+	if strings.Contains(html, `<span style="white-space:nowrap">sing-box</span> 二选一`) {
+		t.Fatalf("侧栏 landing-node 链接应已改成“早期停更”，不应再有 sing-box 二选一")
+	}
+	if !strings.Contains(html, `landing-node（落地节点，早期停更）`) {
+		t.Fatalf("侧栏 landing-node 链接应是“落地节点，早期停更”")
 	}
 	if !strings.Contains(html, `relay-node（中转 + 面板）`) {
 		t.Fatalf("第一条 relay-node 链接不应动")

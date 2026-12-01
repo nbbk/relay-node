@@ -2,6 +2,13 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.67 更新
+
+- 侧栏底部仓库链接改成四条（用户 2026-12-01 20:27 截图定：landing-node 换成后端节点、加上客户端，landing-node 放最下面并备注早期停更）。顺序：①relay-node（中转 + 面板）不动；②新增 nbbk/zhexuexi-node-backend（后端节点），占原来 landing-node 的位置；③新增 zhexuexi-client（客户端）；④landing-node（落地节点，早期停更）移到最下面。都在新窗口打开，样式不动。只改侧栏这个 .repo-links 块：入站预设下拉里的“预设 1：landing-node（Xray 核心）／预设 2：landing-node（sing-box 核心）”与教程页“落地机先装 landing-node”那段说的是节点类型预设，不动。
+- “查看 agent 发布页”改成按钮样式（用户同日截图定：纯文字链接看不出来能点）。用面板现成的小按钮样式（btn secondary sm，与侧栏“收起导航”“退出登录”同款），文字、地址、新窗口打开都不变；目标版本输入框与“保存目标版本”按钮、卡片布局不动。
+- 测试：新增 Go panel_1467_test.go（5 项：版本断言 TestVersion1467＋CHANGELOG TestChangelog1467＋教程版本现状句 TestTutorialVersion1467＋侧栏四条链接 TestRepoLinksHTML1467＋发布页按钮 TestAgentReleaseButtonHTML1467）；1.4.66 的 TestAgentTargetCardHTML1466 里发布页链接断言同步改成按钮样式。jsdom test-1467.js（新文件，14 项：静态 9、管理模式渲染 3、完整模式渲染 2）；沙箱重渲染 render-1467-verify.py（侧栏两种模式＋设置页系统选项卡：四条链接与按钮显示正常、无错位）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：侧栏底部四条链接顺序与文字对、landing-node 在最下面带“早期停更”；设置页 → 系统选项卡 → 目标 agent 版本卡片里“查看 agent 发布页”是按钮样式，点开仍是 node-backend 的 GitHub releases 页。
+
 ### v1.4.66 更新
 
 - 目标 agent 版本卡片自动显示最新版本＋发布页链接（用户 2026-12-01 18:26 截图提：目标 agent 版本那里应该能自动显示最新版本和发布项目的链接地址，防止面板没拉取到版本的时候，可以点击链接直接过去查看版本）。修法：①后端新增 fetchLatestAgentVersion，走 GitHub API 取 agent 最新 Release 的 tag（去 v 前缀，如 v0.1.14 → 0.1.14），10 秒超时（与面板查更新同款 ctxTimeout），1 小时缓存（与 latestVersion 同款 versionCache），随 settings GET 一起返回 latest_agent_version 字段——打开设置页时拉一次，不新增后台任务与轮询，只复用已有调用链；②卡片里新增一行“最新版本：”＋常驻链接“查看 agent 发布页”（https://github.com/nbbk/zhexuexi-node-backend/releases，新窗口打开），链接任何时候都在；③拉取失败时（API 不通、超时、无 Release、tag 格式不对）该行显示“拉取失败，点链接查看”，不弹窗、不阻塞设置页其他内容、不改目标版本输入框的值；④“目标版本：”输入框、“保存目标版本”按钮、说明文字、agent 升级流程本身一律不动。注意：任务单上写的仓库名 nbbk/zhexuexi-agent 查 GitHub API 是 404（不存在），agent 真正的发版仓库是 nbbk/zhexuexi-node-backend（目标版本保存时验 SHA 用的 agentReleaseBaseURL 也指这里），取数与链接都按实测的这个仓库走。
