@@ -972,6 +972,12 @@
               <input id="agent-target-version" type="text" placeholder="如 0.1.14" style="width:140px">
               <button class="btn secondary" id="agent-target-save" type="button">保存目标版本</button>
             </div>
+            <div class="setting-row">
+              <span class="small">最新版本：</span>
+              <span id="agent-latest-version" class="small">—</span>
+              <!-- v1.4.66：发布页链接任何时候都在（面板没拉到版本时点它直接去 GitHub 看）；仓库须与 handlers2.go 的 agentLatestReleaseURL 保持一致。 -->
+              <a href="https://github.com/nbbk/zhexuexi-node-backend/releases" target="_blank" rel="noopener" class="small">查看 agent 发布页</a>
+            </div>
             <p class="small muted">留空＝不升级。填了之后各节点 60 秒内拉到目标版本后自动下载新版、验 SHA、换二进制、重启（只升不降；失败自动回滚旧版）。升级时代理会断 10–30 秒。目标只管登记在本面板上的节点，远程面板的节点去那台面板上设。</p>
             </div>
           </div>

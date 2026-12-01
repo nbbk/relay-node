@@ -463,6 +463,10 @@ type versionCache struct {
 
 var latestVersionCache = &versionCache{}
 
+// latestAgentVersionCache agent 最新 Release 的 1 小时缓存（与面板最新版
+// 同款 versionCache；只复用，不另起后台任务与轮询）。
+var latestAgentVersionCache = &versionCache{}
+
 func (c *versionCache) get() (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

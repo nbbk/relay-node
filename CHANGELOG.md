@@ -2,6 +2,12 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.66 更新
+
+- 目标 agent 版本卡片自动显示最新版本＋发布页链接（用户 2026-12-01 18:26 截图提：目标 agent 版本那里应该能自动显示最新版本和发布项目的链接地址，防止面板没拉取到版本的时候，可以点击链接直接过去查看版本）。修法：①后端新增 fetchLatestAgentVersion，走 GitHub API 取 agent 最新 Release 的 tag（去 v 前缀，如 v0.1.14 → 0.1.14），10 秒超时（与面板查更新同款 ctxTimeout），1 小时缓存（与 latestVersion 同款 versionCache），随 settings GET 一起返回 latest_agent_version 字段——打开设置页时拉一次，不新增后台任务与轮询，只复用已有调用链；②卡片里新增一行“最新版本：”＋常驻链接“查看 agent 发布页”（https://github.com/nbbk/zhexuexi-node-backend/releases，新窗口打开），链接任何时候都在；③拉取失败时（API 不通、超时、无 Release、tag 格式不对）该行显示“拉取失败，点链接查看”，不弹窗、不阻塞设置页其他内容、不改目标版本输入框的值；④“目标版本：”输入框、“保存目标版本”按钮、说明文字、agent 升级流程本身一律不动。注意：任务单上写的仓库名 nbbk/zhexuexi-agent 查 GitHub API 是 404（不存在），agent 真正的发版仓库是 nbbk/zhexuexi-node-backend（目标版本保存时验 SHA 用的 agentReleaseBaseURL 也指这里），取数与链接都按实测的这个仓库走。
+- 测试：新增 Go panel_1466_test.go（9 项：版本断言 TestVersion1466＋CHANGELOG TestChangelog1466＋教程版本现状句 TestTutorialVersion1466＋取 tag TestFetchLatestAgentVersion1466＋缓存 TestLatestAgentVersionCache1466＋settings 带最新版 TestSettingsLatestAgentVersion1466＋settings 拉不到不阻塞 TestSettingsLatestAgentVersionFailed1466＋卡片结构 TestAgentTargetCardHTML1466＋回填与保存不动 TestAgentTargetCardJS1466）；jsdom test-1466.js（新文件，24 项：静态 9、拉到最新版渲染 7、拉不到渲染 5、保存行为 3）；沙箱重渲染 render-1466-verify.py（360px／1280px × 管理／完整模式：拉到时显示版本号、链接新窗口到 agent releases 页；拉不到时显示“拉取失败，点链接查看”、链接仍在、页面其他内容正常；目标版本输入框填值保存与原来一致）。全量 Go：`TZ=UTC go test -race -timeout 30m -count=1`（Go 1.22.2，`~/workspace/toolchains/go/bin/go`），`ok relay-panel 828.893s`，0 FAIL，顶层测试函数 929 个（1.4.65 的 920 个＋新增 9 个）。jsdom 全量回归 TOTAL pass=6342 fail=0 files_failed=0（1.4.65 的 6318 项＋新 test-1466.js 24 项，一次不间断整轮）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：设置页 → 系统选项卡 → 检查更新卡片下方“目标 agent 版本”卡片里，“最新版本：”显示 0.1.14，旁边“查看 agent 发布页”点开是 agent 的 GitHub releases 页；目标版本输入框与保存按钮、说明文字与原来一样。
+
 ### v1.4.65 更新
 
 - 管理面板也要说明为什么没有倍率功能（用户 2026-12-01 15:56–15:59 两张截图拍板）：中转倍率是每台中转面板自己的设置（存各面板 config.json，记账时在那台面板 ingest 里乘），管理面板本机没有中转、只汇总各面板已算好的流量，所以管理模式下中转倍率那一节是隐藏的（2026-12-01 10:31 定的设计）；但解释只写在完整面板中转倍率那一节的 hint 里（“管理面板本机没有中转，中转倍率这一节不显示，中转倍率由各中转面板自己设”），管理面板的用户根本看不到，管理面板的限流端口与倍率卡片里只字未提为什么没有倍率可设。修法：管理模式下，设置页 → 系统选项卡 → 限流端口与倍率卡片里，中转倍率那一节隐藏的位置改成一句说明（只显示文字，不给输入框、不给保存按钮——管理面板本来就没有倍率可设，不造假输入框），文案：“中转倍率由各中转面板自己设：流量经过哪台中转机，就按那台的倍率算；管理面板本机没有中转，这里没有倍率可设。”完整面板那一节的 hint 原文不动（它说的是对的，只是放错了地方）。同卡片开头的公式句也顺手修了：管理模式下主语“本台中转机”不准确（本机不是中转机，倍率是流量经过的那台中转面板的），与新加的说明并排看会打架（上句说“本台中转机的倍率”，下句说“本机没有中转”）；修法是两段文案按模式显隐——管理模式下显示“各中转面板的流量倍率与单落地的倍率相乘……”，完整面板上“本台中转机”保持原样；只换主语，公式与数字不动（公式本身是对的：最终计入的用量＝实际流量 × 落地倍率 × 中转倍率）。

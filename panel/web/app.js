@@ -4793,6 +4793,10 @@ async function loadSettingsPage(opts) {
     // 目标 agent 版本（v1.4.53）：输入框按 settings 回显填值，留空＝不升级。
     const atv = $('#agent-target-version');
     if (atv) atv.value = st.target_agent_version || '';
+    // 目标 agent 版本（v1.4.66）：最新版本从 settings 回显；拉不到时显示
+    // “拉取失败，点链接查看”，发布页链接常驻在 HTML 里；输入框的值不动。
+    const alv = $('#agent-latest-version');
+    if (alv) alv.textContent = st.latest_agent_version || '拉取失败，点链接查看';
   } catch (e) { toast('设置加载失败：' + e.message, 'err'); }
   // v1.4.36（P2-7）：7 个列表只在进设置页时全量拉一次；保存路径走
   // reloadSettingsForm()（opts.lists === false），只重填设置表单、不重拉列表，

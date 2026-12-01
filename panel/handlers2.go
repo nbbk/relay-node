@@ -65,6 +65,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"version":          Version, "latest_version": latest, "update_available": update,
 		// 目标 agent 版本（v1.4.53）：设置页“检查更新”卡片里的输入框回填用。
 		"target_agent_version": s.cfg.TargetAgentVersion,
+		// 最新 agent 版本（v1.4.66）：同一卡片里“最新版本”那行回显用；拉不到
+		// 时是 ""，前端显示“拉取失败，点链接查看”，发布页链接常驻在 HTML 里。
+		"latest_agent_version": s.latestAgentVersion(),
 	}))
 }
 
@@ -390,6 +393,66 @@ func (s *Server) latestVersion() (string, bool) {
 	}
 	latestVersionCache.set(v)
 	return v, isNewerVersion(v, Version)
+}
+
+// agentLatestReleaseURL agent 最新 Release 的 GitHub API 地址（包级变量，
+// 测试可替身）。agent 的发版仓库是 nbbk/zhexuexi-node-backend（注意：不是
+// zhexuexi-agent，那个仓库不存在——2026-12-01 查 GitHub API 实测 404；
+// handleTargetAgentVersionSet 验 SHA 用的 agentReleaseBaseURL 也指这里）。
+// 发布页链接见 web/index.html 里“目标 agent 版本”卡片的静态链接，须与
+// 这里的仓库保持一致。
+var agentLatestReleaseURL = "https://api.github.com/repos/nbbk/zhexuexi-node-backend/releases/latest"
+
+// fetchLatestAgentVersion 取 agent 最新 Release 的 tag（去 v 前缀，如
+// v0.1.14 → 0.1.14）。超时 10 秒（与 fetchMainCommitSHA 同款 ctxTimeout）。
+// tag 不是数字点分形、无 Release（404）、超时都算拉取失败。
+func fetchLatestAgentVersion() (string, error) {
+	ctx, cancel := ctxTimeout(10 * time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", agentLatestReleaseURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("agent 最新 Release 请求失败（HTTP %d）", resp.StatusCode)
+	}
+	var rel struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&rel); err != nil {
+		return "", fmt.Errorf("agent 最新 Release 解析失败：%w", err)
+	}
+	v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rel.TagName), "v"))
+	if v == "" {
+		return "", fmt.Errorf("agent 最新 Release 的 tag 为空")
+	}
+	// 只接受纯数字三段式（与设置目标版本时同一口径，避免 agent 侧版本比较歧义）。
+	if _, ok := parseVersionNums(v); !ok || len(strings.Split(v, ".")) != 3 {
+		return "", fmt.Errorf("agent 最新 Release 的 tag 格式不对：%q", rel.TagName)
+	}
+	return v, nil
+}
+
+// latestAgentVersion 设置页“目标 agent 版本”卡片的“最新版本”回显用：
+// 缓存 1 小时（与 latestVersion 同款），拉取失败返回 ""、不缓存——前端
+// 显示“拉取失败，点链接查看”，不冒充、不弹窗、不阻塞设置页其他内容。
+// 拉取时机就是 settings GET 本身（打开设置页时拉一次），不新增调用链。
+func (s *Server) latestAgentVersion() string {
+	if v, ok := latestAgentVersionCache.get(); ok {
+		return v
+	}
+	v, err := fetchLatestAgentVersion()
+	if err != nil {
+		return ""
+	}
+	latestAgentVersionCache.set(v)
+	return v
 }
 
 // latestVersionFresh 手动“检查更新”用：绕过 1 小时缓存，强制重新拉取。
