@@ -1362,11 +1362,11 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   const upUser = String(n.upstream_username || '');
   const upstreamModeLabel = upHost ? '经 SOCKS5 上游 ' + upHost + ':' + (upPort || '—') : '直连（未配上游）';
   const upstreamForm = linkModeEditable === false ? '<p class="muted small">远程节点的上游代理请到远程面板上改。</p>' :
-    '<div class="form-grid">' +
-    '<div><label for="node-upstream-host">上游地址 <span class="hint">选填，IP 或域名；留空＝停用上游</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
+    '<div class="form-grid node-upstream-form">' +
+    '<div><label for="node-upstream-host">上游地址 <span class="hint">选填，IP 或域名</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
     '<div><label for="node-upstream-port">上游端口 <span class="hint">配了地址时必填，1–65535</span></label><input id="node-upstream-port" type="number" min="1" max="65535" value="' + esc(String(upPort)) + '" placeholder="1080"></div>' +
     '<div><label for="node-upstream-user">上游用户名 <span class="hint">选填，无账号就空着</span></label><input id="node-upstream-user" value="' + esc(upUser) + '"></div>' +
-    '<div><label for="node-upstream-pass">上游密码 <span class="hint">选填；地址没换时留空＝不改</span> <button type="button" class="ib-help-btn" data-ib-help="node-upstream" aria-label="上游 SOCKS5 代理填写说明" aria-expanded="false">ⓘ</button></label><input id="node-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改（换地址后留空＝无密码）"></div>' +
+    '<div><label for="node-upstream-pass">上游密码 <span class="hint">选填，留空＝不改</span> <button type="button" class="ib-help-btn" data-ib-help="node-upstream" aria-label="上游 SOCKS5 代理填写说明" aria-expanded="false">ⓘ</button></label><input id="node-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
     '</div>' +
     '<p class="muted small">TCP/UDP 均走该代理；HY2/TUIC 需商家支持 UDP，否则不通。地址留空＝停用上游，改回直连；换了地址后用户名／密码留空表示新上游无账号／无密码。</p>' +
     '<div class="error-box hidden" id="node-upstream-error" hidden></div>' +
@@ -6383,7 +6383,7 @@ async function loadAnnouncements() {
     const arr = r.announcements || (Array.isArray(r) ? r : []);
     announcementsCache = arr;
     if (!announcementsCache.length) { list.innerHTML = '<p class="muted small">暂无公告</p>'; return; }
-    list.innerHTML = '<div class="table-wrap"><table><thead><tr><th>标题</th><th>创建时间</th><th>正文预览</th><th>操作</th></tr></thead><tbody>' +
+    list.innerHTML = '<div class="table-wrap ann-table-wrap"><table><thead><tr><th>标题</th><th>创建时间</th><th>正文预览</th><th>操作</th></tr></thead><tbody>' +
       announcementsCache.map((a) => '<tr><td>' + esc(a.title || '') + (a.pinned ? ' <span class="badge yellow">置顶</span>' : '') + '</td>' +
         '<td>' + esc(fmtDate(a.created_at)) + '</td>' +
         '<td><span class="small muted">' + esc(announcementPreview(a.body)) + '</span></td>' +
@@ -8782,7 +8782,7 @@ async function loadIndMergedSubsList() {
     indMergedSubPage = pg.cur;
     // v1.4.41：badge 原来与 h3 文本完全重复（“独立合并订阅 独立合并订
     // 阅”），改成条数。
-    list.innerHTML = '<h3>独立合并订阅 <span class="badge">共 ' + filtered.length + ' 条</span></h3><div class="table-wrap"><table><thead><tr><th>序号</th><th>ID</th><th>名字</th><th>勾选摘要</th><th>订阅出哪些节点</th><th>到期</th><th>已用／总流量</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
+    list.innerHTML = '<h3>独立合并订阅 <span class="badge">共 ' + filtered.length + ' 条</span></h3><div class="table-wrap indmerged-table-wrap"><table><thead><tr><th>序号</th><th>ID</th><th>名字</th><th>勾选摘要</th><th>订阅出哪些节点</th><th>到期</th><th>已用／总流量</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
       pg.slice.map((s, i) => '<tr data-indmerged-row="' + esc(s.id) + '"><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td><td class="mono" title="' + esc(String(s.id)) + '">' + esc(String(s.id)) + ' <button class="btn secondary sm" type="button" data-indmerged-copy-id="' + esc(String(s.id)) + '" title="复制完整 ID">复制</button></td>' +
         '<td>' + esc(s.name || '未命名') + '<br><span class="small muted">' + esc(String(s.id)) + '</span></td>' +
         '<td>' + (s.empty ? '<span class="muted">尚未勾选落地或后端节点</span>' : esc(s.summary || '')) + '</td>' +

@@ -886,7 +886,7 @@
             <p class="muted">每次备份都先存本机；R2 和七牛云开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。</p>
             <div class="btn-row" style="margin-top:0"><button class="btn" id="bk-now" type="button">立即备份</button></div>
             <h2 style="margin-top:20px">自动定时备份</h2>
-            <div class="btn-row" style="margin-top:0;flex-wrap:wrap">
+            <div class="btn-row bk-auto-row" style="margin-top:0;flex-wrap:wrap">
               <label class="small"><input id="bk-enabled" type="checkbox"> 启用自动备份</label>
               <label class="small">时间 <input id="bk-time" type="time" value="03:00" style="width:96px"></label>
               <label class="small">保留份数 <input id="bk-keep" type="number" min="1" max="30" value="7" style="width:64px"></label>
@@ -917,7 +917,7 @@
             </div>
             <div class="rb-panel hidden" role="tabpanel" id="rb-panel-r2" aria-labelledby="rb-tab-r2" hidden>
             <h3 style="margin-top:16px">Cloudflare R2</h3>
-            <label class="small"><input id="rb-r2-enabled" type="checkbox"> 启用 R2 上传</label>
+            <label class="small check-inline"><input id="rb-r2-enabled" type="checkbox"> 启用 R2 上传</label>
             <div class="form-grid">
               <div><label for="rb-r2-account">账号 ID</label><input id="rb-r2-account" type="text" placeholder="Cloudflare 账号 ID"></div>
               <div><label for="rb-r2-bucket">桶名</label><input id="rb-r2-bucket" type="text" placeholder="如 relay-backups"></div>
@@ -931,7 +931,7 @@
             <div id="rb-r2-list" style="margin-top:8px"></div>
             </div>
             <div class="rb-panel hidden" role="tabpanel" id="rb-panel-qiniu" aria-labelledby="rb-tab-qiniu" hidden>
-            <label class="small"><input id="rb-qn-enabled" type="checkbox"> 启用七牛云上传</label>
+            <label class="small check-inline"><input id="rb-qn-enabled" type="checkbox"> 启用七牛云上传</label>
             <div class="form-grid">
               <div><label for="rb-qn-region">区域</label><select id="rb-qn-region">
                 <option value="cn-east-1">华东-浙江</option>

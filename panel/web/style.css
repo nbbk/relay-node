@@ -124,7 +124,7 @@ p{margin:6px 0}
 /* ---- 按钮 ---- */
 .btn{
   display:inline-block; background:var(--accent); color:var(--on-accent); border:1px solid transparent;
-  border-radius:10px; padding:11px 18px; font-size:15px; font-weight:600; text-align:center;
+  border-radius:10px; padding:11px 18px; font-size:15px; font-weight:600; text-align:center; white-space:nowrap;
 }
 .btn:hover{background:var(--accent-hover)}
 .btn:disabled{opacity:.55; cursor:not-allowed}
@@ -213,8 +213,30 @@ td .btn{margin:2px}
 /* ---- 表单 ---- */
 .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:0 16px}
 .form-grid .full{grid-column:1 / -1}
+/* v1.4.63：节点详情“上游 SOCKS5 代理”表单改单列——两列时每列约
+   230px（弹窗 560px 宽），“上游地址／上游密码”的 label＋hint＋ⓘ
+   挤成两行、ⓘ 贴到换行后的文字上，密码框占位文字也被裁（占位要
+   256px、框只有 229px）；单列后每项占满弹窗宽。label 改 flex 行，
+   hint 是弹性项、ⓘ 不收缩不进文字流，再怎么换行也不重叠。只收这处
+   表单（.node-upstream-form），其他 .form-grid 不动。 */
+.node-upstream-form{grid-template-columns:1fr}
+.node-upstream-form label{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap}
+.node-upstream-form label .hint{flex:1 1 auto; min-width:0}
+.node-upstream-form label .ib-help-btn{flex-shrink:0; align-self:center}
 .checkbox-row{display:flex; align-items:center; gap:8px; margin:10px 0}
 .checkbox-row input{width:auto; accent-color:var(--accent)}
+/* v1.4.63：备份页复选框标签——两个毛病同根：全局 input{width:100%}
+   会把 label 里的 checkbox 撑满整行（“启用自动备份”量出来 checkbox
+   就 101px 宽、文字被挤到下一行；R2／七牛云的启用复选框与文字分居卡片
+   两端），而 .btn-row 里的 label 是可收缩的 flex 项、中文按字断行
+   （“启用自动备份”挤成两行）。修法：自动备份行三个 label 都不换行
+   不收缩、checkbox 定 18px；R2／七牛云的启用 label 改行内 flex、
+   checkbox 同款 18px。 */
+.bk-auto-row{align-items:center}
+.bk-auto-row>label{display:inline-flex; align-items:center; gap:6px; margin:0; white-space:nowrap; flex:0 0 auto}
+.bk-auto-row input[type="checkbox"]{width:18px; height:18px; flex:0 0 auto; accent-color:var(--accent)}
+.check-inline{display:inline-flex; align-items:center; gap:6px; margin:0; white-space:nowrap}
+.check-inline input[type="checkbox"]{width:18px; height:18px; flex:0 0 auto; accent-color:var(--accent)}
 .radio-card{display:block; border:1px solid var(--border); border-radius:12px; padding:14px; margin:10px 0; cursor:pointer}
 .radio-card:hover{border-color:var(--accent)}
 .radio-card input{width:auto; accent-color:var(--accent)}
@@ -398,8 +420,12 @@ html[data-theme="dark"] .log-box{background:#020617}
 /* v1.4.55：后端节点卡片标题不断词不断行——标题里的 IP 是整体、徽标是
    整体：标题一行放不下时尾部省略（全名与地址在详情弹窗里），徽标不被
    flex 挤窄、不断成两行。只修节点卡片（data-node-card），落地／证书／
-   集中管理卡片不动。 */
-.mini-card[data-node-card] .mini-top h3{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; word-break:normal; min-width:0}
+   集中管理卡片不动。
+   v1.4.63：用户要标题完整显示（“香港plus-美国01（154.37.217.135）”
+   末尾数字和右括号被省略号取代），改成允许换行：标题在自然断点处换行
+   （连字符／中文字符／左括号后），只有 IP 本身一行放不下时才在数字
+   中间断（overflow-wrap:break-word）；徽标仍不收缩不断行。 */
+.mini-card[data-node-card] .mini-top h3{white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; min-width:0}
 .mini-card[data-node-card] .mini-top>span{flex-shrink:0; white-space:nowrap}
 .mini-card .mini-row{display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:4px 0; color:var(--muted)}
 .mini-card .mini-row b{color:var(--text); font-weight:600; text-align:right; word-break:break-all}
@@ -539,6 +565,23 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 .user-table-wrap thead th:first-child{background:var(--surface-muted)}
 .user-table-wrap th:last-child,.user-table-wrap td:last-child{position:sticky;right:0;background:var(--surface);z-index:1}
 .user-table-wrap thead th:last-child{background:var(--surface-muted)}
+/* ---- v1.4.63：三张表短词列不换行 ---- */
+/* 表在横向滚动容器里，列宽不够时浏览器把短词列往 1 字宽压：状态“正常”
+   排成“正／常”、操作按钮排成“操／作”、表头同款竖排（管理面板三张表
+   1.4.62 真机验出）。修法只动列宽：短词列 nowrap，挤压由能换行的长内容
+   列承担（ID 的 mono 可断行、勾选摘要／正文预览本来就会换行）；合并订阅
+   表 min-width 与订阅用户表同款 900px。列号按现表结构（改列时同步改）：
+   订阅用户 11 列：只留 ID（第 2 列）可换行；独立合并订阅 9 列：只留
+   ID（第 2 列）与勾选摘要（第 4 列）可换行；公告 4 列：只留标题
+   （第 1 列）与正文预览（第 3 列）可换行。表格结构与数据不动。 */
+.user-table-wrap td:not(:nth-child(2)){white-space:nowrap}
+.user-table-wrap td .btn{white-space:nowrap}
+.indmerged-table-wrap table{min-width:900px}
+.indmerged-table-wrap th{white-space:nowrap}
+.indmerged-table-wrap td:nth-child(1),.indmerged-table-wrap td:nth-child(3),.indmerged-table-wrap td:nth-child(5),.indmerged-table-wrap td:nth-child(6),.indmerged-table-wrap td:nth-child(7),.indmerged-table-wrap td:nth-child(8),.indmerged-table-wrap td:nth-child(9){white-space:nowrap}
+.indmerged-table-wrap td .btn{white-space:nowrap}
+.ann-table-wrap th{white-space:nowrap}
+.ann-table-wrap td:nth-child(2),.ann-table-wrap td:nth-child(4){white-space:nowrap}
 
 /* ---- v1.4.37：玻璃拟物主题专属规则（只在 html[data-theme="glass"] 下生效，
    旧浅色／深色主题完全不受影响；数值见文件头部的 glass 变量块与共享 token）。

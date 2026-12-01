@@ -35,17 +35,17 @@ import (
 	"testing"
 )
 
-// TestVersion1462 版本号与 VERSION 文件都是 1.4.62。
+// TestVersion1462 版本号与 VERSION 文件都是 1.4.63。
 func TestVersion1462(t *testing.T) {
-	if Version != "1.4.62" {
-		t.Fatalf("Version 应为 1.4.62，实际 %q", Version)
+	if Version != "1.4.63" {
+		t.Fatalf("Version 应为 1.4.63，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.62" {
-		t.Fatalf("VERSION 文件应为 1.4.62，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.63" {
+		t.Fatalf("VERSION 文件应为 1.4.63，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -183,7 +183,7 @@ func TestRelayDocs1462(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"面板版本现状以 **1.4.62** 为准",
+		"面板版本现状以 **1.4.63** 为准",
 		"入站卡片上显示SOCKS5上游出口",
 		"入站卡片上还有一行“中转”",
 		"经××中转",

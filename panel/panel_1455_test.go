@@ -29,15 +29,15 @@ import (
 
 // TestVersion1455 版本号与 VERSION 文件都是 1.4.59。
 func TestVersion1455(t *testing.T) {
-	if Version != "1.4.62" {
-		t.Fatalf("Version 应为 1.4.62，实际 %q", Version)
+	if Version != "1.4.63" {
+		t.Fatalf("Version 应为 1.4.63，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.62" {
-		t.Fatalf("VERSION 文件应为 1.4.62，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.63" {
+		t.Fatalf("VERSION 文件应为 1.4.63，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -94,18 +94,20 @@ func TestRevokeClearsShownSubLink1455(t *testing.T) {
 	}
 }
 
-// TestNodeCardNoWrap1455 节点卡片不断词不断行：作用域只限
-// .mini-card[data-node-card]，标题 nowrap＋ellipsis、徽标不收缩不断行；
-// 通用 .mini-card h3 仍是 word-break:break-all（落地／证书卡片不动）。
+// TestNodeCardNoWrap1455 节点卡片标题完整显示：作用域只限
+// .mini-card[data-node-card]，1.4.55 的 nowrap＋ellipsis 已由 1.4.63 改成
+// 允许换行（标题在自然断点处换行，只有 IP 本身一行放不下时才在数字中间断），
+// 徽标仍不收缩不断行；通用 .mini-card h3 仍是 word-break:break-all
+//（落地／证书卡片不动）。
 func TestNodeCardNoWrap1455(t *testing.T) {
 	b, err := os.ReadFile("web/style.css")
 	if err != nil {
 		t.Fatalf("读 style.css 失败：%v", err)
 	}
 	css := string(b)
-	h3 := ".mini-card[data-node-card] .mini-top h3{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; word-break:normal; min-width:0}"
+	h3 := ".mini-card[data-node-card] .mini-top h3{white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; min-width:0}"
 	if !strings.Contains(css, h3) {
-		t.Fatalf("style.css 应有节点卡片标题不断行规则：%s", h3)
+		t.Fatalf("style.css 应有节点卡片标题可换行规则（1.4.63）：%s", h3)
 	}
 	badge := ".mini-card[data-node-card] .mini-top>span{flex-shrink:0; white-space:nowrap}"
 	if !strings.Contains(css, badge) {
