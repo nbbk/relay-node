@@ -39,17 +39,17 @@ import (
 	"testing"
 )
 
-// TestVersion1463 版本号与 VERSION 文件都是 1.4.63。
+// TestVersion1463 版本号与 VERSION 文件都是 1.4.64。
 func TestVersion1463(t *testing.T) {
-	if Version != "1.4.63" {
-		t.Fatalf("Version 应为 1.4.63，实际 %q", Version)
+	if Version != "1.4.64" {
+		t.Fatalf("Version 应为 1.4.64，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.63" {
-		t.Fatalf("VERSION 文件应为 1.4.63，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.64" {
+		t.Fatalf("VERSION 文件应为 1.4.64，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -128,15 +128,18 @@ func TestTableNowrap1463(t *testing.T) {
 		t.Fatalf("读 style.css 失败：%v", err)
 	}
 	c := string(css)
+	// v1.4.64：订阅用户表改口径——1.4.63 的“除 ID 外全部列 nowrap”把表撑出
+	// 卡片，改成只锁短词列（序号／到期／状态／链接模式／操作）nowrap，长内容列
+	// 可换行。断言跟新口径走。
 	for _, want := range []string{
-		".user-table-wrap td:not(:nth-child(2)){white-space:nowrap}",
+		".user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11){white-space:nowrap}",
 		".indmerged-table-wrap table{min-width:900px}",
 		".indmerged-table-wrap th{white-space:nowrap}",
 		".ann-table-wrap th{white-space:nowrap}",
 		".ann-table-wrap td:nth-child(2),.ann-table-wrap td:nth-child(4){white-space:nowrap}",
 	} {
 		if !strings.Contains(c, want) {
-			t.Fatalf("style.css 缺 1.4.63 表格短列规则：%s", want)
+			t.Fatalf("style.css 缺 1.4.64 表格短列规则：%s", want)
 		}
 	}
 	// 订阅用户表已有的粘性列与表头 nowrap 不动。
@@ -230,13 +233,13 @@ func TestBackupCheckbox1463(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1463 仓库教程的版本现状句是 1.4.63。
+// TestTutorialVersion1463 仓库教程的版本现状句是 1.4.64。
 func TestTutorialVersion1463(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.63** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.63")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.64** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.64")
 	}
 }

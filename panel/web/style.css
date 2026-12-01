@@ -508,6 +508,19 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
    删除按钮的红色破坏性样式（.btn.danger）不动。 */
 .mini-card[data-node-card] .btn-row, .list-row[data-node-row] .btn-row{flex-wrap:nowrap; gap:5px}
 .mini-card[data-node-card] .btn-row .btn, .list-row[data-node-row] .btn-row .btn{padding:5px 7px; font-size:12px; white-space:nowrap}
+/* ---- v1.4.64：不拆散的行内整体（节点卡片标题里的 IP 含括号）与入站按钮行 ---- */
+/* .nowrap：包住“（IP）”这类必须一体的行内片段，换行只发生在它前面（节点名与
+   IP 之间），不拆 IP 中间；h3 的 overflow-wrap:break-word 仍作兜底（卡片极窄
+   时 IP 实在放不下才断，不溢出卡片）。 */
+.nowrap{white-space:nowrap}
+/* 入站模板弹窗里的入站卡片按钮行（7 个按钮）：14px 时桌面端一行约 496px、
+   360px 下挤成 3 行紧贴，1.4.63 真机“二维码”仍裁字。沙箱 360／1280 量出
+   按钮满宽、代码里无宽度上限（.btn flex:0 0 auto＋nowrap、.card 无 overflow、
+   弹窗只纵向滚动、资源 no-cache、body 已有 -webkit-text-size-adjust:100%），
+   根因未定位，见 164-changes.md。本版只消拥挤：改紧凑尺寸，与节点卡片按钮
+   （1.4.18）同款 12px／5px 7px；行仍换行，不用 nowrap——360px 下 7 个紧凑
+   按钮一行放不下会溢出卡片。升版后真机复验仲裁。 */
+.ib-btn-row .btn{padding:5px 7px; font-size:12px}
 .list-search{
   flex:1; max-width:420px; padding:9px 12px; border:1px solid var(--border);
   border-radius:999px; background:var(--surface); color:var(--text); font-size:14px;
@@ -573,8 +586,19 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
    表 min-width 与订阅用户表同款 900px。列号按现表结构（改列时同步改）：
    订阅用户 11 列：只留 ID（第 2 列）可换行；独立合并订阅 9 列：只留
    ID（第 2 列）与勾选摘要（第 4 列）可换行；公告 4 列：只留标题
-   （第 1 列）与正文预览（第 3 列）可换行。表格结构与数据不动。 */
-.user-table-wrap td:not(:nth-child(2)){white-space:nowrap}
+   （第 1 列）与正文预览（第 3 列）可换行。表格结构与数据不动。
+   v1.4.64：订阅用户表改口径——1.4.63 把除 ID 外全部列锁 nowrap 后，表宽
+   撑出卡片、底部出横向滚动条、右侧“链接走直连还是中转”表头被卡片右缘截断
+   （1.4.63 真机验出）。只锁短词列（序号／到期徽标／状态徽标／链接模式短标签
+   ／操作按钮）nowrap；长内容列（名字／档位／权限组／已用总流量／注册时间）
+   恢复可换行，挤压由它们承担；表 min-width 900px 与表头 nowrap 不动。
+   光改口径还不够：沙箱 1280px 实测表仍 936px、容器 908px，差 28px——宽度
+   大头是定宽内容（到期徽标“2027-11-27 到期”144px、链接模式表头 10 字
+   141px），改文案会动用户措辞，不碰；改成把本表（全站最宽，11 列）横向
+   cell padding 从 12px 收至 8px（纵向 11px 不动），最小宽 936→约 848px，
+   1280px 下留约 60px 余量；其他表 padding 不动。 */
+.user-table-wrap th,.user-table-wrap td{padding:11px 8px}
+.user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11){white-space:nowrap}
 .user-table-wrap td .btn{white-space:nowrap}
 .indmerged-table-wrap table{min-width:900px}
 .indmerged-table-wrap th{white-space:nowrap}
@@ -582,6 +606,12 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 .indmerged-table-wrap td .btn{white-space:nowrap}
 .ann-table-wrap th{white-space:nowrap}
 .ann-table-wrap td:nth-child(2),.ann-table-wrap td:nth-child(4){white-space:nowrap}
+/* v1.4.64：公告标题列仍折字——“开发成功”折成“开发成／功”、“维护通知”折成
+   “维护通／知”，是 CJK 默认按字断行。标题 td 加 keep-all（短标题整词不断，
+   只在空格／标点处断）＋min-width:96px（约 7 字一行），再加
+   overflow-wrap:break-word 兜底（单个超长无空格标题实在放不下时才在词中断开，
+   不撑出卡片）；创建时间与操作列的 nowrap 不动。 */
+.ann-table-wrap td:nth-child(1){word-break:keep-all; overflow-wrap:break-word; min-width:96px}
 
 /* ---- v1.4.37：玻璃拟物主题专属规则（只在 html[data-theme="glass"] 下生效，
    旧浅色／深色主题完全不受影响；数值见文件头部的 glass 变量块与共享 token）。

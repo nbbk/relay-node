@@ -1174,7 +1174,7 @@ function agentVersionCell(n) {
 function nodeMiniCard(n) {
   const h = nodeListHealth(n);
   return '<div class="mini-card static' + (h.status === 'offline' ? ' offline' : '') + '" data-node-card="' + esc(String(n.id)) + '">' +
-    '<div class="mini-top"><h3>' + esc(n.name || '') + '（' + esc(n.address || '') + '）</h3><span>' + nodeListHealthHtml(n) + '</span></div>' +
+    '<div class="mini-top"><h3>' + esc(n.name || '') + '<span class="nowrap">（' + esc(n.address || '') + '）</span></h3><span>' + nodeListHealthHtml(n) + '</span></div>' +
     '<div class="mini-row"><span>上报健康</span><b>' + esc((n.backend_health && n.backend_health.detail) || '尚未上报') + '</b></div>' +
     '<div class="mini-row"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
     '<div class="mini-row"><span>已应用配置版本</span><b>' + esc(String(n.config_version == null ? '—' : n.config_version)) + '</b></div>' +
@@ -2163,7 +2163,7 @@ function renderNodeInbounds(inbounds) {
       '<div class="kv"><span>中转</span><b>' + esc(inboundRelayLabel(inb)) + '</b></div>' +
       '<div class="kv"><span>SOCKS5上游出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
-      '<div class="btn-row">' +
+      '<div class="btn-row ib-btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
       '<button class="btn secondary sm" type="button" data-ib-edit="' + esc(String(inb.inbound_id)) + '"' + dis + '>编辑</button>' +
       '<button class="btn secondary sm" type="button" data-ib-change-port="' + esc(String(inb.inbound_id)) + '" data-ib-tag="' + esc(inb.inbound_tag || '') + '"' + dis + '>换端口</button>' +
@@ -4074,7 +4074,7 @@ function renderLinksToolbar() {
   if (!bar) return;
   const n = linksSelected.size;
   bar.innerHTML = '<div class="links-toolbar">' +
-    '<label><input type="checkbox" id="links-select-all"> 全选（本页）</label>' +
+    '<label class="check-inline"><input type="checkbox" id="links-select-all"> 全选（本页）</label>' +
     '<span class="small" id="links-selected-count">' + (n ? '已选 ' + n + ' 组' : '未选中') + '</span>' +
     '<button class="btn secondary sm" type="button" id="links-batch-export" ' + (n ? '' : 'disabled') + '>批量导出</button>' +
     '<button class="btn danger sm" type="button" id="links-batch-delete" ' + (n ? '' : 'disabled') + '>批量删除</button></div>';
@@ -6411,7 +6411,7 @@ function openAnnouncementModal(a) {
     '<div class="form-grid">' +
     '<div class="full"><label for="announcement-title">标题 <span class="hint">必填，1–60 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-title" aria-label="标题填写说明" aria-expanded="false">ⓘ</button></label><input id="announcement-title" type="text" value="' + esc(p.title || '') + '" placeholder="如 维护通知" maxlength="60"></div>' +
     '<div class="full"><label for="announcement-body">内容 <span class="hint">必填，1–2000 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-body" aria-label="内容填写说明" aria-expanded="false">ⓘ</button></label><textarea id="announcement-body" rows="5" maxlength="2000" placeholder="多行纯文本，如维护时间、影响范围">' + esc(p.body || '') + '</textarea></div>' +
-    '<div class="full"><label><input id="announcement-pinned" type="checkbox"' + (p.pinned ? ' checked' : '') + '> 置顶（置顶的公告排在前面）</label></div>' +
+    '<div class="full"><label class="check-inline"><input id="announcement-pinned" type="checkbox"' + (p.pinned ? ' checked' : '') + '> 置顶（置顶的公告排在前面）</label></div>' +
     '</div>' +
     '<div class="error-box" data-ann-error hidden></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn" type="button" data-ann-save>保存</button>' +
