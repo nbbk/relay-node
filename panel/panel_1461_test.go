@@ -37,17 +37,17 @@ import (
 	"testing"
 )
 
-// TestVersion1461 版本号与 VERSION 文件都是 1.4.61。
+// TestVersion1461 版本号与 VERSION 文件都是 1.4.62。
 func TestVersion1461(t *testing.T) {
-	if Version != "1.4.61" {
-		t.Fatalf("Version 应为 1.4.61，实际 %q", Version)
+	if Version != "1.4.62" {
+		t.Fatalf("Version 应为 1.4.62，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.61" {
-		t.Fatalf("VERSION 文件应为 1.4.61，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.62" {
+		t.Fatalf("VERSION 文件应为 1.4.62，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -84,8 +84,8 @@ func TestUpstreamCopy1461(t *testing.T) {
 	}
 	js := string(aj)
 	for _, want := range []string{
-		`<span>上游出口</span>`,
-		`<span>上游出口方式</span>`,
+		`<span>SOCKS5上游出口</span>`,
+		`<span>SOCKS5上游出口方式</span>`,
 		`直连（未配上游）`,
 		`直连（不走代理）`,
 		`经节点上游`,
@@ -113,9 +113,9 @@ func TestUpstreamDocs1461(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"面板版本现状以 **1.4.61** 为准",
-		"入站卡片上显示上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
-		"上游出口方式（直连（未配上游）／经 SOCKS5 上游）",
+		"面板版本现状以 **1.4.62** 为准",
+		"入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
+		"SOCKS5上游出口方式（直连（未配上游）／经 SOCKS5 上游）",
 	} {
 		if !strings.Contains(tmd, want) {
 			t.Fatalf("TUTORIAL.md 缺 1.4.61 表述：%s", want)
@@ -135,8 +135,8 @@ func TestUpstreamDocs1461(t *testing.T) {
 	}
 	html := string(ih)
 	for _, want := range []string{
-		"入站卡片上显示上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
-		"只看“上游出口方式”那行",
+		"入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
+		"只看“SOCKS5上游出口方式”那行",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("面板内教程页缺 1.4.61 表述：%s", want)

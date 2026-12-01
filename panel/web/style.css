@@ -115,6 +115,11 @@ p{margin:6px 0}
 .kv{display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px dashed var(--border); font-size:15px}
 .kv:last-child{border-bottom:0}
 .kv b{font-weight:600; text-align:right; word-break:break-all}
+/* v1.4.62：.kv 标签不收缩——窄屏下行宽不够时 flex 会按比例挤标签，
+   中文标签被挤掉 1px 就换行（360px 下“协议”竖排成“协／议”、1.4.61
+   起就有；“SOCKS5上游出口方式”10 字在详情弹窗里也被挤换行）。
+   标签定宽不换行，挤压由值承担（值有 break-all，本来就会换行）。 */
+.kv span{flex-shrink:0}
 
 /* ---- 按钮 ---- */
 .btn{

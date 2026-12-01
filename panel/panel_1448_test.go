@@ -29,14 +29,14 @@ import (
 )
 
 func TestVersion1448(t *testing.T) {
-	if Version != "1.4.61" {
+	if Version != "1.4.62" {
 		t.Fatalf("Version 应为 1.4.52，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.61" {
+	if strings.TrimSpace(string(vb)) != "1.4.62" {
 		t.Fatalf("VERSION 文件应为 1.4.52，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -268,7 +268,7 @@ func TestUpstreamPerInboundFrontend1448(t *testing.T) {
 		`全部入站（`,
 		`没有入站走上游`,
 		`body.upstream_mode`,
-		`<span>上游出口</span>`,
+		`<span>SOCKS5上游出口</span>`,
 		`经 SOCKS5 上游`,
 		`parseTrafficMultiplier($('#nodes-ib-multiplier'`,
 		`body.upstream_mode = upModeAdd`,

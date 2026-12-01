@@ -1290,7 +1290,7 @@ function inboundUpstreamMode(inb) {
   if (m === 'follow' || m === 'custom' || m === 'direct') return m;
   return (inb.upstream === undefined || !!inb.upstream) ? 'follow' : 'direct';
 }
-// 一条入站的上游出口文案（v1.4.51，v1.4.61 改文案）：卡片上游出口行与
+// 一条入站的SOCKS5上游出口文案（v1.4.51，v1.4.61 改文案）：卡片SOCKS5上游出口行与
 // 详情汇总共用。upHost 是节点级上游地址（空＝没配）；跟随节点且节点没
 // 配上游时是直连（未配上游）；显式选直连时是直连（不走代理）。
 function inboundUpstreamLabel(inb, upHost) {
@@ -1298,6 +1298,32 @@ function inboundUpstreamLabel(inb, upHost) {
   if (mode === 'custom') return '经自定义上游 ' + String(inb.upstream_host || '') + ':' + (inb.upstream_port || '—');
   if (mode === 'direct') return '直连（不走代理）';
   return upHost ? '经节点上游' : '直连（未配上游）';
+}
+// 入站有没有中转（v1.4.62）：只看已启用的中转路由——目标地址是这台
+// 节点地址、协议与入站传输匹配（TCP 入站找 TCP 路由、UDP 入站找 UDP
+// 路由；UDP 判定与后端 routeIsUDP 同口径：proto 是 udp 或 use_udp
+// 开着）。路由数据复用节点页已拉的 relayRoutesCache（进节点页时
+// loadRelayRoutes 拉过；loadNodeInbounds 打开弹窗时再拉一次，免得
+// 读到旧缓存把有中转读成仅直连）。中转面板名取当前选中的中转机
+// （relayPanelName，登记名），取不到退化成“经中转”。
+// 注意：只按目标地址相等算——路由填的是域名、节点地址是 IP（或反
+// 过来）时对不上，算仅直连；停用的路由、协议不匹配的路由都不算。
+function relayRouteIsUDP(rt) {
+  return String((rt || {}).proto || '').trim().toLowerCase() === 'udp' || !!(rt || {}).use_udp;
+}
+function inboundRelayLabel(inb) {
+  let wantUDP;
+  if (ibIsTCP(inb)) wantUDP = false;
+  else if (inb.transport === 'quic') wantUDP = true;
+  else return '仅直连'; // 传输既非 TCP 系也非 quic（UDP），没有对应的中转路由协议
+  const addr = String(currentInboundsNodeAddress || '').trim().toLowerCase();
+  if (!addr) return '仅直连';
+  const hit = (relayRoutesCache || []).find((rt) => rt && rt.enabled &&
+    String(rt.remote_addr || '').trim().toLowerCase() === addr &&
+    relayRouteIsUDP(rt) === wantUDP);
+  if (!hit) return '仅直连';
+  const name = String(relayPanelName || '').trim();
+  return name ? '经' + name + '中转' : '经中转';
 }
 // 走上游的入站汇总文案（v1.4.51）：只读汇总，不做第二处开关。
 // 跟随节点的入站只在节点配了上游时才算走上游；自定义上游的入站
@@ -1327,8 +1353,8 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   // 不代写，select 置灰（避免 PUT 到本机错误的节点 id 上）。
   const linkModeDisabled = linkModeEditable === false ? ' disabled' : '';
   const linkModeHint = linkModeEditable === false ? '远程节点的链接模式请到远程面板上改。' : 'A＝直连链接（链接名后缀 -A），B＝中转链接（链接名后缀 -B）。「仅 A」只出直连，「A 和 B」两条都出，「仅 B」只出中转；改完立即生效，下次拉订阅就按新模式出链接。';
-  // 上游 SOCKS5 代理（v1.4.46）：上游出口方式直连（未配上游）／经上游 host:port；表单只
-  // 在本机节点详情里出现，远程节点共用模板时只显示上游出口方式（上游须到
+  // 上游 SOCKS5 代理（v1.4.46）：SOCKS5上游出口方式直连（未配上游）／经上游 host:port；表单只
+  // 在本机节点详情里出现，远程节点共用模板时只显示SOCKS5上游出口方式（上游须到
   // 远程面板上改，与链接模式同款做法）。老数据／老面板没这几个字段时
   // 按没配上游（直连（未配上游））显示。
   const upHost = String(n.upstream_host || '').trim();
@@ -1373,7 +1399,7 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<option value="relay"' + (linkMode === 'relay' ? ' selected' : '') + '>仅 B</option></select></div>' +
     '<p class="muted small">' + linkModeHint + '</p>' +
     '<h3>上游 SOCKS5 代理</h3>' +
-    '<div class="kv"><span>上游出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
+    '<div class="kv"><span>SOCKS5上游出口方式</span><b id="node-upstream-mode">' + esc(upstreamModeLabel) + '</b></div>' +
     // v1.4.51：走上游的入站汇总（只读一行，不做第二处开关）；节点没
     // 配上游且没有自定义上游的入站时整行不渲染。
     ((upHost || (d.inbounds || []).some((ib) => inboundUpstreamMode(ib) === 'custom')) ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
@@ -1410,7 +1436,7 @@ async function openNodeDetailModal(nodeId, nodeName) {
   // v1.4.46：上游 SOCKS5 代理保存（本地节点才有表单；远程节点共用模板时
   // 不渲染表单，这段 wiring 找不到按钮就什么都不做）。失败弹窗保持打开、
   // 错误写进本节的错误区（与入站编辑弹窗同款做法），成功只 toast、不关
-  // 详情弹窗，上游出口方式一行就地更新。
+  // 详情弹窗，SOCKS5上游出口方式一行就地更新。
   if (m) onIn(m, '#node-upstream-save', 'click', async () => {
     const errBox = $('#node-upstream-error', m);
     const showErr = (msg) => { if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); errBox.hidden = false; } toast(msg, 'err'); };
@@ -1947,7 +1973,7 @@ function wireNodeIbAddModal(m) {
   const ssPwWrap = $('#nodes-ib-ss-pw-wrap', m);
   const socksUserWrap = $('#nodes-ib-socks-user-wrap', m);
   const socksPwWrap = $('#nodes-ib-socks-pw-wrap', m);
-  // v1.4.51：上游出口三档——跟随节点（默认）／自定义上游／直连；不
+  // v1.4.51：SOCKS5上游出口三档——跟随节点（默认）／自定义上游／直连；不
   // 再置灰（自定义与直连都不依赖节点上游；跟随节点时节点没配上
   // 游就是直连）。选自定义时才显示自定义地址等 4 个字段。
   const upModeSel = $('#nodes-ib-upstream-mode', m);
@@ -2021,7 +2047,7 @@ function wireNodeIbAddModal(m) {
       body.socks_password = $('#nodes-ib-socks-password', m).value.trim() || randomPassword1401(16);
     }
     // v1.4.51：倍率与编辑框同口径（parseTrafficMultiplier：空着＝1，
-    // 0.1–100 之外报错拦住）；上游出口三档始终提交（默认跟随节点）。
+    // 0.1–100 之外报错拦住）；SOCKS5上游出口三档始终提交（默认跟随节点）。
     const multAdd = parseTrafficMultiplier($('#nodes-ib-multiplier', m));
     if (multAdd == null) return;
     body.multiplier = multAdd;
@@ -2073,6 +2099,9 @@ async function loadNodeInbounds(nodeId, nodeName, nodeAddress) {
   try {
     // 证书先拉（入站列表的证书列与置灰都读它；拉不到就当作没有证书）。
     await loadNodeCerts();
+    // v1.4.62：中转行读 relayRoutesCache，进弹窗时再拉一次中转路由，
+    // 免得刚进节点页就点开弹窗、缓存还没回来，把有中转读成仅直连。
+    await loadRelayRoutes();
     const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
     // v1.4.48：回包带 upstream_host，编辑框开关置灰与卡片出口行都读它。
     currentInboundsNodeUpstreamHost = String(r.upstream_host || '').trim();
@@ -2126,9 +2155,13 @@ function renderNodeInbounds(inbounds) {
       // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
       // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
       (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
-      // v1.4.51：上游出口按入站上游三档显示（跟随节点／自定义地址／直连）；
+      // v1.4.51：SOCKS5上游出口按入站上游三档显示（跟随节点／自定义地址／直连）；
       // 跟随节点且节点没配上游时是直连（未配上游）；老数据没 mode 时按旧开关兜底。
-      '<div class="kv"><span>上游出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
+      // v1.4.62：中转行——有匹配的中转路由（目标是这台节点、协议匹配、
+      // 已启用）显示“经××中转”，没有显示“仅直连”。“SOCKS5上游出口”说的是
+      // 节点出站走不走 SOCKS5 代理，中转是另一回事，别混。
+      '<div class="kv"><span>中转</span><b>' + esc(inboundRelayLabel(inb)) + '</b></div>' +
+      '<div class="kv"><span>SOCKS5上游出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -2295,7 +2328,7 @@ function ibCompositeValue(inb) {
 function openInboundEditModal(inb) {
   currentEditInboundId = inb.inbound_id;
   const proto = ibCompositeValue(inb);
-  // v1.4.51：上游出口三档（跟随节点／自定义上游／直连），不再置灰
+  // v1.4.51：SOCKS5上游出口三档（跟随节点／自定义上游／直连），不再置灰
   // （自定义与直连都不依赖节点上游；跟随节点时节点没配上游就是
   // 直连）。老数据没 mode 时按旧开关兜底（见 inboundUpstreamMode）。
   const editUpMode = inboundUpstreamMode(inb);
@@ -2328,7 +2361,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-mode">上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
+    '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
     '<option value="direct"' + (editUpMode === 'direct' ? ' selected' : '') + '>直连</option></select></div>' +
@@ -2370,7 +2403,7 @@ function openInboundEditModal(inb) {
     if (v === 'shadowsocks' && $('#nodes-ib-edit-ss-method', m).value.indexOf('2022-') === 0) $('#nodes-ib-edit-ss-method', m).value = 'aes-256-gcm';
   };
   syncEdit();
-  // v1.4.51：上游出口选自定义时才显示自定义地址等 4 个字段。
+  // v1.4.51：SOCKS5上游出口选自定义时才显示自定义地址等 4 个字段。
   const editUpModeSel = $('#nodes-ib-edit-upstream-mode', m);
   const editUpCustomWrap = $('#nodes-ib-edit-upstream-custom-wrap', m);
   const syncEditUpstreamCustom = () => { if (editUpCustomWrap) editUpCustomWrap.style.display = editUpModeSel && editUpModeSel.value === 'custom' ? '' : 'none'; };
@@ -2406,7 +2439,7 @@ function openInboundEditModal(inb) {
     const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true' };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
-    // v1.4.51：上游出口三档始终提交；选自定义时地址／端口必填，
+    // v1.4.51：SOCKS5上游出口三档始终提交；选自定义时地址／端口必填，
     // 用户名／密码留空＝不改（换地址后留空＝新上游没配这项）。
     const upModeEdit = $('#nodes-ib-edit-upstream-mode', m).value;
     body.upstream_mode = upModeEdit;
@@ -2784,9 +2817,9 @@ const IB_HELP = {
       '建议：配上后 TCP 和 UDP 都走该代理；HY2／TUIC 的 UDP 要商家那台代理支持才通，不支持就不通。只改端口时密码留空＝不改；换了地址后用户名／密码留空表示新上游无账号／无密码，旧凭证不带过去；同地址下想去掉密码，先把地址清空停用、保存，再重新填地址（不填密码）。改完节点 60 秒内应用。',
     ],
   },
-  // 入站上游出口（v1.4.51）：每个入站一个上游选择，三档。
+  // 入站SOCKS5上游出口（v1.4.51）：每个入站一个上游选择，三档。
   'inbound-upstream': {
-    title: '入站上游出口',
+    title: '入站SOCKS5上游出口',
     body: () => [
       '填什么：这条入站出站走哪个上游：跟随节点、自定义上游、直连，三选一。',
       '必填，默认“跟随节点”。',
