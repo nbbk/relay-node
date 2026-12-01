@@ -1,6 +1,6 @@
 package main
 
-// ---------- v1.4.64：1.4.63 逐页验剩下的排版问题，一单全修（只改排版，不改后端行为） ----------
+// ---------- v1.4.65：1.4.63 逐页验剩下的排版问题，一单全修（只改排版，不改后端行为） ----------
 //
 // 起因（两台面板都已升 1.4.63，逐页验出）：
 // ①管理面板节点页入站模板弹窗“二维码”按钮仍裁字；②管理面板订阅页订阅用户表
@@ -40,21 +40,21 @@ import (
 	"testing"
 )
 
-// TestVersion1464 版本号与 VERSION 文件都是 1.4.64。
+// TestVersion1464 版本号与 VERSION 文件都是 1.4.65。
 func TestVersion1464(t *testing.T) {
-	if Version != "1.4.64" {
-		t.Fatalf("Version 应为 1.4.64，实际 %q", Version)
+	if Version != "1.4.65" {
+		t.Fatalf("Version 应为 1.4.65，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.64" {
-		t.Fatalf("VERSION 文件应为 1.4.64，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.65" {
+		t.Fatalf("VERSION 文件应为 1.4.65，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1464 CHANGELOG 有 v1.4.64 一节，写明五处排版修。
+// TestChangelog1464 CHANGELOG 有 v1.4.65 一节，写明五处排版修。
 func TestChangelog1464(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
@@ -236,13 +236,13 @@ func TestCheckboxLabels1464(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1464 仓库教程的版本现状句是 1.4.64。
+// TestTutorialVersion1464 仓库教程的版本现状句是 1.4.65。
 func TestTutorialVersion1464(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.64** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.64")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.65** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.65")
 	}
 }

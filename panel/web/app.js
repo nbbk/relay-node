@@ -4410,7 +4410,8 @@ const SETTINGS_TABS = ['basic', 'security', 'audit', 'domain', 'alerts', 'backup
 // “域名与反代”只剩一张指向订阅页的指针卡，订阅页本身就在管理面板导航里，
 // 指针没有用，藏掉；其余 6 个选项卡（基础／安全／审计／提醒／备份／系统）
 // 都是本面板自己的配置，管理面板也要用，保留。本机专属卡片（任意门地址、
-// 延迟探测、中转倍率）仍按卡片隐藏，见 loadSettingsPage。
+// 延迟探测、中转倍率）仍按卡片隐藏，见 loadSettingsPage。中转倍率那一节在
+// 管理面板下不显示输入框，改显示一句说明（v1.4.65，card-relay-multiplier-note）。
 const MANAGER_SETTINGS_TABS = ['basic', 'security', 'audit', 'alerts', 'backup', 'system'];
 function settingsTabsVisible() { return managerOnly ? MANAGER_SETTINGS_TABS : SETTINGS_TABS; }
 // 管理面板模式下设置页选项卡可见性（v1.4.36）：藏掉“域名与反代”按钮；
@@ -4665,6 +4666,19 @@ async function loadSettingsPage(opts) {
       const c = document.getElementById(cid);
       if (c) c.classList.toggle('hidden', modeOn);
     });
+    // 中转倍率说明（v1.4.65）：管理面板模式下倍率那一节不显示输入框，改显示
+    // 一句说明（倍率由各中转面板自己设，本机没有倍率可设）；完整面板下这句
+    // 说明不显示（那里有输入框，说明写在输入框下面的 hint 里）。
+    const rmn = document.getElementById('card-relay-multiplier-note');
+    if (rmn) rmn.classList.toggle('hidden', !modeOn);
+    // 公式句主语（v1.4.65）：卡片开头的公式句在管理模式下“本台中转机”
+    // 不准确（本机不是中转机，倍率是流量经过的那台中转面板的），与下面
+    // 的倍率说明并排看会打架；两段文案按模式显隐，只换主语、公式与数字
+    // 不动（完整面板上“本台中转机”保持原样），与倍率说明块同一做法。
+    const rlf = document.getElementById('rate-limit-formula-full');
+    if (rlf) rlf.classList.toggle('hidden', modeOn);
+    const rlm = document.getElementById('rate-limit-formula-manager');
+    if (rlm) rlm.classList.toggle('hidden', !modeOn);
     // v1.4.36：managerOnly 与设置接口下发的保持同步，并应用管理面板模式
     // 下设置页选项卡可见性（藏“域名与反代”，正停在它上面时回基础）。
     managerOnly = modeOn;
