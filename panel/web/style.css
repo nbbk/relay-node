@@ -847,3 +847,22 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   /* 证书／节点卡片顶行：右侧徽章不换行、不收缩（与落地行头同款）。 */
   .mini-top>span{flex-shrink:0; white-space:nowrap}
 }
+
+/* ===== v1.4.72：手机版（≤640px）修复——设置页“基础”选项卡横向溢出（用户 2026-12-02 23:50 报） =====
+   症状：每次刷新页面，先正常、然后立马变成横向溢出。成因：“公告”卡片的表是 JS 刷新后
+   才填进去的（loadAnnouncements() 调 /api/v1/announcements，有公告时往 #announcement-list
+   里插 4 列表，包在 .table-wrap 里；表 min-width 520px）。卡片在 .grid.cols-2（手机 1fr）
+   里，.card 没有 min-width:0，grid 子项默认 min-width:auto 被表撑开、把 1fr 轨道撑出
+   390px 视口，整页溢出到 615px。空公告时只显示“暂无公告”，不撑开——所以刷新前正常、
+   刷新后（JS 填表）立马溢出。1.4.71 的 render mock 对公告回空数组，所以漏了。
+   修法：grid 子项加 min-width:0，卡片能缩到轨道宽，表在 .table-wrap 里横滑。
+   全部规则只写在这个媒体查询里；桌面端（≥641px）一条规则都不动。 */
+@media (max-width:640px){
+  .grid > *{min-width:0}
+  /* 公告表：行高 263px——正文预览列被挤到 76px、60 字预览折成 10 行以上。
+     手机上表放宽到 680px、预览列给 180px，行高回到两行左右
+     （1.4.71 档位表放宽到 800px、合并订阅表放宽到 1080px 同款修法；
+     表在 .table-wrap 里横滑，操作列仍在屏外、滑到最右可见）。 */
+  .ann-table-wrap table{min-width:680px}
+  .ann-table-wrap td:nth-child(3){min-width:180px}
+}
