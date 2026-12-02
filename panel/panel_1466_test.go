@@ -35,17 +35,17 @@ import (
 	"testing"
 )
 
-// TestVersion1466 版本号与 VERSION 文件都是 1.4.67。
+// TestVersion1466 版本号与 VERSION 文件都是 1.4.68。
 func TestVersion1466(t *testing.T) {
-	if Version != "1.4.67" {
-		t.Fatalf("Version 应为 1.4.67，实际 %q", Version)
+	if Version != "1.4.68" {
+		t.Fatalf("Version 应为 1.4.68，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.67" {
-		t.Fatalf("VERSION 文件应为 1.4.67，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.68" {
+		t.Fatalf("VERSION 文件应为 1.4.68，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -71,14 +71,14 @@ func TestChangelog1466(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1466 仓库教程的版本现状句是 1.4.67。
+// TestTutorialVersion1466 仓库教程的版本现状句是 1.4.68。
 func TestTutorialVersion1466(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.67** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.67")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.68** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.68")
 	}
 }
 
@@ -201,7 +201,7 @@ func TestSettingsLatestAgentVersion1466(t *testing.T) {
 	latestAgentVersionCache.set("")
 	t.Cleanup(func() { latestAgentVersionCache.set("") })
 	// 面板自己的最新版走缓存，不拉真网（否则测试又慢又不 hermetic）。
-	latestVersionCache.set("1.4.67")
+	latestVersionCache.set("1.4.68")
 	t.Cleanup(func() { latestVersionCache.set("") })
 
 	s := newTestAddLandingServer(t, t.TempDir(), t.TempDir())
@@ -229,7 +229,7 @@ func TestSettingsLatestAgentVersionFailed1466(t *testing.T) {
 	newMockAgentRelease1466(t, &body, &status)
 	latestAgentVersionCache.set("")
 	t.Cleanup(func() { latestAgentVersionCache.set("") })
-	latestVersionCache.set("1.4.67")
+	latestVersionCache.set("1.4.68")
 	t.Cleanup(func() { latestVersionCache.set("") })
 
 	s := newTestAddLandingServer(t, t.TempDir(), t.TempDir())
@@ -243,8 +243,8 @@ func TestSettingsLatestAgentVersionFailed1466(t *testing.T) {
 	if settings["latest_agent_version"] != "" {
 		t.Fatalf("拉不到时 latest_agent_version 应为空，实际：%v", settings["latest_agent_version"])
 	}
-	if settings["version"] != "1.4.67" {
-		t.Fatalf("settings version 应仍为 1.4.67，实际：%v", settings["version"])
+	if settings["version"] != "1.4.68" {
+		t.Fatalf("settings version 应仍为 1.4.68，实际：%v", settings["version"])
 	}
 }
 

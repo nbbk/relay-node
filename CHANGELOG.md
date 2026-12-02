@@ -2,6 +2,13 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.68 更新
+
+- 集中管理卡加一行后端节点数（用户 2026-12-02 拍板：管理面板上这张卡三样式全是 0——本机 0 落地、登记的远程面板也 0 落地；后端节点不是没地方数，节点页“节点统计”子选项卡里有）。修法：落地三类数字（中转／直连／其它）口径不动，不混进后端节点；卡片上另加一行小字“后端节点 X 个 · 入站 Y 个”，A 卡片／B 表格／C 图表三样式都加。数据走已有的 `/api/v1/central/remotes` 回的 `node_stats` 里新加的 `backend` 字段（本机读 nodes.json 登记，入站数含停用的，与节点页统计同一口径），不新增接口、不新增后台任务、不新增轮询；副标题改成“落地节点按中转／直连／其它分；后端节点另见下面一行”。
+- 网关 Vercel／Netlify 配置补 `/m/`（用户 2026-12-02 拍板：`subscription-gateway/serverless/vercel.json` 与 `netlify.toml` 都只有三条，生产用的 Cloudflare Worker 早已接 `/m/`，走 Vercel／Netlify 部署网关时合并订阅 `/m/` 链接会 404）。修法：两份各加一条 `/m/*` 转发（与 `/sub/*` 同款写法，指到面板的 `/m/`）；注释与 serverless README 写明订阅路径在面板里自定义后、这里的 `/sub/` 要同步改（/m/ 是固定路径，不用改）；网关自测脚本里两处条数断言改成 4。另一份副本 `~/workspace/subscription-gateway-kit/` 同步改过，两份逐字一致。
+- 测试：新增 Go panel_1468_test.go（7 项：版本断言 TestVersion1468＋CHANGELOG TestChangelog1468＋教程版本现状句 TestTutorialVersion1468＋后端数不混进总数 TestCentralStatsBackend1468＋集中管理接口端到端 TestCentralRemotesBackend1468＋后端行接线 TestCentralBackendLineHTML1468＋网关 /m/ 转发 TestGatewayServerlessMRoute1468）；旧版 panel_1352_test.go 里 computeNodeStats 的 4 处调用随签名改，panel_1459_test.go 里旧副标题断言改成新文案；jsdom test-1468.js（新文件，见下）；沙箱重渲染 render-1468-verify.py（集中管理页三样式都出后端行）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：集中管理页“节点统计”卡片三种样式切一遍，都有“后端节点 3 个 · 入站 11 个”这一行，落地三类数字不变；Vercel／Netlify 那两份配置不用真部署，只核对文件。
+
 ### v1.4.67 更新
 
 - 侧栏底部仓库链接改成四条（用户 2026-12-01 20:27 截图定：landing-node 换成后端节点、加上客户端，landing-node 放最下面并备注早期停更）。顺序：①relay-node（中转 + 面板）不动；②新增 nbbk/zhexuexi-node-backend（后端节点），占原来 landing-node 的位置；③新增 zhexuexi-client（客户端）；④landing-node（落地节点，早期停更）移到最下面。都在新窗口打开，样式不动。只改侧栏这个 .repo-links 块：入站预设下拉里的“预设 1：landing-node（Xray 核心）／预设 2：landing-node（sing-box 核心）”与教程页“落地机先装 landing-node”那段说的是节点类型预设，不动。

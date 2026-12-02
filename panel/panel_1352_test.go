@@ -35,7 +35,7 @@ func TestNodeStatsCompute1352(t *testing.T) {
 			},
 		},
 	}
-	st := computeNodeStats(local, remotes)
+	st := computeNodeStats(local, backendCount{}, remotes)
 	// 总数：本机 3 + A（中转 2、直连 2、其它 1）+ B 0 = 8；中转 3、直连 3、其它 2。
 	if st.Total != (nodeCount{Relay: 3, Direct: 3, Other: 2}) {
 		t.Fatalf("总数不对：%+v", st.Total)
@@ -73,7 +73,7 @@ func TestNodeStatsOffline1352(t *testing.T) {
 			},
 		},
 	}
-	st := computeNodeStats(nodeCount{}, remotes)
+	st := computeNodeStats(nodeCount{}, backendCount{}, remotes)
 	if st.Total != (nodeCount{Relay: 1, Direct: 1}) {
 		t.Fatalf("离线远程的数不应清零：%+v", st.Total)
 	}
@@ -92,7 +92,7 @@ func TestNodeStatsNeverPolled1352(t *testing.T) {
 	remotes := []RemoteStatusSnapshot{
 		{ID: "rm-a", Name: "香港2", BaseURL: "https://203.0.113.3:11111", Online: false, Landings: []remoteLandingSummary{}},
 	}
-	st := computeNodeStats(nodeCount{}, remotes)
+	st := computeNodeStats(nodeCount{}, backendCount{}, remotes)
 	if st.Total != (nodeCount{}) {
 		t.Fatalf("从没拉过的远程应计 0：%+v", st.Total)
 	}
@@ -105,7 +105,7 @@ func TestNodeStatsNeverPolled1352(t *testing.T) {
 // ---------- 4. 空面板：全 0 ----------
 
 func TestNodeStatsEmpty1352(t *testing.T) {
-	st := computeNodeStats(nodeCount{}, nil)
+	st := computeNodeStats(nodeCount{}, backendCount{}, nil)
 	if st.Total != (nodeCount{}) || st.Local.Count != (nodeCount{}) {
 		t.Fatalf("空面板应全 0：%+v", st)
 	}
@@ -221,7 +221,7 @@ func TestCentralRemotesListNodeStats1352(t *testing.T) {
 // ---------- 8. 版本断言 ----------
 
 func TestVersion1352(t *testing.T) {
-	if Version != "1.4.67" {
+	if Version != "1.4.68" {
 		t.Fatalf("VERSION 应是 1.4.33，实际 %q", Version)
 	}
 }

@@ -17,14 +17,14 @@ import (
 )
 
 func TestVersion1444(t *testing.T) {
-	if Version != "1.4.67" {
+	if Version != "1.4.68" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.67" {
+	if strings.TrimSpace(string(vb)) != "1.4.68" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -75,7 +75,7 @@ func TestHistoryCheckbox1444(t *testing.T) {
 	}
 }
 
-// TestSidebarLinkNoBreak1444：侧边栏底部 landing-node 链接 1.4.67 已改成
+// TestSidebarLinkNoBreak1444：侧边栏底部 landing-node 链接 1.4.68 已改成
 // “落地节点，早期停更”，sing-box 二选一那段文字随之取消（nowrap 包裹
 // 跟着取消）；第一条 relay-node 链接不动。
 func TestSidebarLinkNoBreak1444(t *testing.T) {

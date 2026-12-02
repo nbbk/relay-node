@@ -687,8 +687,8 @@ func (s *Server) handleCentralRemotesList(w http.ResponseWriter, r *http.Request
 	}
 	// 节点统计（v1.3.52）：总数 + 本机一行 + 每台远程一行，只计数；
 	// 本机读 nodes.txt、远程用快照里落地自带的 links，都是已有登记，
-	// 不新增轮询与探测。
-	writeJSON(w, 200, okResp(map[string]any{"remotes": out, "node_stats": computeNodeStats(s.localNodeCount(), out)}))
+	// 不新增轮询与探测。后端节点另起一行（v1.4.68）：本机读 nodes.json。
+	writeJSON(w, 200, okResp(map[string]any{"remotes": out, "node_stats": computeNodeStats(s.localNodeCount(), s.localBackendCount(), out)}))
 }
 
 func (s *Server) handleCentralRemotesAdd(w http.ResponseWriter, r *http.Request) {

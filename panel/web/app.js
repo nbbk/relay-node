@@ -8475,7 +8475,8 @@ async function loadCentral() {
 // 头右上角三段式切换，默认卡片；选择记 localStorage（relay-panel-*
 // 前缀，与 1.4.43 导航收起、1.4.14 列表视图同款做法），下次打开还是
 // 上次选的。样式只改排版，不动计数口径：只算登记面板的落地节点
-// （全部／本机／各登记面板 × 中转／直连／其它），后端节点不算进来。
+// （全部／本机／各登记面板 × 中转／直连／其它），后端节点不混进三类数字，
+// 另起一行单独显示（v1.4.68，见 renderCentralNodeStats 里的后端行）。
 // 面板数可变：A 小卡自动换行、“全部”置顶；B 只加行；C 右边清单变长、
 // 环形不动。节点页“节点统计”子选项卡复用下面这套切换与环形 helper。
 const STATS_VIEWS = ['card', 'table', 'chart'];
@@ -8602,14 +8603,24 @@ function renderCentralNodeStats() {
   if (!st) { box.innerHTML = ''; return; }
   // v1.4.41：标题写清口径——这里数的只是落地自带的中转链接数（落地
   // 子节点），卡片上的“节点 N 个”数的是后端节点，两处定义不同，不要
-  // 混着看；计数口径本身不动。
+  // 混着看；计数口径本身不动。v1.4.68：后端节点另起一行显示（下面
+  // centralBackendLineHtml），仍不混进落地三类数字。
   const view = loadStatsView(CENTRAL_STATS_VIEW_KEY);
   const body = view === 'table' ? centralStatsTableHtml(st) : view === 'chart' ? centralStatsChartHtml(st) : centralStatsTilesHtml(st);
   box.innerHTML = '<div class="card" style="margin-bottom:12px"><div class="stats-head"><div><h3>节点统计</h3>' +
-    '<p class="muted small" style="margin:2px 0 0">仅中转节点（落地子节点），后端节点不计入内</p></div>' +
+    '<p class="muted small" style="margin:2px 0 0">落地节点按中转／直连／其它分；后端节点另见下面一行</p></div>' +
     statsSwitcherHtml(CENTRAL_STATS_VIEW_KEY, view) + '</div>' + body +
-    '<p class="small muted" style="margin:12px 0 0">只计数，不标在线/离线；数字跟着登记走，增删落地后刷新就变。</p></div>';
+    centralBackendLineHtml(st.backend) +
+    '<p class="small muted" style="margin:12px 0 0">只计数，不标在线/离线；数字跟着登记走，增删落地／后端节点后刷新就变。</p></div>';
   wireStatsSwitcher(box, () => renderCentralNodeStats());
+}
+// v1.4.68：后端节点另起一行（不混进落地三类数字）：后端节点 X 个 · 入站 Y 个。
+// 入站数含停用的，与节点页“节点统计”同一口径；0 个时也显示。st.backend
+// 缺失（旧数据）时不显示这一行、不报错。
+function centralBackendLineHtml(b) {
+  if (!b) return '';
+  const n = Number(b.nodes) || 0, m = Number(b.inbounds) || 0;
+  return '<p class="small" style="margin:12px 0 0">后端节点 ' + n + ' 个 · 入站 ' + m + ' 个</p>';
 }
 
 // ---------- 集中管理详情弹窗（v1.3.4） ----------

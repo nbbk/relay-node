@@ -184,10 +184,10 @@ fi
 echo "== 10. 配置文件语法 =="
 python3 -c "import yaml; d=yaml.safe_load(open('$KIT/caddy/docker-compose.yml')); assert d['services']['gateway']['image']=='caddy:2-alpine'; assert '80:80' in d['services']['gateway']['ports']; assert '443:443' in d['services']['gateway']['ports']; assert '.env' in d['services']['gateway']['env_file']" \
   && ok "docker-compose.yml parses (image/ports/env_file)" || bad "docker-compose.yml parses" ""
-python3 -c "import json; d=json.load(open('$KIT/serverless/vercel.json')); assert len(d['rewrites'])==3" \
-  && ok "vercel.json parses (3 rewrites)" || bad "vercel.json parses" ""
-python3 -c "import tomllib; d=tomllib.load(open('$KIT/serverless/netlify.toml','rb')); assert len(d['redirects'])==3" \
-  && ok "netlify.toml parses (3 redirects)" || bad "netlify.toml parses" ""
+python3 -c "import json; d=json.load(open('$KIT/serverless/vercel.json')); assert len(d['rewrites'])==4; assert any(r.get('source')=='/m/:path*' and r.get('destination','').endswith('/m/:path*') for r in d['rewrites'])" \
+  && ok "vercel.json parses (4 rewrites, has /m/)" || bad "vercel.json parses" ""
+python3 -c "import tomllib; d=tomllib.load(open('$KIT/serverless/netlify.toml','rb')); assert len(d['redirects'])==4; assert any(r.get('from')=='/m/*' and r.get('to','').endswith('/m/:splat') for r in d['redirects'])" \
+  && ok "netlify.toml parses (4 redirects, has /m/)" || bad "netlify.toml parses" ""
 
 echo ""
 echo "RESULT: $PASS passed, $FAIL failed (tmp: $TMP)"

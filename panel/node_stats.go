@@ -16,6 +16,9 @@ package main
 //     是走中转机的转发（任意门是中转的 door 模式，computeTwinLinks 里
 //     relayLabel 就是“中转”或“任意门”）；“直连”是直连落地；其它
 //     Label 分不出类型，单独计“其它”，不硬归到某一边。
+//   - 后端节点不混进上面三类数字（没有 Label 可分）：另起一行单独显示
+//     （v1.4.68，backend 字段：后端节点数＋入站总数，节点页统计同一口
+//     径——入站数含停用的）；0 个时也显示，不省略。
 
 import (
 	"os"
@@ -76,18 +79,29 @@ type nodeStatsRow struct {
 	Count       nodeCount `json:"count"`
 }
 
-// nodeStats 节点统计：总数 + 本机一行 + 每台远程一行。
+// backendCount 后端节点数（v1.4.68）：只数本机登记的后端节点（nodes.json）
+// 与它们的入站总数（各节点 Inbounds 长度，含停用的，与节点页“节点统计”
+// 子选项卡同一口径）。不按中转／直连分，不混进落地三类数字。
+type backendCount struct {
+	Nodes    int `json:"nodes"`
+	Inbounds int `json:"inbounds"`
+}
+
+// nodeStats 节点统计：总数 + 本机一行 + 每台远程一行 + 后端节点一行（另计）。
 type nodeStats struct {
 	Total   nodeCount      `json:"total"`
 	Local   nodeStatsRow   `json:"local"`
 	Remotes []nodeStatsRow `json:"remotes"`
+	Backend backendCount   `json:"backend"`
 }
 
-// computeNodeStats 纯算数：本机计数 + 各远程快照（用快照里落地 links 计数）。
-func computeNodeStats(local nodeCount, remotes []RemoteStatusSnapshot) nodeStats {
+// computeNodeStats 纯算数：本机计数 + 各远程快照（用快照里落地 links 计数）
+// ＋本机后端节点数（直接带进，不参与三类数字加总）。
+func computeNodeStats(local nodeCount, backend backendCount, remotes []RemoteStatusSnapshot) nodeStats {
 	st := nodeStats{
 		Local:   nodeStatsRow{ID: "local", Name: "本机", Count: local},
 		Remotes: []nodeStatsRow{},
+		Backend: backend,
 	}
 	st.Total.add(local)
 	for _, rm := range remotes {
@@ -123,6 +137,21 @@ func (s *Server) localNodeCount() nodeCount {
 	var c nodeCount
 	for _, g := range parseNodesTxt(b) {
 		c.add(countNodeLinks(g.Links))
+	}
+	return c
+}
+
+// localBackendCount 本机后端节点数（v1.4.68）：读 nodes.json 登记（与节点
+// 列表同一来源），入站数是各节点 Inbounds 长度（含停用的，与节点页“节点
+// 统计”子选项卡同一口径）。只读已有登记，不跑安装脚本、不触网、不新增
+// 轮询——集中管理页拉 node_stats 时顺带算一次。
+func (s *Server) localBackendCount() backendCount {
+	s.nodes.mu.Lock()
+	defer s.nodes.mu.Unlock()
+	c := backendCount{}
+	for _, n := range s.nodes.listNodes() {
+		c.Nodes++
+		c.Inbounds += len(n.Inbounds)
 	}
 	return c
 }
