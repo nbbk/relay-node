@@ -775,3 +775,75 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   .stats-rows{width:100%}
   table.stats-table td .bar{width:36px}
 }
+
+/* ===== v1.4.71：手机版（≤640px）修复（用户 2026-12-02 晚报手机版界面错乱） =====
+   全部规则只写在这个媒体查询里；桌面端（≥641px）一条规则都不动（用户硬要求）。
+   每条后面都标了它修的是任务单里的哪一项。修前基线见
+   ~/workspace/031-invest/render-1471-before2.log（390px 共 92 项 FAIL）。 */
+/* 共性1：顶栏溢出——“本机 IP：203.0.113.5 复制”约 180px，把“↻ 刷新”挤出 416px。
+   手机上顶栏只留汉堡／标题／主题／刷新，本机 IP 不在手机顶栏显示。 */
+@media (max-width:640px){
+  .topbar-ip{display:none}
+  .topbar{gap:8px}
+  /* 共性3：抽屉半透明——玻璃下 sidebar 是 rgba(230,238,248,0.60)＋blur，底下页面
+     文字透上来和菜单文字叠在一起。手机抽屉改不透明实色（只收抽屉；
+     桌面侧边栏的玻璃磨砂不动）。 */
+  html[data-theme="glass"] .sidebar{background:rgb(230,238,248); backdrop-filter:none; -webkit-backdrop-filter:none}
+  /* 共性4：粘性顶栏透明——玻璃下顶栏平时 transparent、滚动 >8px 后才变 0.92 磨砂，
+     滚动时下方文字透出来盖住卡片标题。手机上顶栏常驻不透明。 */
+  html[data-theme="glass"] .topbar{background:rgba(230,238,248,0.98); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid rgba(255,255,255,0.6)}
+  html[data-theme="glass"] .topbar.scrolled{background:rgba(230,238,248,0.98)}
+  /* 共性2：黑底斜面／弧面——沙箱 390px 下深色探针全页为空（不是 DOM 元素，用户自己
+     的 DevTools 截图里也没有）；最可能的成因是 iOS Safari 上 body 的 fixed 背景
+     按整页高度拉伸、渐变色带的分界线切过正文。手机上改 scroll，让渐变跟着内容走
+     （只改手机档；桌面 fixed 不动）。真机复核。 */
+  html[data-theme="glass"] body{background-attachment:scroll}
+  /* 选项卡行：收 padding／字号＋行左右 padding 归零——集中管理 3 项（390px 下约 300px，
+     行宽 322px）不用横滑就能看全；7／9／11 项的设置／教程仍横滑，但点选后 JS 把
+     选中项滚进视野（app.js v1.4.71）。 */
+  .settings-tab, .central-tab, .rb-tab, .add-tab, .service-tab, .fw-tab, .sub-tab, .links-tab, .nodes-tab, .certs-tab, .manage-tab, .traffic-tab{padding:10px 6px; font-size:13px}
+  .settings-tabs, .central-tabs, .rb-tabs, .add-tabs, .service-tabs, .fw-tabs, .sub-tabs, .links-tabs, .nodes-tabs, .certs-tabs, .manage-tabs, .traffic-tabs{padding:10px 0 0}
+  /* 档位／分组／审计表：表头 nowrap——CJK 表头被压成一字一行竖排的根因是表被挤到
+     min-width 以下；表头不换行后表按内容宽横滑（订阅用户／合并订阅／公告表
+     1.4.63 起已有同款规则）。档位表放宽到 800px（流量上限“200 GB（按月，每月 1 号）”
+     在 538px 表里折成 6 行、行高 191px）；审计表的结果列给 150px（详情 <span class="small">
+     被挤进 56px 列、折成 15 行，行高 407px）。 */
+  #sub-plan-list .table-wrap th, #sub-group-list .table-wrap th, #audit-list .table-wrap th{white-space:nowrap}
+  #sub-plan-list .table-wrap table{min-width:800px}
+  #audit-list .table-wrap td:nth-child(5){min-width:150px}
+  #audit-list .table-wrap td:nth-child(3){min-width:76px}
+  /* 订阅用户表：手机上取消首／末列固定定位（固定列盖住滚动中的列、到期单元格被
+     白底盖掉一半），整表随卡片横滑。 */
+  .user-table-wrap th:first-child, .user-table-wrap td:first-child, .user-table-wrap th:last-child, .user-table-wrap td:last-child{position:static}
+  /* 节点统计／集中管理统计表：1.4.69 的 table.stats-table{min-width:0} 让表硬挤进
+     屏幕、全表断字换行。手机上表走卡片内横滑（app.js 里三处 stats-table 外包一层
+     .stats-table-wrap；这层 div 在桌面上无任何样式、零变化）。 */
+  .stats-table-wrap{overflow-x:auto}
+  table.stats-table{min-width:560px}
+  table.stats-table td{word-break:keep-all; overflow-wrap:break-word}
+  /* 合并订阅表：勾选摘要列被挤到 ~100px、摘要折成 5 行以上，行高达 215px。
+     手机上把表放宽到 1080px，让摘要列有 ~200px、行高回到两行左右。 */
+  .indmerged-table-wrap table{min-width:1080px}
+  /* 备份行：.kv 不换行＋span 不收缩，日期＋三个按钮合计超 330px 卡片宽、整页溢出
+     到 456px。手机上备份行换行，按钮落到第二行、三颗完整可点（本地备份与
+     R2／七牛云远程备份同款 .kv 结构，一起修）。 */
+  #sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv{flex-wrap:wrap}
+  #sched-backup-list .kv>span, #rb-r2-list .kv>span, #rb-qn-list .kv>span{flex-shrink:1; min-width:0; overflow-wrap:break-word}
+  #sched-backup-list .kv>span:last-child, #rb-r2-list .kv>span:last-child, #rb-qn-list .kv>span:last-child{flex-shrink:0}
+  /* 证书搜索框：工具条不换行、搜索框被按钮挤到 ~230px，占位文字右缘被截。
+     手机上工具条换行、搜索框占满一行。 */
+  .list-toolbar{flex-wrap:wrap}
+  .list-toolbar .list-search{flex:1 1 100%; max-width:none}
+  /* 证书卡片“备用”标签：.mini-row 的 label span 被 <b> 挤到 1 字宽。手机上 label 不收缩。 */
+  .mini-row>span{flex-shrink:0}
+  /* 集中管理落地行头：“美国-洛杉矶9929”换行后“在线”单独掉到第二行。
+     手机上行头右侧（在线徽章＋延迟＋箭头）不换行、不收缩。 */
+  .central-landing-head>span:last-child{white-space:nowrap; flex-shrink:0}
+  .central-landing-head>span:first-child{min-width:0}
+  /* 断字：.kv b／.mini-row b／.stats-tile .t-break／.list-row .cell-name 都是
+     word-break:break-all，hy2-443 断成 hy2-44/3、“美国01”断成“美国0/1”。
+     手机上改 keep-all（中英文词内不断），只在超出行宽时由 overflow-wrap 断行。 */
+  .kv b, .mini-row b, .stats-tile .t-break, .list-row .cell-name{word-break:keep-all; overflow-wrap:break-word}
+  /* 证书／节点卡片顶行：右侧徽章不换行、不收缩（与落地行头同款）。 */
+  .mini-top>span{flex-shrink:0; white-space:nowrap}
+}

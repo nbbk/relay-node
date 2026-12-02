@@ -1261,6 +1261,7 @@
             <button type="button" class="sub-tab" role="tab" id="tut-tab-landing" aria-controls="tut-panel-landing" aria-selected="false" data-tut-tab="landing" data-manager="0">落地管理</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-nodes" aria-controls="tut-panel-nodes" aria-selected="false" data-tut-tab="nodes">节点与入站</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-subscription" aria-controls="tut-panel-subscription" aria-selected="false" data-tut-tab="subscription">订阅与分组</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-brand" aria-controls="tut-panel-brand" aria-selected="false" data-tut-tab="brand">打包工具</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-upstream" aria-controls="tut-panel-upstream" aria-selected="false" data-tut-tab="upstream">上游代理</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-relay" aria-controls="tut-panel-relay" aria-selected="false" data-tut-tab="relay">中转配置</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-traffic" aria-controls="tut-panel-traffic" aria-selected="false" data-tut-tab="traffic">流量与限流</button>
@@ -1301,6 +1302,12 @@
             <p><b>链接模式四档：</b>每份订阅可设跟随节点／仅直连／仅中转／两者都出，订阅级显式设置优先于节点级。</p>
             <p><b>令牌异常（1.4.54 起）：</b>订阅用户表或独立合并订阅表里某一行状态格标红“令牌异常”，意思是这条订阅的令牌对不上（哈希与密文不匹配，最常见是备份恢复时两边混配），链接拉不到订阅、客户端会报订阅已失效。修法：点开那行 → 操作菜单 → 「轮换链接」，二次确认后旧链接立即失效、生成一条新链接，弹窗里展示新链接并带复制按钮；把新链接重新发给用户、让他重新导入。轮换只影响这一个人，其他人的链接照常。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 2.7、2.11 节。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-brand" aria-labelledby="tut-tab-brand" hidden>
+            <p><b>给谁用：</b>第一次部署、还没有品牌密钥的新人——想把客户端打成自己的名字、Logo、远程配置域名。已经在跑的部署不要用这套工具换 keystore：keystore 一换签名就变，老用户在客户端里升不了级。</p>
+            <p><b>工具在哪、生成什么：</b>客户端仓 <span class="mono">tools/brand-setup/packaging-values-web/</span>，网页版打包信息工具。双击 <span class="mono">run.bat</span> 起本机网页，按表填 4 项（应用名、远程配置域名、面板 API 地址、配置仓库），点生成就现场生成全新 Ed25519 密钥对＋keystore＋随机密码；页面上一键复制 12 个值（打包表单 8 项＋签名 Secrets 4 项），可下载生成的文件。工具本身不含任何密钥；缺 openssl 或 JDK 17 时先跑同目录下的 <span class="mono">install-tools.bat</span> 一键装齐。</p>
+            <p><b>然后做什么：</b>12 个值照着填进 GitHub 打包表单（Actions → build.yml → Run workflow），就能打出自己品牌的 Windows／安卓包。</p>
+            <p class="small muted">完整步骤见客户端仓 tools/brand-setup/PACKAGING-VALUES-WEB.md；仓库 TUTORIAL.md 第 1.12 节。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-upstream" aria-labelledby="tut-tab-upstream" hidden>
             <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>

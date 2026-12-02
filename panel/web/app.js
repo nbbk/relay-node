@@ -204,12 +204,22 @@ function initTheme() {
   window.addEventListener('scroll', updateTopbarScrolled, { passive: true });
   updateTopbarScrolled();
 }
-// v1.4.37：玻璃主题下顶栏滚动后变磨砂白悬浮条（.scrolled 只在玻璃主题下生效）。
+// v1.4.71：玻璃主题下顶栏滚动后变磨砂白悬浮条（.scrolled 只在玻璃主题下生效）。
 function updateTopbarScrolled() {
   const bar = document.querySelector('.topbar');
   if (!bar) return;
   bar.classList.toggle('scrolled', document.documentElement.dataset.theme === 'glass' && window.scrollY > 8);
 }
+// v1.4.71：手机上点选选项卡后把选中项滚进视野——选项卡行横滑时（设置 7 项、
+// 教程 9/11 项），选中的那项可能在屏外、看不见；只在 ≤640px 生效（matchMedia
+// 守卫），桌面端行为不变。behavior 用 auto（立刻定位），免得量测与点选后
+// 还在平滑滚动。
+document.addEventListener('click', (ev) => {
+  if (!window.matchMedia || !window.matchMedia('(max-width: 640px)').matches) return;
+  const tab = ev.target && ev.target.closest ? ev.target.closest('[role="tab"]') : null;
+  if (!tab) return;
+  tab.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
+});
 // v1.4.37：设置页主题 radio 与顶栏按钮同步（选中态＋卡片高亮）。
 function syncThemeRadios(mode) {
   $$('input[name="ui-theme"]').forEach((r) => { r.checked = r.value === mode; });
@@ -3696,8 +3706,8 @@ function initSubwsTabs() {
 // 上次点的记 localStorage。管理面板模式下只显示相关主题：部署与
 // 落地两个选项卡隐藏（data-manager="0"），停在被隐藏的选项卡上时回
 // 快速上手；键盘方向键只在可见的选项卡之间移动。
-const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
-const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
+const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
+const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
 const TUT_TAB_KEY = 'relay-panel-tutorial-tab';
 function tutTabValid(id) { return TUT_TABS.indexOf(id) >= 0; }
 function tutTabVisible(id) { return !managerOnly || TUT_MANAGER_TABS.indexOf(id) >= 0; }
@@ -3872,9 +3882,11 @@ function nodeStatsTableHtml(s) {
   const head = '<tr><th>节点</th><th>入站</th>' + s.groupNames.map((g) => '<th>' + esc(g) + '</th>').join('') + '<th>启用</th></tr>';
   const rowHtml = (name, total, byGroup, enabled, isTotal) => '<tr' + (isTotal ? ' class="total"' : '') + '><td><span class="panel-name">' + esc(name) + '</span></td>' +
     '<td>' + total + '</td>' + s.groupNames.map((g) => '<td>' + (byGroup[g] || 0) + '</td>').join('') + '<td>' + enabled + '</td></tr>';
-  return '<table class="stats-table">' + head +
+  // v1.4.71：stats-table 外包一层 .stats-table-wrap——手机上表走卡片内横滑、
+  // 不再硬挤断字；这层 div 在桌面上无任何样式、零变化（CSS 只在 ≤640px 写）。
+  return '<div class="stats-table-wrap"><table class="stats-table">' + head +
     rowHtml('全部', s.totalInbounds, s.groups, s.enabledInbounds, true) +
-    s.perNode.map((n) => rowHtml(n.name, n.total, n.byGroup, n.enabled, false)).join('') + '</table>';
+    s.perNode.map((n) => rowHtml(n.name, n.total, n.byGroup, n.enabled, false)).join('') + '</table></div>';
 }
 function nodeStatsChartHtml(s) {
   const donut = statsDonutHtml(s.groupNames.map((g) => ({ label: g, value: s.groups[g], color: nodeStatsGroupColor(g, s.groupNames) })), s.totalInbounds, '入站总数');
@@ -3891,9 +3903,10 @@ function nodeStatsChartHtml(s) {
 // 每条入站的名称／协议／端口／启用状态只在这里看全）。
 function nodeStatsDetailTableHtml(s) {
   if (!s.detail.length) return '<p class="muted small" style="margin:16px 2px 0">还没有入站。</p>';
-  return '<div class="stats-detail-title">入站明细</div><table class="stats-table">' +
+  // v1.4.71：同上，入站明细表也包一层 .stats-table-wrap（手机横滑、桌面无变化）。
+  return '<div class="stats-detail-title">入站明细</div><div class="stats-table-wrap"><table class="stats-table">' +
     '<tr><th>节点</th><th>入站</th><th>协议</th><th>端口</th><th>状态</th></tr>' +
-    s.detail.map((d) => '<tr><td>' + esc(d.node) + '</td><td>' + esc(d.tag) + '</td><td>' + esc(d.proto) + '</td><td>' + esc(d.port == null ? '—' : String(d.port)) + '</td><td>' + (d.enabled ? '启用' : '停用') + '</td></tr>').join('') + '</table>';
+    s.detail.map((d) => '<tr><td>' + esc(d.node) + '</td><td>' + esc(d.tag) + '</td><td>' + esc(d.proto) + '</td><td>' + esc(d.port == null ? '—' : String(d.port)) + '</td><td>' + (d.enabled ? '启用' : '停用') + '</td></tr>').join('') + '</table></div>';
 }
 function renderNodeStats() {
   const box = $('#nodes-stats-body');
@@ -8581,7 +8594,8 @@ function centralStatsTilesHtml(st) {
 function centralStatsTableHtml(st) {
   const rows = centralStatsRows(st);
   const max = Math.max.apply(null, rows.map((r) => centralCountTotal(r.count)).concat([0]));
-  return '<table class="stats-table"><tr><th>面板</th><th>中转</th><th>直连</th><th>其它</th><th>合计</th></tr>' +
+  // v1.4.71：同上，集中管理统计表也包一层 .stats-table-wrap（手机横滑、桌面无变化）。
+  return '<div class="stats-table-wrap"><table class="stats-table"><tr><th>面板</th><th>中转</th><th>直连</th><th>其它</th><th>合计</th></tr>' +
     rows.map((row) => {
       const c = row.count || {};
       const relay = Number(c.relay) || 0, direct = Number(c.direct) || 0, other = Number(c.other) || 0;
@@ -8590,7 +8604,7 @@ function centralStatsTableHtml(st) {
       return '<tr' + (row.total ? ' class="total"' : '') + '><td><span class="panel-name">' + esc(row.name) + (row.note ? ' <span class="muted small">' + esc(row.note) + '</span>' : '') + '</span></td>' +
         '<td>' + relay + '</td><td>' + direct + '</td><td>' + other + '</td>' +
         '<td><span class="bar"><i style="width:' + pct + '%"></i></span>' + n + '</td></tr>';
-    }).join('') + '</table>';
+    }).join('') + '</table></div>';
 }
 function centralStatsChartHtml(st) {
   const rows = centralStatsRows(st);

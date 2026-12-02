@@ -26,14 +26,14 @@ import (
 )
 
 func TestVersion1449(t *testing.T) {
-	if Version != "1.4.70" {
+	if Version != "1.4.71" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.70" {
+	if strings.TrimSpace(string(vb)) != "1.4.71" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -49,8 +49,8 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		`id: 'tutorial', title: '教程'`,
 		`const MANAGER_PAGES = ['central', 'subscription', 'nodes', 'tutorial', 'settings']`,
 		`else if (page === 'tutorial') return loadTutorialPage();`,
-		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
-		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
+		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
+		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot']`,
 		`const TUT_TAB_KEY = 'relay-panel-tutorial-tab'`,
 		`function showTutorialTab(id)`,
 		`function loadTutorialPage()`,
@@ -134,7 +134,7 @@ func TestTutorialTabsConsistent1449(t *testing.T) {
 	for _, m := range matches {
 		tabs = append(tabs, m[1])
 	}
-	want := []string{"start", "deploy", "landing", "nodes", "subscription", "upstream", "relay", "traffic", "backup", "troubleshoot"}
+	want := []string{"start", "deploy", "landing", "nodes", "subscription", "brand", "upstream", "relay", "traffic", "backup", "troubleshoot"}
 	if len(tabs) != len(want) {
 		t.Fatalf("index.html 教程选项卡应为 %d 个，实际 %d 个：%v", len(want), len(tabs), tabs)
 	}
@@ -206,7 +206,7 @@ func TestReadmeTutorialLink1449(t *testing.T) {
 		"### 4.15 分组勾了节点",
 		"### 4.16 入站连不上",
 		"### 4.17 面板内教程",
-		"面板版本现状以 **1.4.70** 为准",
+		"面板版本现状以 **1.4.71** 为准",
 		"勾入站时父节点自动勾上",
 		"组里有节点条目时，订阅只出有条目的节点",
 	} {
