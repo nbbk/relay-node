@@ -1227,10 +1227,16 @@ func (s *Server) handleTrafficReset(w http.ResponseWriter, r *http.Request) {
 // （写 backups/ 与 /etc/realm/backup/，各留最近 10 份；面板里不再列出）。
 
 func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
-	// 数据口径见 exportData（与定时备份共用；不含密码哈希和 Telegram Token）。
+	// v1.4.70：手动导出与定时备份同一全量口径（含订阅用户／独立合并
+	// 订阅／档位／流量库，见 buildScheduledBackupData）——审计缺口 2：
+	// 之前只返回 exportData()，换机导入必丢这四项，界面却说“全回来了”。
+	// kind 标 manual，与定时备份（scheduled）区分；令牌与迁移信封的
+	// 口径与定时备份一致（没设口令时脱敏，恢复后须轮换）。
+	data := s.buildScheduledBackupData("手动导出")
+	data["kind"] = "manual"
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="relay-panel-export.json"`)
-	_ = json.NewEncoder(w).Encode(s.exportData())
+	_ = json.NewEncoder(w).Encode(data)
 }
 
 func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
@@ -1279,8 +1285,10 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 			warn += "；" + msg
 		}
 	}
+	// v1.4.70：warn 只是提醒（配置已写入生效），不翻 ok——审计缺口 10：
+	// 之前这里回 errResp，导入成功却报 ok:false。
 	if warn != "" {
-		writeJSON(w, 200, errResp(warn))
+		writeJSON(w, 200, okResp(map[string]any{"notes": notes, "warn": warn}))
 		return
 	}
 	writeJSON(w, 200, okResp(map[string]any{"notes": notes}))

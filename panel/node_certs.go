@@ -335,6 +335,40 @@ func (n *nodeBackendStore) readNodeCertFiles(ref int64) ([]byte, []byte, error) 
 	return crt, key, nil
 }
 
+// ---------- 备份（v1.4.70，审计缺口 3） ----------
+
+// nodeCertBackup 备份文件里的一张节点证书：ref＋PEM 原文（crt＋key）。
+// 私钥随备份走，与面板证书 cert_key_pem 同款口径（备份文件本身须妥善保管）。
+type nodeCertBackup struct {
+	Ref int64  `json:"ref"`
+	Crt string `json:"crt"`
+	Key string `json:"key"`
+}
+
+// nodeCertBackups 收集全部节点证书（PEM 原文）：只含 nodes.json 里
+// NodeCerts[] 有元数据的证书，孤儿文件不进备份；文件缺失或内容不像
+// PEM 时跳过该张，不让一张坏证书顶掉整份备份。
+func (s *Server) nodeCertBackups() []nodeCertBackup {
+	s.nodes.mu.Lock()
+	refs := make([]int64, 0, len(s.nodes.data.NodeCerts))
+	for _, c := range s.nodes.data.NodeCerts {
+		refs = append(refs, c.Ref)
+	}
+	s.nodes.mu.Unlock()
+	var out []nodeCertBackup
+	for _, ref := range refs {
+		crt, key, err := s.nodes.readNodeCertFiles(ref)
+		if err != nil {
+			continue
+		}
+		if !strings.Contains(string(crt), "BEGIN CERTIFICATE") || !strings.Contains(string(key), "BEGIN") {
+			continue
+		}
+		out = append(out, nodeCertBackup{Ref: ref, Crt: string(crt), Key: string(key)})
+	}
+	return out
+}
+
 // parseCertExpiryPEM 从证书 PEM 里解析到期时间（取第一个 CERTIFICATE 块）。
 func parseCertExpiryPEM(certPEM []byte) (time.Time, error) {
 	blk, _ := pem.Decode(certPEM)

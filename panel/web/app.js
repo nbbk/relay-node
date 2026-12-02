@@ -5498,7 +5498,8 @@ function initSettings() {
     }
     try {
       const r = await apiPost('/api/v1/import', data);
-      $('#import-result').innerHTML = '<div class="ok-box">导入成功，realm 已重启并验过端口。' + ((r && r.notes && r.notes.length) ? esc(r.notes.join('；')) : '') + '</div>';
+      // v1.4.70：warn 只进展示（配置已写入生效），不翻 ok——审计缺口 10。
+      $('#import-result').innerHTML = '<div class="ok-box">导入成功，realm 已重启并验过端口。' + ((r && r.notes && r.notes.length) ? esc(r.notes.join('；')) : '') + ((r && r.warn) ? '<br>注意：' + esc(r.warn) : '') + '</div>';
       toast('导入成功', 'ok'); loadOverview();
     } catch (err) { $('#import-result').innerHTML = '<div class="error-box">导入失败：' + esc(err.message) + '</div>'; }
     e.target.value = '';
@@ -5582,7 +5583,8 @@ function initUpdatePoll() {
     }
   });
 }
-// 自动定时备份列表（v1.3.6）：恢复/删除，恢复前弹确认（会覆盖当前配置并重启 realm）。
+// 自动定时备份列表（v1.3.6）：恢复/删除/下载，恢复前弹确认（会覆盖当前配置并重启 realm）。
+// v1.4.70：每行加“下载”按钮（审计缺口 1：之前完整备份离不开本机）。
 let schedBackupPage = 1, schedBackupSearch = ''; // v1.3.20：备份列表分页与搜索
 async function loadSchedBackups() {
   const wrap = $('#sched-backup-list');
@@ -5601,6 +5603,7 @@ async function loadSchedBackups() {
     wrap.innerHTML = pg.slice.map((b) =>
       '<div class="kv"><span>' + esc(fmtDate(b.ts)) + '<br><span class="small">' + esc(b.label || '') + ' · ' + (b.size != null ? (b.size / 1024).toFixed(1) + ' KB' : '') + (b.has_migration_enc ? ' · 可整机迁移' : (b.migration_enc_missing ? ' · 未设迁移口令，换机需重发链接' : '')) + '</span></span>' +
       '<span><button class="btn secondary sm" type="button" data-restore-sbk="' + esc(b.id) + '" data-mig-enc="' + (b.has_migration_enc ? '1' : '') + '">恢复</button> ' +
+      '<button class="btn secondary sm" type="button" data-dl-sbk="' + esc(b.id) + '">下载</button> ' +
       '<button class="btn secondary sm" type="button" data-del-sbk="' + esc(b.id) + '">删除</button></span></div>').join('') +
       pagerHtml(pg.total, pg.cur, pg.totalPages, 'schedbackup');
     if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'schedbackup', pg.cur, pg.totalPages, (p) => { schedBackupPage = p; loadSchedBackups(); });
@@ -5616,9 +5619,21 @@ async function loadSchedBackups() {
       }
       try {
         const r = await apiPost('/api/v1/scheduled-backups/' + encodeURIComponent(btn.dataset.restoreSbk) + '/restore', { passphrase: pass });
-        toast('备份已恢复' + (r && r.notes && r.notes.length ? '：' + r.notes.join('；') : ''), 'ok'); loadOverview();
+        // v1.4.70：warn 只进展示（配置已写入生效），不翻 ok——审计缺口 10。
+        toast('备份已恢复' + (r && r.notes && r.notes.length ? '：' + r.notes.join('；') : '') + (r && r.warn ? '；注意：' + r.warn : ''), 'ok'); loadOverview();
       }
       catch (e) { toast('恢复失败：' + e.message, 'err'); }
+    }));
+    $$('[data-dl-sbk]', wrap).forEach((btn) => btn.addEventListener('click', async () => {
+      // v1.4.70：下载定时备份（审计缺口 1）。fetch 走同源 cookie 鉴权，
+      // 下来的就是备份 JSON 原文，文件名与本机备份文件同名，导入时可直接选它。
+      try {
+        const res = await fetch('/api/v1/scheduled-backups/' + encodeURIComponent(btn.dataset.dlSbk) + '/download');
+        if (!res.ok) throw new Error('下载失败（HTTP ' + res.status + '）');
+        const text = await res.text();
+        downloadFile(btn.dataset.dlSbk + '.json', text);
+        toast('已下载 ' + btn.dataset.dlSbk + '.json', 'ok');
+      } catch (e) { toast(e.message, 'err'); }
     }));
     $$('[data-del-sbk]', wrap).forEach((btn) => btn.addEventListener('click', async () => {
       const ok = await confirmModal('删除定时备份', '<p>确定删除这份定时备份吗？删了找不回来。</p>', '删除', true);

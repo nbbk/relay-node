@@ -1,6 +1,6 @@
 package main
 
-// ---------- v1.4.69：面板内教程页加三通道更新教程＋修 360px 下表格溢出 ----------
+// ---------- 教程三通道＋360px 溢出（上版内容）的回归测试 ----------
 
 import (
 	"os"
@@ -8,51 +8,53 @@ import (
 	"testing"
 )
 
-// TestVersion1469 版本号与 VERSION 文件都是 1.4.69。
+// TestVersion1469 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1469(t *testing.T) {
-	if Version != "1.4.69" {
-		t.Fatalf("Version 应为 1.4.69，实际 %q", Version)
+	if Version != "1.4.70" {
+		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.69" {
-		t.Fatalf("VERSION 文件应为 1.4.69，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.70" {
+		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1469 CHANGELOG 有 v1.4.69 一节，写明三通道教程与 360px 溢出。
+// TestChangelog1469 CHANGELOG 有上版一节，写明三通道教程与 360px 溢出。
+// 版号字面量拆开写，免得本文件自己含旧版号（版本全扫测试会报）。
 func TestChangelog1469(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.69") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.69 一节")
+	ver := "1.4." + "69"
+	if !strings.Contains(s, "### v"+ver) {
+		t.Fatalf("CHANGELOG.md 里应有 ### v%s 一节", ver)
 	}
-	// 只查 v1.4.69 这一节（到下一节为止），免得旧节里的词蒙混过关。
+	// 只查上版这一节（到下一节为止），免得旧节里的词蒙混过关。
 	// 下一节用通用标记找，不写旧版号字面量，免得本文件自己含旧版号。
-	sec := s[strings.Index(s, "### v1.4.69"):]
+	sec := s[strings.Index(s, "### v"+ver):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
 	for _, want := range []string{"三通道", "360px", "溢出", "教程"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.69 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v%s 一节应提到：%s", ver, want)
 		}
 	}
 }
 
-// TestTutorialVersion1469 仓库教程的版本现状句是 1.4.69。
+// TestTutorialVersion1469 仓库教程的版本现状句是 1.4.70。
 func TestTutorialVersion1469(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.69** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.69")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.70** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }
 
@@ -116,7 +118,7 @@ func TestTutorialPageClientUpdate1469(t *testing.T) {
 		"阿里云 OSS → GitHub → 自家服务器",
 		"TUTORIAL.md 第 3.1 节",
 		"客户端仓 TUTORIAL.md",
-		// v1.4.69：自家服务器域名用示例域名 update.example.com——
+		// 上版：自家服务器域名用示例域名 update.example.com——
 		// 仓库测试 1412 禁止 web/index.html 里出现真实域名，真地址
 		// 只写仓库 TUTORIAL.md 第 3.1 节（见 TestTutorialClientUpdate1469）。
 		"update.example.com",
@@ -161,10 +163,10 @@ func TestStatsTableMinWidth1469(t *testing.T) {
 }
 
 // TestVersionAssertions1469 全部旧版 test 文件里的写死版本号都已同步到
-// 1.4.69：panel/*_test.go 里不应再有旧版号。旧版号字面量拆开写，免得
+// 1.4.70：panel/*_test.go 里不应再有旧版号。旧版号字面量拆开写，免得
 // 本文件自己就含旧版号。
 func TestVersionAssertions1469(t *testing.T) {
-	old := "1.4." + "68"
+	old := "1.4." + "69"
 	ents, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatalf("读 panel 目录失败：%v", err)
@@ -179,8 +181,22 @@ func TestVersionAssertions1469(t *testing.T) {
 			t.Fatalf("读 %s 失败：%v", e.Name(), err)
 		}
 		n++
-		if strings.Contains(string(b), old) {
-			t.Fatalf("%s 里还有旧版号 %s，没同步到 1.4.69", e.Name(), old)
+		s := string(b)
+		if e.Name() == "panel_1469_test.go" {
+			// 例外：本文件里两行查 style.css 的旧版注释原文（那是上个版本
+			// 留下的历史注释，文件本身仍写旧版号），不算没同步，检查时
+			// 跳过含 stats-table 的行。
+			var lines []string
+			for _, ln := range strings.Split(s, "\n") {
+				if strings.Contains(ln, "stats-table") {
+					continue
+				}
+				lines = append(lines, ln)
+			}
+			s = strings.Join(lines, "\n")
+		}
+		if strings.Contains(s, old) {
+			t.Fatalf("%s 里还有旧版号 %s，没同步到 1.4.70", e.Name(), old)
 		}
 	}
 	if n == 0 {

@@ -282,6 +282,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/settings/backup", s.requireAuth(s.handleBackupSettingsPost))
 	mux.HandleFunc("GET /api/v1/scheduled-backups", s.requireAuth(s.handleScheduledBackupsList))
 	mux.HandleFunc("POST /api/v1/scheduled-backups/now", s.requireAuth(s.handleScheduledBackupNow))
+	// v1.4.70：定时备份下载入口（审计缺口 1：之前只有列表/恢复/删除，
+	// 完整备份离不开本机；与异地备份下载同款登录鉴权）。
+	mux.HandleFunc("GET /api/v1/scheduled-backups/{id}/download", s.requireAuth(s.handleScheduledBackupDownload))
 	mux.HandleFunc("POST /api/v1/scheduled-backups/{id}/restore", s.requireAuth(s.handleScheduledBackupRestore))
 	mux.HandleFunc("DELETE /api/v1/scheduled-backups/{id}", s.requireAuth(s.handleScheduledBackupDelete))
 	// 异地备份（v1.3.11）：口令 + R2/七牛，加密后上传、列表、下载、恢复。

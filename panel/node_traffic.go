@@ -111,8 +111,8 @@ type nodeTrafficReport struct {
 
 // nodeTrafficSeenStore 流量窗口去重表（PANEL_HOME/node_traffic_seen.json）：
 // key 是 "nodeID:window_start:window_end"，值是收到时间（unix 秒）。
-// 只记窗口不记条目——同一窗口整体只算一次。备份里带这份文件（与
-// node_push_seen.json 同款待遇，见 backup_sched.go 的备份文件表）。
+// 只记窗口不记条目——同一窗口整体只算一次。备份里带这份文件（v1.4.70，
+// 与 node_push_seen.json 同款待遇，见 exportData 的 node_traffic_seen）。
 type nodeTrafficSeenStore struct {
 	mu   sync.Mutex
 	path string

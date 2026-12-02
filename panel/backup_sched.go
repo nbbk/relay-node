@@ -308,23 +308,116 @@ func sanitizeIndMergedSubs(subs []IndependentMergedSub, withTokens bool) []indMe
 }
 
 // ---------- 迁移信封 migration_enc（v1.3.29） ----------
-// 敏感项（密码哈希、TOTP、令牌密钥、Telegram/Cloudflare Token、远程面板
-// 明文令牌、远程备份配置）打包进一个信封，用异地备份口令加密：密钥用面板
-// 已存的主密钥（remoteBackupMasterKey），信封格式复用 encryptRemoteBackup
-// （RPBK‖版本‖盐‖nonce‖密文，AES-256-GCM），不发明新格式；解密复用
-// decryptRemoteBackup（用户输口令、按信封里的盐重派生），口令错 GCM 认证
-// 失败。未设口令时不写信封，备份文件里记 migration_enc_missing:true，
+// 敏感项（密码哈希、TOTP、令牌密钥、Telegram/Cloudflare Token、DNS-01
+// 服务商凭证、远程面板明文令牌、远程备份配置）打包进一个信封，用异地备份
+// 口令加密：密钥用面板已存的主密钥（remoteBackupMasterKey），信封格式复用
+// encryptRemoteBackup（RPBK‖版本‖盐‖nonce‖密文，AES-256-GCM），不发明新格
+// 式；解密复用 decryptRemoteBackup（用户输口令、按信封里的盐重派生），口令
+// 错 GCM 认证失败。未设口令时不写信封，备份文件里记 migration_enc_missing:true，
 // 备份列表与恢复入口据此提示，不静默降级。
 type migrationEnvelope struct {
-	SubTokenKey      string          `json:"sub_token_key,omitempty"` // base64，32 字节
-	PasswordHash     string          `json:"password_hash,omitempty"`
-	TOTPSecret       string          `json:"totp_secret,omitempty"`
-	TOTPBackupCodes  []string        `json:"totp_backup_codes,omitempty"`
-	TelegramBotToken string          `json:"telegram_bot_token,omitempty"`
-	CloudflareToken  string          `json:"cloudflare_token,omitempty"`
-	Remotes          []RemotePanel   `json:"remotes,omitempty"`
-	RemoteTokenHash  string          `json:"remote_token_hash,omitempty"`
-	RemoteBackup     RemoteBackupCfg `json:"remote_backup,omitempty"`
+	SubTokenKey     string   `json:"sub_token_key,omitempty"` // base64，32 字节
+	PasswordHash    string   `json:"password_hash,omitempty"`
+	TOTPSecret      string   `json:"totp_secret,omitempty"`
+	TOTPBackupCodes []string `json:"totp_backup_codes,omitempty"`
+	// TOTPEnabled 二次验证开关（v1.4.70，审计缺口 5）：指针 = “信封里有
+	// 才恢复，没有不动”——老信封没这字段时不碰目标面板的开关，不静默关闭。
+	TOTPEnabled      *bool  `json:"totp_enabled,omitempty"`
+	TelegramBotToken string `json:"telegram_bot_token,omitempty"`
+	CloudflareToken  string `json:"cloudflare_token,omitempty"`
+	// DNSCredentials DNS-01 服务商凭证（v1.4.70，审计缺口 4）：与
+	// CloudflareToken 同款口径，只进加密信封，不进备份正文。
+	DNSCredentials  dnsCredentials  `json:"dns_credentials,omitempty"`
+	Remotes         []RemotePanel   `json:"remotes,omitempty"`
+	RemoteTokenHash string          `json:"remote_token_hash,omitempty"`
+	RemoteBackup    RemoteBackupCfg `json:"remote_backup,omitempty"`
+}
+
+// dnsCredentials 迁移信封里的 DNS-01 服务商凭证（v1.4.70）：字段与
+// PanelConfig 里同名，恢复时只把非空字段写回（源面板没配过的服务商
+// 不清空目标面板已有的凭证，见 applyTo）。
+type dnsCredentials struct {
+	DNSProvider            string `json:"dns_provider,omitempty"`
+	AliyunAccessKeyID      string `json:"aliyun_access_key_id,omitempty"`
+	AliyunAccessKeySecret  string `json:"aliyun_access_key_secret,omitempty"`
+	DNSPodTokenID          string `json:"dnspod_token_id,omitempty"`
+	DNSPodToken            string `json:"dnspod_token,omitempty"`
+	Route53AccessKeyID     string `json:"route53_access_key_id,omitempty"`
+	Route53SecretAccessKey string `json:"route53_secret_access_key,omitempty"`
+	GoDaddyPAT             string `json:"godaddy_pat,omitempty"`
+	NamecheapAPIUser       string `json:"namecheap_api_user,omitempty"`
+	NamecheapAPIKey        string `json:"namecheap_api_key,omitempty"`
+	NamecheapClientIP      string `json:"namecheap_client_ip,omitempty"`
+	DigitalOceanToken      string `json:"digitalocean_token,omitempty"`
+	LinodeToken            string `json:"linode_token,omitempty"`
+	VultrAPIKey            string `json:"vultr_api_key,omitempty"`
+	BunnyAPIKey            string `json:"bunny_api_key,omitempty"`
+	HetznerToken           string `json:"hetzner_token,omitempty"`
+	SpaceshipAPIKey        string `json:"spaceship_api_key,omitempty"`
+	SpaceshipSecret        string `json:"spaceship_secret,omitempty"`
+	GandiToken             string `json:"gandi_token,omitempty"`
+	NameSiloAPIKey         string `json:"namesilo_api_key,omitempty"`
+	DesecToken             string `json:"desec_token,omitempty"`
+	PorkbunAPIKey          string `json:"porkbun_api_key,omitempty"`
+	PorkbunSecret          string `json:"porkbun_secret,omitempty"`
+	CloudNSAuthID          string `json:"cloudns_auth_id,omitempty"`
+	CloudNSPassword        string `json:"cloudns_auth_password,omitempty"`
+	CloudNSSubUser         string `json:"cloudns_sub_auth_user,omitempty"`
+}
+
+// dnsCredentialsFrom 从面板配置取 DNS-01 服务商凭证（打包进信封用）。
+func dnsCredentialsFrom(cfg *PanelConfig) dnsCredentials {
+	return dnsCredentials{
+		DNSProvider: cfg.DNSProvider, AliyunAccessKeyID: cfg.AliyunAccessKeyID, AliyunAccessKeySecret: cfg.AliyunAccessKeySecret,
+		DNSPodTokenID: cfg.DNSPodTokenID, DNSPodToken: cfg.DNSPodToken,
+		Route53AccessKeyID: cfg.Route53AccessKeyID, Route53SecretAccessKey: cfg.Route53SecretAccessKey,
+		GoDaddyPAT: cfg.GoDaddyPAT, NamecheapAPIUser: cfg.NamecheapAPIUser, NamecheapAPIKey: cfg.NamecheapAPIKey, NamecheapClientIP: cfg.NamecheapClientIP,
+		DigitalOceanToken: cfg.DigitalOceanToken, LinodeToken: cfg.LinodeToken, VultrAPIKey: cfg.VultrAPIKey,
+		BunnyAPIKey: cfg.BunnyAPIKey, HetznerToken: cfg.HetznerToken,
+		SpaceshipAPIKey: cfg.SpaceshipAPIKey, SpaceshipSecret: cfg.SpaceshipSecret,
+		GandiToken: cfg.GandiToken, NameSiloAPIKey: cfg.NameSiloAPIKey, DesecToken: cfg.DesecToken,
+		PorkbunAPIKey: cfg.PorkbunAPIKey, PorkbunSecret: cfg.PorkbunSecret,
+		CloudNSAuthID: cfg.CloudNSAuthID, CloudNSPassword: cfg.CloudNSPassword, CloudNSSubUser: cfg.CloudNSSubUser,
+	}
+}
+
+// applyTo 把信封里的 DNS-01 凭证写回面板配置：只写非空字段，空字段不动
+// （源面板没配过的服务商不清空目标面板已有的凭证）；返回有没有写过字段。
+func (d dnsCredentials) applyTo(cfg *PanelConfig) bool {
+	changed := false
+	set := func(dst *string, v string) {
+		if v != "" {
+			*dst = v
+			changed = true
+		}
+	}
+	set(&cfg.DNSProvider, d.DNSProvider)
+	set(&cfg.AliyunAccessKeyID, d.AliyunAccessKeyID)
+	set(&cfg.AliyunAccessKeySecret, d.AliyunAccessKeySecret)
+	set(&cfg.DNSPodTokenID, d.DNSPodTokenID)
+	set(&cfg.DNSPodToken, d.DNSPodToken)
+	set(&cfg.Route53AccessKeyID, d.Route53AccessKeyID)
+	set(&cfg.Route53SecretAccessKey, d.Route53SecretAccessKey)
+	set(&cfg.GoDaddyPAT, d.GoDaddyPAT)
+	set(&cfg.NamecheapAPIUser, d.NamecheapAPIUser)
+	set(&cfg.NamecheapAPIKey, d.NamecheapAPIKey)
+	set(&cfg.NamecheapClientIP, d.NamecheapClientIP)
+	set(&cfg.DigitalOceanToken, d.DigitalOceanToken)
+	set(&cfg.LinodeToken, d.LinodeToken)
+	set(&cfg.VultrAPIKey, d.VultrAPIKey)
+	set(&cfg.BunnyAPIKey, d.BunnyAPIKey)
+	set(&cfg.HetznerToken, d.HetznerToken)
+	set(&cfg.SpaceshipAPIKey, d.SpaceshipAPIKey)
+	set(&cfg.SpaceshipSecret, d.SpaceshipSecret)
+	set(&cfg.GandiToken, d.GandiToken)
+	set(&cfg.NameSiloAPIKey, d.NameSiloAPIKey)
+	set(&cfg.DesecToken, d.DesecToken)
+	set(&cfg.PorkbunAPIKey, d.PorkbunAPIKey)
+	set(&cfg.PorkbunSecret, d.PorkbunSecret)
+	set(&cfg.CloudNSAuthID, d.CloudNSAuthID)
+	set(&cfg.CloudNSPassword, d.CloudNSPassword)
+	set(&cfg.CloudNSSubUser, d.CloudNSSubUser)
+	return changed
 }
 
 // buildMigrationEnvelope 打包并加密迁移信封（调用方须先确认已设口令）。
@@ -342,7 +435,11 @@ func (s *Server) buildMigrationEnvelope() (string, error) {
 		PasswordHash: s.cfg.PasswordHash, TOTPSecret: s.cfg.TOTPSecret, TOTPBackupCodes: s.cfg.TOTPBackupCodes,
 		TelegramBotToken: s.cfg.Telegram.BotToken, CloudflareToken: s.cfg.CloudflareToken,
 		Remotes: s.cfg.Remotes, RemoteTokenHash: s.cfg.RemoteTokenHash, RemoteBackup: s.cfg.RemoteBackup,
+		DNSCredentials: dnsCredentialsFrom(&s.cfg),
 	}
+	// v1.4.70：TOTP 开关也进信封（指针，见 migrationEnvelope 注释）。
+	totpOn := s.cfg.TOTPEnabled
+	env.TOTPEnabled = &totpOn
 	if b, err := os.ReadFile(filepath.Join(s.env.PanelHome, subTokenKeyFile)); err == nil && len(b) == 32 {
 		env.SubTokenKey = base64.StdEncoding.EncodeToString(b)
 	}
@@ -539,6 +636,11 @@ func (s *Server) exportData() map[string]any {
 		"panel_name": s.cfg.PanelName, "login_notice": s.cfg.LoginNotice, "login_signature": s.cfg.LoginSignature,
 		"sub_path": s.cfg.SubPath, "sub_public_domain": s.cfg.SubPublicDomain, "sub_file_name": s.cfg.SubFileName,
 		"worker_origin": s.cfg.WorkerOrigin, "manager_only": s.cfg.ManagerOnly, "login_alert": s.cfg.LoginAlert,
+		// v1.4.70：中转倍率（审计缺口 6）与目标 agent 版本（审计缺口 7）
+		// 也进备份白名单；恢复时由 importPanelConfig 读回（指针字段，
+		// 文件里有才恢复，没有不动）。
+		"relay_multiplier":     s.cfg.RelayMultiplier,
+		"target_agent_version": s.cfg.TargetAgentVersion, "target_agent_assets": s.cfg.TargetAgentAssets,
 	}
 	out := map[string]any{
 		"version": Version, "exported_at": time.Now().UTC().Format(time.RFC3339),
@@ -547,6 +649,9 @@ func (s *Server) exportData() map[string]any {
 		// 分组（v1.3.26）：随整机配置一起导出/导入（不含令牌与密码哈希，
 		// 与订阅用户同一口径）；手动导出与定时备份都带。
 		"sub_groups": s.cfg.SubGroups,
+		// 集中用户（v1.4.70，审计缺口 9）：随整机配置一起导出/导入；
+		// 老备份没有这一项时恢复后靠每 2 分钟的集中同步兜底重补。
+		"central_users": s.cfg.CentralUsers,
 		// 公告（v1.4.29）：随整机配置一起导出/导入（与 sub_groups 同款
 		// 顶级字段口径）；手动导出与定时备份都带。
 		"announcements": s.cfg.Announcements,
@@ -573,6 +678,13 @@ func (s *Server) exportData() map[string]any {
 			out["node_push_seen"] = seen
 		}
 	}
+	// v1.4.70：流量窗口去重表（审计缺口 8，与 node_push_seen.json 同款口径）。
+	if b, err := os.ReadFile(filepath.Join(s.env.PanelHome, "node_traffic_seen.json")); err == nil {
+		var seen any
+		if json.Unmarshal(b, &seen) == nil {
+			out["node_traffic_seen"] = seen
+		}
+	}
 	if b, err := os.ReadFile(s.nodesFilePath()); err == nil {
 		out["nodes_txt"] = string(b)
 	}
@@ -581,8 +693,7 @@ func (s *Server) exportData() map[string]any {
 	// 份／导出根本没含它，恢复后节点全丢）。与 user_traffic.json 同款
 	// 原文口径：先校验能解析成节点库形状再写出，坏文件不进备份。
 	// 注意：备份里因此含上游代理密码明文（与 nodes.json 里 SS／SOCKS5
-	// 入站密码同款口径）；证书文件本身不在备份里，恢复后证书引用可能
-	// 悬空（读不到文件时下发跳过该 TLS 入站，与证书文件丢失同款）。
+	// 入站密码同款口径）；证书文件本身也进备份（v1.4.70，见下 node_certs）。
 	if b, err := os.ReadFile(s.nodes.path); err == nil {
 		var nb nodeBackendStoreData
 		if json.Unmarshal(b, &nb) == nil {
@@ -601,6 +712,11 @@ func (s *Server) exportData() map[string]any {
 			out["cert_pem"] = string(b)
 			out["cert_key_pem"] = string(kb)
 		}
+	}
+	// 节点证书（v1.4.70，审计缺口 3）：certs/node-<ref>.crt/.key 成对进
+	// 备份（PEM 原文，与面板证书同款口径），恢复时写回同名文件。
+	if certs := s.nodeCertBackups(); len(certs) > 0 {
+		out["node_certs"] = certs
 	}
 	if s.migrationPassphraseSet() {
 		if enc, err := s.buildMigrationEnvelope(); err == nil {
@@ -643,14 +759,20 @@ type importPayload struct {
 	UserPortEnd      int             `json:"user_port_end"`
 	UserTraffic      json.RawMessage `json:"user_traffic"`
 	NodePushSeen     json.RawMessage `json:"node_push_seen"`
+	// 流量窗口去重表（v1.4.70，审计缺口 8）：与 node_push_seen 同款口径。
+	NodeTrafficSeen json.RawMessage `json:"node_traffic_seen"`
+	// 集中用户（v1.4.70，审计缺口 9）：老备份没有这一项时不动。
+	CentralUsers map[string][]nodeUser `json:"central_users"`
 	// 后端节点库原文（v1.4.46）：nodes.json 整体恢复；老备份没有这一项
 	// 时不动（与 node_push_seen 同款口径）。
-	BackendNodes        json.RawMessage    `json:"backend_nodes"`
-	NodesTxt            string             `json:"nodes_txt"`
-	LogoB64             string             `json:"logo_b64"`
-	LogoMime            string             `json:"logo_mime"`
-	CertPem             string             `json:"cert_pem"`
-	CertKeyPem          string             `json:"cert_key_pem"`
+	BackendNodes json.RawMessage `json:"backend_nodes"`
+	NodesTxt     string          `json:"nodes_txt"`
+	LogoB64      string          `json:"logo_b64"`
+	LogoMime     string          `json:"logo_mime"`
+	CertPem      string          `json:"cert_pem"`
+	CertKeyPem   string          `json:"cert_key_pem"`
+	// 节点证书（v1.4.70，审计缺口 3）：ref＋PEM 原文；老备份没有这一项时不动。
+	NodeCerts           []nodeCertBackup   `json:"node_certs"`
 	MigrationEnc        string             `json:"migration_enc"`
 	MigrationEncMissing bool               `json:"migration_enc_missing"`
 	Passphrase          string             `json:"passphrase,omitempty"`
@@ -683,6 +805,12 @@ type importPanelConfig struct {
 	ManagerOnly     *bool       `json:"manager_only"`
 	LoginAlert      *bool       `json:"login_alert"`
 	Backup          *BackupCfg  `json:"backup"`
+	// 中转倍率（v1.4.70，审计缺口 6）：指针 = 文件里有才恢复，没有不动
+	// （0 也是合法值 = 没填、按 1 算，不能用零值判断）。
+	RelayMultiplier *float64 `json:"relay_multiplier"`
+	// 目标 agent 版本（v1.4.70，审计缺口 7）：版本指针＋分架构下载信息。
+	TargetAgentVersion *string                     `json:"target_agent_version"`
+	TargetAgentAssets  map[string]TargetAgentAsset `json:"target_agent_assets"`
 }
 
 type importFailure struct {
@@ -843,6 +971,19 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			}
 		}
 	}
+	// 流量窗口去重表（v1.4.70，审计缺口 8）：整体写回并重载；老备份没有
+	// 这一项时不动。
+	if len(p.NodeTrafficSeen) > 0 {
+		var seen map[string]int64
+		if json.Unmarshal(p.NodeTrafficSeen, &seen) == nil {
+			if b, err := json.MarshalIndent(seen, "", "  "); err == nil {
+				_ = writeFileAtomic(filepath.Join(s.env.PanelHome, "node_traffic_seen.json"), b, 0o600)
+				s.nodeTrafficSeen.mu.Lock()
+				s.nodeTrafficSeen.load()
+				s.nodeTrafficSeen.mu.Unlock()
+			}
+		}
+	}
 	// 后端节点库（v1.4.46）：nodes.json 整体写回并重载；老备份没有
 	// 这一项时不动。先校验形状（解析不成节点库就不写，免得坏文件把
 	// 节点库顶掉）；写回后内存里的节点库立即重载，恢复完不用重启。
@@ -866,6 +1007,13 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 	cfgChanged := false
 	if p.SubGroups != nil {
 		s.cfg.SubGroups = p.SubGroups
+		cfgChanged = true
+	}
+	// 集中用户（v1.4.70，审计缺口 9）：备份里有就整体恢复（老备份没有这
+	// 一项时不动，靠每 2 分钟的集中同步兜底重补）；过期数据无妨，同步会
+	// 按落地全量替换纠正。
+	if p.CentralUsers != nil {
+		s.cfg.CentralUsers = p.CentralUsers
 		cfgChanged = true
 	}
 	// 公告（v1.4.29）：备份里有公告就整体恢复（老备份没有这一项时不动，
@@ -1135,6 +1283,20 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			s.cfg.LoginAlert = *pc.LoginAlert
 			cfgChanged = true
 		}
+		// v1.4.70：中转倍率随备份恢复（审计缺口 6）。
+		if pc.RelayMultiplier != nil {
+			s.cfg.RelayMultiplier = *pc.RelayMultiplier
+			cfgChanged = true
+		}
+		// v1.4.70：目标 agent 版本随备份恢复（审计缺口 7）。
+		if pc.TargetAgentVersion != nil {
+			s.cfg.TargetAgentVersion = *pc.TargetAgentVersion
+			cfgChanged = true
+		}
+		if pc.TargetAgentAssets != nil {
+			s.cfg.TargetAgentAssets = pc.TargetAgentAssets
+			cfgChanged = true
+		}
 		if pc.Backup != nil {
 			nb := *pc.Backup
 			nb.applyDefaults()
@@ -1189,6 +1351,32 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			}
 		}
 	}
+	// 节点证书（v1.4.70，审计缺口 3）：成对写回 certs/node-<ref>.crt/.key
+	// （600）；内容不是 PEM 或 ref 非法时跳过，不写坏文件；老备份没有这
+	// 一项时不动。
+	if len(p.NodeCerts) > 0 {
+		_ = os.MkdirAll(filepath.Join(s.env.PanelHome, "certs"), 0o700)
+		restored := 0
+		for _, nc := range p.NodeCerts {
+			if nc.Ref <= 0 {
+				continue
+			}
+			if !strings.Contains(nc.Crt, "BEGIN CERTIFICATE") || !strings.Contains(nc.Key, "BEGIN") {
+				continue
+			}
+			crtPath, keyPath := s.nodes.nodeCertFilePaths(nc.Ref)
+			if err := writeFileAtomic(crtPath, []byte(nc.Crt), 0o600); err != nil {
+				continue
+			}
+			if err := writeFileAtomic(keyPath, []byte(nc.Key), 0o600); err != nil {
+				continue
+			}
+			restored++
+		}
+		if restored > 0 {
+			o.addNote(fmt.Sprintf("节点证书已随备份恢复 %d 张", restored))
+		}
+	}
 	// 迁移信封（v1.3.29）：已在函数开头解开（口令错整单失败）；这里才
 	// 写盘。sub_token.key 写盘后要清掉内存里的缓存密钥，否则后续
 	// encrypt/decrypt 还用旧缓存，恢复回来的密文解不开。
@@ -1214,12 +1402,21 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			s.cfg.TOTPBackupCodes = mig.TOTPBackupCodes
 			cfgChanged = true
 		}
+		// v1.4.70：TOTP 开关随信封恢复（信封里有才动，老信封没这字段时不动）。
+		if mig.TOTPEnabled != nil {
+			s.cfg.TOTPEnabled = *mig.TOTPEnabled
+			cfgChanged = true
+		}
 		if mig.TelegramBotToken != "" {
 			s.cfg.Telegram.BotToken = mig.TelegramBotToken
 			cfgChanged = true
 		}
 		if mig.CloudflareToken != "" {
 			s.cfg.CloudflareToken = mig.CloudflareToken
+			cfgChanged = true
+		}
+		// v1.4.70：DNS-01 服务商凭证随信封恢复（只写非空字段，见 applyTo）。
+		if mig.DNSCredentials.applyTo(&s.cfg) {
 			cfgChanged = true
 		}
 		if mig.Remotes != nil {
@@ -1234,7 +1431,7 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			s.cfg.RemoteBackup = mig.RemoteBackup
 			cfgChanged = true
 		}
-		o.addNote("迁移信封已恢复：登录密码、TOTP、Telegram/Cloudflare 令牌、集中管理登记与异地备份配置已随备份恢复")
+		o.addNote("迁移信封已恢复：登录密码、TOTP、Telegram/Cloudflare 令牌、DNS 服务商凭证、集中管理登记与异地备份配置已随备份恢复")
 	}
 	if cfgChanged {
 		_ = s.saveConfig()
@@ -1354,6 +1551,52 @@ func (s *Server) handleScheduledBackupNow(w http.ResponseWriter, r *http.Request
 	writeJSON(w, 200, okResp(map[string]any{"id": id}))
 }
 
+// validScheduledBackupID 定时备份 id 是否合法（backup-YYYYMMDD-HHMMSS[-N]）：
+// 只放行这种形状，id 进 Content-Disposition 文件名才安全；
+// readScheduledBackup 本身只拦 / \ 与 ..，不够。
+func validScheduledBackupID(id string) bool {
+	if !strings.HasPrefix(id, "backup-") {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(id, "backup-"), "-")
+	if len(parts) < 2 || len(parts) > 3 {
+		return false
+	}
+	if len(parts[0]) != 8 || len(parts[1]) != 6 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		for _, r := range p {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// handleScheduledBackupDownload 下载一份定时备份（原样下 JSON 文件；
+// v1.4.70，审计缺口 1：之前没有下载入口，完整备份离不开本机）。
+func (s *Server) handleScheduledBackupDownload(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !validScheduledBackupID(id) {
+		writeJSON(w, 404, errResp("没有这份备份"))
+		return
+	}
+	data, err := s.readScheduledBackup(id)
+	if err != nil {
+		writeJSON(w, 404, errResp("没有这份备份"))
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+id+`.json"`)
+	w.WriteHeader(200)
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleScheduledBackupRestore(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	data, err := s.readScheduledBackup(id)
@@ -1401,8 +1644,10 @@ func (s *Server) handleScheduledBackupRestore(w http.ResponseWriter, r *http.Req
 			warn += "；" + msg
 		}
 	}
+	// v1.4.70：warn 只是提醒（配置已写入生效），不翻 ok——与 handleImport
+	// 同款修法（审计缺口 10）。
 	if warn != "" {
-		writeJSON(w, 200, errResp(warn))
+		writeJSON(w, 200, okResp(map[string]any{"notes": notes, "warn": warn}))
 		return
 	}
 	writeJSON(w, 200, okResp(map[string]any{"notes": notes}))

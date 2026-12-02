@@ -39,17 +39,17 @@ import (
 	"testing"
 )
 
-// TestVersion1463 版本号与 VERSION 文件都是 1.4.69。
+// TestVersion1463 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1463(t *testing.T) {
-	if Version != "1.4.69" {
-		t.Fatalf("Version 应为 1.4.69，实际 %q", Version)
+	if Version != "1.4.70" {
+		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.69" {
-		t.Fatalf("VERSION 文件应为 1.4.69，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.70" {
+		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -233,13 +233,13 @@ func TestBackupCheckbox1463(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1463 仓库教程的版本现状句是 1.4.69。
+// TestTutorialVersion1463 仓库教程的版本现状句是 1.4.70。
 func TestTutorialVersion1463(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.69** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.69")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.70** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }

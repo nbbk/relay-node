@@ -199,9 +199,9 @@ type PanelConfig struct {
 	// 空 = 不升级（老配置无此字段即空，天然兼容）。设置时面板当场去 GitHub
 	// 拉两个架构的 .sha256 校验后才存；URL 与 SHA 随版本一起存在这里，agent
 	// 只按自身架构取一份下载验签，不查 GitHub API。
-	TargetAgentVersion string `json:"target_agent_version,omitempty"`
-	TargetAgentAssets map[string]TargetAgentAsset `json:"target_agent_assets,omitempty"`
-	Version      string          `json:"version"`
+	TargetAgentVersion string                      `json:"target_agent_version,omitempty"`
+	TargetAgentAssets  map[string]TargetAgentAsset `json:"target_agent_assets,omitempty"`
+	Version            string                      `json:"version"`
 }
 
 // panelName 面板显示名称：设置里可改，空着（旧配置）默认 CP管理。

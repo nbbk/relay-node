@@ -1,6 +1,6 @@
 package main
 
-// ---------- v1.4.69：集中管理卡加一行后端节点数＋网关 vercel/netlify 补 /m/ ----------
+// ---------- v1.4.70：集中管理卡加一行后端节点数＋网关 vercel/netlify 补 /m/ ----------
 
 import (
 	"encoding/json"
@@ -9,50 +9,50 @@ import (
 	"testing"
 )
 
-// TestVersion1468 版本号与 VERSION 文件都是 1.4.69。
+// TestVersion1468 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1468(t *testing.T) {
-	if Version != "1.4.69" {
-		t.Fatalf("Version 应为 1.4.69，实际 %q", Version)
+	if Version != "1.4.70" {
+		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.69" {
-		t.Fatalf("VERSION 文件应为 1.4.69，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.70" {
+		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1468 CHANGELOG 有 v1.4.69 一节，写明后端节点行与网关 /m/。
+// TestChangelog1468 CHANGELOG 有 v1.4.70 一节，写明后端节点行与网关 /m/。
 func TestChangelog1468(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.69") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.69 一节")
+	if !strings.Contains(s, "### v1.4.70") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.70 一节")
 	}
-	// 只查 v1.4.69 这一节（之后是 v1.4.67），免得旧节里的词蒙混过关。
-	sec := s[strings.Index(s, "### v1.4.69"):]
+	// 只查 v1.4.70 这一节（之后是 v1.4.67），免得旧节里的词蒙混过关。
+	sec := s[strings.Index(s, "### v1.4.70"):]
 	if i := strings.Index(sec[10:], "### v1.4.67"); i >= 0 {
 		sec = sec[:10+i]
 	}
 	for _, want := range []string{"后端节点", "入站", "/m/", "Vercel", "Netlify"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.69 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.70 一节应提到：%s", want)
 		}
 	}
 }
 
-// TestTutorialVersion1468 仓库教程的版本现状句是 1.4.69。
+// TestTutorialVersion1468 仓库教程的版本现状句是 1.4.70。
 func TestTutorialVersion1468(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.69** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.69")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.70** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }
 
@@ -111,7 +111,7 @@ func TestCentralRemotesBackend1468(t *testing.T) {
 
 // TestCentralBackendLineHTML1468 集中管理卡的后端行：app.js 里有
 // centralBackendLineHtml、renderCentralNodeStats 调它、副标题已改成新文案，
-// 旧副标题“后端节点不计入内”已删掉（1.4.69 起后端节点另起一行显示）。
+// 旧副标题“后端节点不计入内”已删掉（1.4.70 起后端节点另起一行显示）。
 func TestCentralBackendLineHTML1468(t *testing.T) {
 	js, err := os.ReadFile("web/app.js")
 	if err != nil {

@@ -2,6 +2,12 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.70 更新
+
+- 修备份/恢复审计出的 10 个缺口（2026-12-02 只读审计＋沙箱 live 往返，审计记录在 `031-invest/backup-audit.md`）。修法：①定时备份加下载入口 `GET /api/v1/scheduled-backups/{id}/download`（登录鉴权，备份列表每行加“下载”按钮），旧机死了、没配异地备份时备份也能拿出来；②手动导出改走与定时备份同一全量口径（含订阅用户／独立合并订阅／档位／流量库），导出卡文案同步改成新口径，换机导入就全回来了；③节点证书文件 `certs/node-<ref>.crt/.key` 成对进备份、恢复时写回同名文件（与面板证书同款口径），恢复后 HY2／TUIC／AnyTLS／Trojan／VLESS+TLS 入站不再因证书缺失被跳过；④全部 DNS-01 服务商凭证进迁移信封（与 CloudflareToken 同款口径，只进加密信封、不进备份正文），迁移后续签不断；⑤信封加 `totp_enabled` 字段并恢复，迁移后二次验证不再静默关闭；⑥中转倍率 `relay_multiplier`、⑦目标 agent 版本 `target_agent_version`／`target_agent_assets` 加进 panel_config 白名单与恢复；⑧流量窗口去重表 `node_traffic_seen.json` 与 node_push_seen.json 同款进备份，并修正 node_traffic.go 里“备份里带这份文件”的错误注释（之前是假的）；⑨集中用户 `central_users` 加进备份（exportData 顶级字段＋恢复），config.go 里“备份/恢复全量跟走”的注释现在是真的了；⑩导入／恢复定时备份时 warn 只进 notes/警告展示，不再把 `ok` 翻成 false（导入成功却报 ok:false 的问题修掉，前端导入结果区与恢复 toast 会把 warn 显示出来）。
+- 测试：新增 Go panel_1470_test.go（版本断言 TestVersion1470＋CHANGELOG TestChangelog1470＋教程版本现状句 TestTutorialVersion1470＋缺口 1–8 各补断言＋缺口 9/10 回归＋旧版写死版本断言同步 TestVersionAssertions1470）；jsdom test-1470.js（备份列表下载按钮、导入/恢复 warn 展示）；沙箱 live 往返重验（10 个缺口逐项验到“恢复后在”，尤其节点证书文件在新机上存在、仅凭密码登录被 TOTP 拦住、导出文件含四项）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：设置页 → 备份选项卡 → 定时备份列表每行有“下载”按钮，点开能下到备份 JSON；导出一份配置，文件里含 sub_users／independent_merged_subs／plans／traffic 四项。
+
 ### v1.4.69 更新
 
 - 面板内教程页加三通道更新教程（客户端 0.1.37 已发版，三通道更新源 OSS → GitHub → 自家服务器自动兜底；面板 1.4.68 那轮已定这份改动进下一版）。修法：仓库 TUTORIAL.md §3.1“更新 agent”那段之后加一段“更新客户端（0.1.37 起三通道）”（OSS 开桶步骤、自家服务器 Caddy 托管目录与域名、地址走远程配置、客户端里选通道四点）；面板内教程页“快速上手”（tut-panel-start）“升级顺序”那段之后加一段，配法指到仓库 TUTORIAL.md 第 3.1 节、完整版指到客户端仓 TUTORIAL.md。其余段落与子面板不动。
