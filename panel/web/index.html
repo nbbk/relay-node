@@ -1271,6 +1271,7 @@
             <p><b>面板是干什么的：</b>一个网页面板，管两样东西——中转（realm 纯转发，把客户端流量从中转机转给落地机）与后端节点（自研 agent ＋ Xray／sing-box，协议在节点机上终止）。面板只改配置、不碰流量；面板挂了也不影响转发。</p>
             <p><b>三步上手：</b>①装好面板与中转（或只装面板再加第一个落地）；②加节点——落地走“添加落地”，后端节点走“节点”页的入网命令；③建订阅——订阅页按“建档位 → 建分组 → 建用户”三步，拿用户的订阅链接导入客户端就能用。</p>
             <p><b>升级顺序：</b>先升远程／中转面板，再升管理面板；面板里“设置 → 系统 → 检查更新”点更新，热更新只重启面板、不碰转发。</p>
+            <p><b>客户端更新（三通道，0.1.37 起）：</b>客户端查新版默认按阿里云 OSS → GitHub → 自家服务器顺序自动兜底；OSS 开桶与自家服务器（管理面板机 Caddy 托管，如 update.example.com）的配法见仓库 TUTORIAL.md 第 3.1 节，完整版见客户端仓 TUTORIAL.md。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 0、2 节。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-deploy" aria-labelledby="tut-tab-deploy" hidden>

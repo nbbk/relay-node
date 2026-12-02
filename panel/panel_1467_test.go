@@ -1,6 +1,6 @@
 package main
 
-// ---------- v1.4.68：侧栏底部仓库链接改成四条＋“查看 agent 发布页”改按钮 ----------
+// ---------- v1.4.69：侧栏底部仓库链接改成四条＋“查看 agent 发布页”改按钮 ----------
 
 import (
 	"os"
@@ -8,50 +8,50 @@ import (
 	"testing"
 )
 
-// TestVersion1467 版本号与 VERSION 文件都是 1.4.68。
+// TestVersion1467 版本号与 VERSION 文件都是 1.4.69。
 func TestVersion1467(t *testing.T) {
-	if Version != "1.4.68" {
-		t.Fatalf("Version 应为 1.4.68，实际 %q", Version)
+	if Version != "1.4.69" {
+		t.Fatalf("Version 应为 1.4.69，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.68" {
-		t.Fatalf("VERSION 文件应为 1.4.68，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.69" {
+		t.Fatalf("VERSION 文件应为 1.4.69，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1467 CHANGELOG 有 v1.4.68 一节，写明侧栏仓库链接与发布页按钮。
+// TestChangelog1467 CHANGELOG 有 v1.4.69 一节，写明侧栏仓库链接与发布页按钮。
 func TestChangelog1467(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.68") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.68 一节")
+	if !strings.Contains(s, "### v1.4.69") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.69 一节")
 	}
-	// 只查 v1.4.68 这一节（之后是 v1.4.66），免得旧节里的词蒙混过关。
-	sec := s[strings.Index(s, "### v1.4.68"):]
+	// 只查 v1.4.69 这一节（之后是 v1.4.66），免得旧节里的词蒙混过关。
+	sec := s[strings.Index(s, "### v1.4.69"):]
 	if i := strings.Index(sec[10:], "### v1.4.66"); i >= 0 {
 		sec = sec[:10+i]
 	}
 	for _, want := range []string{"仓库链接", "zhexuexi-node-backend", "zhexuexi-client", "早期停更", "发布页", "按钮"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.68 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.69 一节应提到：%s", want)
 		}
 	}
 }
 
-// TestTutorialVersion1467 仓库教程的版本现状句是 1.4.68。
+// TestTutorialVersion1467 仓库教程的版本现状句是 1.4.69。
 func TestTutorialVersion1467(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.68** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.68")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.69** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.69")
 	}
 }
 

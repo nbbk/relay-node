@@ -741,7 +741,11 @@ html[data-theme="glass"] #overview-stats .card:first-child .small{color:rgba(255
 .stats-tile .t-break{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
 .stats-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 3px 0 8px;vertical-align:1px}
 .stats-dot:first-child{margin-left:0}
-table.stats-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+/* v1.4.69：stats-table 不继承全局 table 的 min-width（560px，≤640px 时
+   520px），否则 360px 下集中管理卡横向溢出到 538px（卡片容器只有约
+   222px）；这三张表（集中管理卡、节点统计表、入站明细表）都只有 5 列
+   左右、单元格可断行（td 有 word-break:break-all），缩到容器宽就放得下。 */
+table.stats-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;min-width:0}
 table.stats-table th{text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
 table.stats-table th:first-child,table.stats-table td:first-child{text-align:left}
 table.stats-table td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;word-break:break-all}

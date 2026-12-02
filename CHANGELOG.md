@@ -2,6 +2,13 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.69 更新
+
+- 面板内教程页加三通道更新教程（客户端 0.1.37 已发版，三通道更新源 OSS → GitHub → 自家服务器自动兜底；面板 1.4.68 那轮已定这份改动进下一版）。修法：仓库 TUTORIAL.md §3.1“更新 agent”那段之后加一段“更新客户端（0.1.37 起三通道）”（OSS 开桶步骤、自家服务器 Caddy 托管目录与域名、地址走远程配置、客户端里选通道四点）；面板内教程页“快速上手”（tut-panel-start）“升级顺序”那段之后加一段，配法指到仓库 TUTORIAL.md 第 3.1 节、完整版指到客户端仓 TUTORIAL.md。其余段落与子面板不动。
+- 修 360px 下集中管理卡表格横向溢出（1.4.59 三样式起就有：360px 视口下 B 表格样式卡片 scrollWidth 538px、容器 260px）。根因已实测定位：不是表格内容撑的——全局 `table{min-width:560px}`（≤640px 时 `table{min-width:520px}`）被 `.stats-table` 继承，空表、fixed 布局下表仍是 520px 宽。修法：`table.stats-table` 加 `min-width:0`（特性高于全局 table 规则，两档 min-width 都盖掉）；这三张表（集中管理卡、节点统计表、入站明细表）都只有 5 列左右、单元格可断行（td 有 word-break:break-all），缩到容器宽就放得下。A 卡片、C 图表样式与宽视口不受影响（它们不用 table，宽视口下表仍是 width:100%）。
+- 测试：新增 Go panel_1469_test.go（7 项：版本断言 TestVersion1469＋CHANGELOG TestChangelog1469＋教程版本现状句 TestTutorialVersion1469＋仓库教程三通道段落 TestTutorialClientUpdate1469＋面板内教程页三通道段落 TestTutorialPageClientUpdate1469＋stats-table 不继承全局 min-width TestStatsTableMinWidth1469＋旧版写死版本断言同步 TestVersionAssertions1469）；jsdom test-1469.js（新文件，见下）；沙箱重渲染 render-1469-verify.py（集中管理页三样式 × 管理／完整 × 1280／360 十二面全过，360px 表格不再溢出）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验：教程页“快速上手”里有“客户端更新（三通道，0.1.37 起）”那段、仓库 TUTORIAL.md §3.1 有“更新客户端”那段；手机 360px 宽下集中管理页切到表格样式，卡片不横向溢出、五列都看得全。
+
 ### v1.4.68 更新
 
 - 集中管理卡加一行后端节点数（用户 2026-12-02 拍板：管理面板上这张卡三样式全是 0——本机 0 落地、登记的远程面板也 0 落地；后端节点不是没地方数，节点页“节点统计”子选项卡里有）。修法：落地三类数字（中转／直连／其它）口径不动，不混进后端节点；卡片上另加一行小字“后端节点 X 个 · 入站 Y 个”，A 卡片／B 表格／C 图表三样式都加。数据走已有的 `/api/v1/central/remotes` 回的 `node_stats` 里新加的 `backend` 字段（本机读 nodes.json 登记，入站数含停用的，与节点页统计同一口径），不新增接口、不新增后台任务、不新增轮询；副标题改成“落地节点按中转／直连／其它分；后端节点另见下面一行”。
