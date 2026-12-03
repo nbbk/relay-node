@@ -70,6 +70,13 @@ type PanelConfig struct {
 	// 阈值重新提醒。错误文案只含域名与 ACME 报错，不含任何令牌，可安全显示。
 	PanelCertLastErr     string      `json:"panel_cert_last_err,omitempty"`
 	PanelCertRenewWarned bool        `json:"panel_cert_renew_warned,omitempty"`
+	// 阿里云 OSS 更新同步（v1.4.73）：同步源是更新域名（默认
+	// https://update.jiankong.cf）：面板拉 version.json 解析出安装包
+	// 下载地址，下载后推到 OSS 桶。SecretKey 只写不读（任何接口都不
+	// 返回，前端留空 = 保持原值），与 R2／七牛云同款口径；备份导出不含
+	// SecretKey。注意：面板不能改远程配置（签名信封，私钥绝不进面板），
+	// oss_base_url 由主代理离线重签发布。
+	UpdateOSS UpdateOSSConfig `json:"update_oss,omitempty"`
 	IPWhitelist          []string    `json:"ip_whitelist"`
 	Telegram             TelegramCfg `json:"telegram"`
 	Monitor              MonitorCfg  `json:"monitor"`

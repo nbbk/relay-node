@@ -2,6 +2,15 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.73 更新
+
+- 客户端更新同步到阿里云 OSS（用户 2026-12-03 17:37 拍板）：设置页 → 系统选项卡加“客户端更新同步到阿里云 OSS”卡（只在管理面板模式显示，中转面板不同步）。填地域（12 个可选，默认华南广州）／Bucket／AccessKey ID／Secret（留空 = 不变，密钥存法走备份设置里 R2／七牛云那套，绝不进日志与审计明细），点“同步到 OSS”——面板从更新域名（默认 https://update.jiankong.cf，可改）拉 version.json，按里面的 android／windows 下载地址下载安装包，再推到配好的桶里；version.json 设 Cache-Control: no-cache，安装包公开读。同步后面板里显示桶地址与上次同步时间／结果。桶要在阿里云 OSS 控制台先建好，面板不建桶；桶不存在时报错直白说明。同步是同步请求（先下后传约 170MB），接口无超时限制。
+- 更新文件已搬离面板机（用户 2026-12-03 17:42 拍板，安全原因：面板跑 root，直接 443 对外风险大）：update.jiankong.cf 的 A 记录已改指新机器（Caddy 在跑，/var/www/update 里 0.1.39 文件已验过 200），面板机上的 Caddy 已停并卸载干净（80/443 已空）。本版把上一任协调员写好的 443 托管代码全删了（panel/update_hosting.go、config 里的 UpdateDomain／UpdateCertRef／UpdateDir／UpdateCertLastErr／UpdateCertRenewWarned 与 443 监听字段、handlers 的托管路由、main 自启 443、background 的 certLoop 续签、备份里的托管条目），面板不再在 443 上托管更新文件、也不给更新域名申证书；自家服务器那条通道改由新机器上的 Caddy 托管，教程已同步改。
+- 约束：远程配置是 Ed25519 签名信封，私钥绝不进面板，面板不能自动改信封；update.oss_base_url 仍由主代理离线重签发布。用户 2026-12-03 17:54 改定 OSS 地址先填好免得以后忘：桶名 zhexuexi-update、华南广州，地址 https://zhexuexi-update.oss-cn-guangzhou.aliyuncs.com，远程配置已重签 config_version 3 并发布成功（面板显示“已发布（config_version: 3）”，经 Worker 的 client-config.json 独立核实是 v3 且含 oss_base_url）；桶还没建（后面要付费才开），客户端试 OSS 失败一次回落 GitHub，不影响更新；以后按此名建桶即通，不用再改配置。
+- OSS 未配置时功能完全关闭、不报错、不影响其他功能；同步逻辑用假桶／桩测（真实桶未验，等以后开桶再验）。
+- 测试：新增 Go panel_1473_test.go（11 项：版本断言 TestVersion1473＋CHANGELOG TestChangelog1473＋教程版本现状句 TestTutorialVersion1473＋旧版写死版本断言同步 TestVersionAssertions1473＋OSS 同步假更新源／假桶：成功路径／桶不存在／未配置／下载地址跨域被拒／SecretKey 不进接口与备份）；jsdom test-1473.js（新文件，见下）；沙箱重渲染 render-1473-verify.py（390px 两模式逐页＋1280px 桌面回归，公告 mock 2 条）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.14）。升完真机验（管理面板）：设置页 → 系统选项卡有 OSS 卡，填好配置保存后点同步（桶没建会直白报错，这是预期的）；中转面板上没有这张卡。
+
 ### v1.4.72 更新
 
 - 修手机版设置页“基础”选项卡横向溢出（用户 2026-12-02 23:50 报，1.4.71 已升两台、电脑端验过没问题）：每次刷新页面，先正常、然后立马变成横向溢出。成因：设置页“基础”选项卡里“公告”卡片的表是 JS 刷新后才填进去的（loadAnnouncements() 调 /api/v1/announcements，有公告时往 #announcement-list 里插 4 列表，包在 .table-wrap 里；表 min-width 520px）。卡片在 .grid.cols-2（手机 1fr）里，.card 没有 min-width:0，grid 子项默认 min-width:auto 被表撑开、把 1fr 轨道撑出 390px 视口，整页溢出到 615px。空公告时只显示“暂无公告”，不撑开——所以刷新前正常、刷新后（JS 填表）立马溢出。审计日志表也是 JS 填表，但它的卡片是面板的直接子项、不在 grid 里，实测不溢出，不用修。修法：grid 子项加 min-width:0（只在 ≤640px 媒体查询里，桌面端规则不动）；卡片能缩到轨道宽后，表在 .table-wrap 里横滑。修完溢出后公告表行高仍 263px——正文预览列被挤到 76px、60 字预览折成 10 行以上；表再放宽到 680px、预览列给 180px，行高回到 97px／71px（1.4.71 档位表放宽到 800px、合并订阅表放宽到 1080px 同款修法）。教训：1.4.71 的 render mock 对 /api/v1/announcements 回空数组，表从来没渲染出来，所以漏了；render mock 从此保留 2 条真实形态的公告（1 条置顶＋1 条普通），并加回归断言（设置页“基础”选项卡有公告时 390px 下不横向溢出、公告表必须真实渲染出来）。

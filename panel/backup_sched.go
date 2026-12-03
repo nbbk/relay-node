@@ -641,6 +641,9 @@ func (s *Server) exportData() map[string]any {
 		// 文件里有才恢复，没有不动）。
 		"relay_multiplier":     s.cfg.RelayMultiplier,
 		"target_agent_version": s.cfg.TargetAgentVersion, "target_agent_assets": s.cfg.TargetAgentAssets,
+		// v1.4.73：OSS 更新同步配置只进非敏感字段（地域／桶／AccessKey），
+		// SecretKey 不进备份，恢复后需重填（与 R2／七牛云同款口径：密钥不走备份）。
+		"update_oss": map[string]any{"enabled": s.cfg.UpdateOSS.Enabled, "region": s.cfg.UpdateOSS.Region, "bucket": s.cfg.UpdateOSS.Bucket, "access_key": s.cfg.UpdateOSS.AccessKey, "source_url": s.cfg.UpdateOSS.SourceURL},
 	}
 	out := map[string]any{
 		"version": Version, "exported_at": time.Now().UTC().Format(time.RFC3339),
@@ -811,6 +814,14 @@ type importPanelConfig struct {
 	// 目标 agent 版本（v1.4.70，审计缺口 7）：版本指针＋分架构下载信息。
 	TargetAgentVersion *string                     `json:"target_agent_version"`
 	TargetAgentAssets  map[string]TargetAgentAsset `json:"target_agent_assets"`
+	// OSS 更新同步（v1.4.73）：只恢复非敏感字段，SecretKey 不进备份、恢复后需重填。
+	UpdateOSS     *struct {
+		Enabled   *bool   `json:"enabled"`
+		Region    *string `json:"region"`
+		Bucket    *string `json:"bucket"`
+		AccessKey *string `json:"access_key"`
+		SourceURL *string `json:"source_url"`
+	} `json:"update_oss"`
 }
 
 type importFailure struct {
@@ -1296,6 +1307,31 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 		if pc.TargetAgentAssets != nil {
 			s.cfg.TargetAgentAssets = pc.TargetAgentAssets
 			cfgChanged = true
+		}
+		// v1.4.73：OSS 更新同步只恢复非敏感字段，SecretKey 不进备份，
+		// 恢复后需在设置页重填。
+		if pc.UpdateOSS != nil {
+			if pc.UpdateOSS.Enabled != nil {
+				s.cfg.UpdateOSS.Enabled = *pc.UpdateOSS.Enabled
+				cfgChanged = true
+			}
+			if pc.UpdateOSS.Region != nil {
+				s.cfg.UpdateOSS.Region = *pc.UpdateOSS.Region
+				cfgChanged = true
+			}
+			if pc.UpdateOSS.Bucket != nil {
+				s.cfg.UpdateOSS.Bucket = *pc.UpdateOSS.Bucket
+				cfgChanged = true
+			}
+			if pc.UpdateOSS.AccessKey != nil {
+				s.cfg.UpdateOSS.AccessKey = *pc.UpdateOSS.AccessKey
+				cfgChanged = true
+			}
+			if pc.UpdateOSS.SourceURL != nil {
+				s.cfg.UpdateOSS.SourceURL = *pc.UpdateOSS.SourceURL
+				cfgChanged = true
+			}
+			o.addNote("OSS 同步配置已恢复（SecretKey 未进备份，请到设置页重填）")
 		}
 		if pc.Backup != nil {
 			nb := *pc.Backup

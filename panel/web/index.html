@@ -983,6 +983,36 @@
             <p class="small muted">留空＝不升级。填了之后各节点 60 秒内拉到目标版本后自动下载新版、验 SHA、换二进制、重启（只升不降；失败自动回滚旧版）。升级时代理会断 10–30 秒。目标只管登记在本面板上的节点，远程面板的节点去那台面板上设。</p>
             </div>
           </div>
+              <div class="card" id="card-update-oss">
+            <h2>客户端更新同步到阿里云 OSS</h2>
+            <p class="muted">发版后，面板从更新域名拉 version.json，按里面的下载地址下载安装包，再推到下面配好的 OSS 桶里。OSS 地址走远程配置：改地址要重新签名发布，面板只管同步文件、不改远程配置。</p>
+            <label class="small check-inline"><input id="up-oss-enabled" type="checkbox"> 启用 OSS 同步</label>
+            <div class="form-grid">
+              <div><label for="up-oss-region">地域</label><select id="up-oss-region">
+                <option value="oss-cn-hangzhou">华东 1（杭州）</option>
+                <option value="oss-cn-shanghai">华东 2（上海）</option>
+                <option value="oss-cn-nanjing">华东 5（南京）</option>
+                <option value="oss-cn-beijing">华北 2（北京）</option>
+                <option value="oss-cn-zhangjiakou">华北 3（张家口）</option>
+                <option value="oss-cn-huhehaote">华北 5（呼和浩特）</option>
+                <option value="oss-cn-wulanchabu">华北 6（乌兰察布）</option>
+                <option value="oss-cn-shenzhen">华南 1（深圳）</option>
+                <option value="oss-cn-guangzhou" selected>华南 2（广州）</option>
+                <option value="oss-cn-heyuan">华南 3（河源）</option>
+                <option value="oss-cn-chengdu">西南 1（成都）</option>
+                <option value="oss-cn-wuhan">华中 1（武汉）</option>
+              </select></div>
+              <div><label for="up-oss-bucket">Bucket</label><input id="up-oss-bucket" type="text" placeholder="如 zhexuexi-update"></div>
+              <div><label for="up-oss-access">AccessKey ID</label><input id="up-oss-access" type="text" autocomplete="off" placeholder="阿里云 RAM 用户的 AccessKey ID"></div>
+              <div><label for="up-oss-secret">AccessKey Secret</label><input id="up-oss-secret" type="password" autocomplete="new-password" placeholder="已设置时留空 = 不变"></div>
+            </div>
+            <label for="up-oss-source">更新域名 <span class="hint">同步源，留空 = 默认更新域名</span></label>
+            <input id="up-oss-source" type="text" autocomplete="off" placeholder="https://update.example.com">
+            <div class="btn-row"><button class="btn" id="up-oss-save" type="button">保存 OSS 设置</button>
+            <button class="btn secondary" id="up-oss-sync" type="button">同步到 OSS</button></div>
+            <div id="up-oss-status" class="small muted" style="margin-top:8px"></div>
+            <p class="small muted">桶要在阿里云 OSS 控制台先建好（公共读、阻止公共访问关掉），面板不建桶。没配好时点同步会直白报错。现在没开桶也没关系：功能关着，不影响更新（GitHub 与自家服务器两条通道照常走）。</p>
+          </div>
               <div class="card">
             <h2>导出 / 导入整机配置</h2>
             <p class="muted">导出：落地、设置、订阅用户、档位、合并订阅、流量库打包成一个 JSON 文件（与定时备份同一全量口径）。设了异地备份口令后，导出文件还含订阅令牌与加密的迁移信封，换中转机导入就全回来了（恢复时要输口令）；没设口令的导出文件换机要逐个轮换令牌。改配置前面板自动拍的操作前快照（backups/）只是安全网，不能当迁移备份用。</p>

@@ -62,6 +62,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		// 中转倍率（v1.3.43）：返回生效值（没设过 = 1）。
 		"relay_multiplier": s.relayMultiplier(),
 		"panel_cert":       s.panelCertStatus(),
+		// OSS 更新同步（v1.4.73）：桶配置与上次同步状态。
+		"update_oss":     s.updateOSSStatus(),
 		"version":          Version, "latest_version": latest, "update_available": update,
 		// 目标 agent 版本（v1.4.53）：设置页“检查更新”卡片里的输入框回填用。
 		"target_agent_version": s.cfg.TargetAgentVersion,

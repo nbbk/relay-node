@@ -4679,6 +4679,10 @@ async function loadSettingsPage(opts) {
       const c = document.getElementById(cid);
       if (c) c.classList.toggle('hidden', modeOn);
     });
+    // OSS 更新同步（v1.4.73）：只在管理面板上显示（更新通道是全局配置，
+    // 由管理面板统一管；中转面板不同步）。
+    const uoc = document.getElementById('card-update-oss');
+    if (uoc) uoc.classList.toggle('hidden', !modeOn);
     // 中转倍率说明（v1.4.65）：管理面板模式下倍率那一节不显示输入框，改显示
     // 一句说明（倍率由各中转面板自己设，本机没有倍率可设）；完整面板下这句
     // 说明不显示（那里有输入框，说明写在输入框下面的 hint 里）。
@@ -4775,6 +4779,22 @@ async function loadSettingsPage(opts) {
     const bkk = $('#bk-keep'); if (bkk) bkk.value = bk.keep || 7;
     // 异地备份（v1.3.11）：设置接口下发的脱敏状态填进表单。
     renderRemoteBackupCard(st.remote_backup || {});
+    // OSS 更新同步（v1.4.73）：设置接口下发的桶配置填进表单（密钥只回有没有）。
+    const uo = st.update_oss || {};
+    const uoe = $('#up-oss-enabled'); if (uoe) uoe.checked = !!uo.enabled;
+    const uor = $('#up-oss-region'); if (uor) uor.value = uo.region || 'oss-cn-guangzhou';
+    const uob = $('#up-oss-bucket'); if (uob) uob.value = uo.bucket || '';
+    const uoa = $('#up-oss-access'); if (uoa) uoa.value = uo.access_key || '';
+    const uos = $('#up-oss-secret'); if (uos) uos.value = '';
+    const uosrc = $('#up-oss-source'); if (uosrc) uosrc.value = uo.source_url || '';
+    const uost = $('#up-oss-status');
+    if (uost) {
+      let t = '';
+      if (uo.base_url) t += '桶地址：' + uo.base_url;
+      if (uo.last_sync) t += (t ? '；' : '') + '上次同步：' + uo.last_sync + (uo.last_status ? '（' + uo.last_status + '）' : '');
+      if (!uo.enabled) t += (t ? '；' : '') + '未启用：先填好配置并保存。';
+      uost.textContent = t;
+    }
     // 面板名称（v1.3.4）：设置接口下发的当前名填进输入框。
     const pn = $('#panel-name');
     if (pn) pn.value = st.panel_name || 'CP管理';
@@ -5435,6 +5455,30 @@ function initSettings() {
       toast(r.msg || '已保存', 'ok');
       await reloadSettingsForm();
     } catch (err) { toast('保存失败：' + err.message, 'err'); }
+  });
+  // OSS 更新同步（v1.4.73）：保存配置（SecretKey 留空 = 不变）；同步是
+  // 同步请求（先下后传约 170MB），成功后重填设置表单看上次同步时间。
+  on('#up-oss-save', 'click', async () => {
+    try {
+      await apiPost('/api/v1/settings/update-oss', {
+        enabled: $('#up-oss-enabled').checked,
+        region: $('#up-oss-region').value,
+        bucket: $('#up-oss-bucket').value.trim(),
+        access_key: $('#up-oss-access').value.trim(),
+        secret_key: $('#up-oss-secret').value,
+        source_url: $('#up-oss-source').value.trim(),
+      });
+      $('#up-oss-secret').value = '';
+      toast('OSS 同步设置已保存', 'ok');
+      await reloadSettingsForm();
+    } catch (err) { toast('保存失败：' + err.message, 'err'); }
+  });
+  on('#up-oss-sync', 'click', async () => {
+    try {
+      const r = await apiPost('/api/v1/settings/update-oss/sync', {});
+      toast(r.msg || '已同步到 OSS', 'ok');
+      await reloadSettingsForm();
+    } catch (err) { toast('同步失败：' + err.message, 'err'); }
   });
   // 自动定时备份设置（v1.3.6）
   on('#bk-save', 'click', async () => {

@@ -39,14 +39,14 @@ import (
 
 // TestVersion1461 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1461(t *testing.T) {
-	if Version != "1.4.72" {
+	if Version != "1.4.73" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.72" {
+	if strings.TrimSpace(string(vb)) != "1.4.73" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -113,7 +113,7 @@ func TestUpstreamDocs1461(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"面板版本现状以 **1.4.72** 为准",
+		"面板版本现状以 **1.4.73** 为准",
 		"入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
 		"SOCKS5上游出口方式（直连（未配上游）／经 SOCKS5 上游）",
 	} {

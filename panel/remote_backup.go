@@ -284,8 +284,14 @@ func (e *s3Error) Error() string {
 }
 
 // s3Do 发一次带 SigV4 签名的请求。body 为 nil = 空体。
-// 超时由调用方用 context 控制。
+// 超时由调用方用 context 控制。extraHeaders 是不参与签名的附加头
+// （如 Cache-Control、x-amz-acl），v1.4.73 的 OSS 同步用它传。
 func (c *s3Client) s3Do(ctx context.Context, method, key string, query url.Values, body []byte, contentType string) (int, []byte, error) {
+	return c.s3DoWithHeaders(ctx, method, key, query, body, contentType, nil)
+}
+
+// s3DoWithHeaders 同 s3Do，另加不参与签名的附加头。
+func (c *s3Client) s3DoWithHeaders(ctx context.Context, method, key string, query url.Values, body []byte, contentType string, extraHeaders map[string]string) (int, []byte, error) {
 	u := c.endpoint + "/" + c.bucket + "/" + key
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -302,6 +308,9 @@ func (c *s3Client) s3Do(ctx context.Context, method, key string, query url.Value
 	req.Header.Set("x-amz-content-sha256", payloadHash)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range extraHeaders {
+		req.Header.Set(k, v)
 	}
 	if body != nil {
 		req.ContentLength = int64(len(body))
@@ -343,6 +352,32 @@ func (c *s3Client) PutObject(ctx context.Context, key string, data []byte) error
 	ctx, cancel := context.WithTimeout(ctx, 300*time.Second)
 	defer cancel()
 	_, _, err := c.s3Do(ctx, http.MethodPut, key, nil, data, "application/octet-stream")
+	return err
+}
+
+// PutObjectWithHeaders 上传一个对象并带附加头（v1.4.73 OSS 同步用：
+// Cache-Control、x-amz-acl、Content-Type）。附加头不参与 SigV4 签名。
+func (c *s3Client) PutObjectWithHeaders(ctx context.Context, key string, data []byte, contentType string, headers map[string]string) error {
+	ctx, cancel := context.WithTimeout(ctx, 300*time.Second)
+	defer cancel()
+	_, _, err := c.s3DoWithHeaders(ctx, http.MethodPut, key, nil, data, contentType, headers)
+	return err
+}
+
+// HeadBucket 探桶：桶存在返回 nil；不存在返回 NoSuchBucket 的 s3Error
+// （HEAD 没有响应体，Code 按状态码补）；无权限返回 403 的 s3Error。
+func (c *s3Client) HeadBucket(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	_, _, err := c.s3Do(ctx, http.MethodHead, "", nil, nil, "")
+	if err == nil {
+		return nil
+	}
+	if se, ok := err.(*s3Error); ok {
+		if se.StatusCode == http.StatusNotFound {
+			se.Code = "NoSuchBucket"
+		}
+	}
 	return err
 }
 

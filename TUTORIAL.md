@@ -1,7 +1,7 @@
 # 中转节点完整教程（relay-node）
 
 > 本教程覆盖**部署、日常使用、后期维护、排查、卸载**全流程，所有命令都可直接复制跑。
-> 简版说明看 [README.md](README.md)。面板版本现状以 **1.4.72** 为准。
+> 简版说明看 [README.md](README.md)。面板版本现状以 **1.4.73** 为准。
 > 教程与脚本不一致的地方，以脚本为准。
 > 面板里也有同一份教程的精简版：导航栏“教程”页，按主题分选项卡（管理面板模式下只显示相关主题）。
 
@@ -987,10 +987,10 @@ curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.
 
 **更新 agent：** 新版 agent 出来后不用再 SSH 上每台节点手动换二进制——在面板上设目标版本就行，见 2.12 节（设置页 → 系统选项卡 → 检查更新卡片下面“目标 agent 版本”）。手动换二进制仍保留：先停服务再拷（`systemctl stop node-backend` 再 `cp`，否则报 Text file busy），拷完核 SHA、再启动。
 
-**更新客户端（0.1.37 起三通道）：** 客户端查新版、下载新版，走三条通道，默认“自动”，按顺序试：①阿里云 OSS（最快，国内直连）→ ②GitHub（官方 Release）→ ③自家服务器（管理面板机上 Caddy 静态托管，`update.jiankong.cf`）。三条里只要有一条通，更新就能查到；三条全挂才报失败。
+**更新客户端（0.1.37 起三通道）：** 客户端查新版、下载新版，走三条通道，默认“自动”，按顺序试：①阿里云 OSS（最快，国内直连）→ ②GitHub（官方 Release）→ ③自家服务器（单独一台机器上 Caddy 静态托管，`update.jiankong.cf`；1.4.73 起面板机不再直接托管更新文件）。三条里只要有一条通，更新就能查到；三条全挂才报失败。
 
-- 阿里云 OSS 开桶：点开 <https://oss.console.aliyun.com/overview>，Bucket 列表 → 创建 Bucket，地域选华南（广州 `oss-cn-guangzhou` 或深圳 `oss-cn-shenzhen`），读写权限选**公共读**（选私有客户端下不到包），阻止公共访问关掉；每次发版把 `version.json` 与安装包传上去。
-- 自家服务器：管理面板机上 Caddy 静态托管，目录 `/var/www/update/`，域名 `update.jiankong.cf`（先加 A 记录指到管理面板机）；发版时用客户端仓 `tools/update-server/make-version-json.py` 生成 `version.json` 再 `upload-update.sh` 传上去。完整步骤见客户端仓 `tools/update-server/README.md`。
+- 阿里云 OSS 开桶：点开 <https://oss.console.aliyun.com/overview>，Bucket 列表 → 创建 Bucket，地域选华南（广州 `oss-cn-guangzhou` 或深圳 `oss-cn-shenzhen`），读写权限选**公共读**（选私有客户端下不到包），阻止公共访问关掉；开好桶后去面板设置页 → 系统选项卡 → “客户端更新同步到阿里云 OSS”填地域／Bucket／AccessKey，点“同步到 OSS”——面板从更新域名拉 `version.json`、按里面的下载地址下载安装包再推到桶里（`version.json` 设 no-cache，安装包公开读）。远程配置里的 OSS 地址（`oss_base_url`）已先填好（`https://zhexuexi-update.oss-cn-guangzhou.aliyuncs.com`，对应华南广州、Bucket `zhexuexi-update`），按这个名字建桶即通；桶没建好之前客户端试 OSS 失败一次会自动回落 GitHub，不影响更新。
+- 自家服务器：单独一台机器上 Caddy 静态托管，目录 `/var/www/update/`，域名 `update.jiankong.cf`（A 记录指到那台机器，不是指到面板机——面板机跑 root，直接 443 对外风险大，1.4.73 起不再在面板机上托管更新文件、也不在面板机上给更新域名申证书）；发版时用客户端仓 `tools/update-server/make-version-json.py` 生成 `version.json` 再 `upload-update.sh` 传上去。完整步骤见客户端仓 `tools/update-server/README.md`。
 - 地址走远程配置：`client-config.json` 的 `update` 一节（`oss_base_url`／`oss_version_path`／`server_base_url`／`version_path`），改完重签发布、下次启动生效，不用发新版客户端。换自家服务器（换机器／换域名）也不用发新版，办法见客户端仓 `TUTORIAL.md` 第 4 节。
 - 客户端里选通道：设置页 → 更新通道（“检查应用更新”上面那行），默认自动；固定选一个通道后只走它，失败不换通道、如实报错，查不到更新时用它定位是哪条通道出了问题。
 

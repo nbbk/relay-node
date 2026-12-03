@@ -61,6 +61,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/settings/subscription-domain", s.requireAuth(s.handleSubPublicDomainSet))
 	mux.HandleFunc("POST /api/v1/settings/subscription-filename", s.requireAuth(s.handleSubFileNameSet))
 	mux.HandleFunc("POST /api/v1/settings/sub-path", s.requireAuth(s.handleSubPathSet))
+	// OSS 更新同步（v1.4.73）：同步配置与同步。
+	mux.HandleFunc("POST /api/v1/settings/update-oss", s.requireAuth(s.handleUpdateOSSSet))
+	mux.HandleFunc("POST /api/v1/settings/update-oss/sync", s.requireAuth(s.handleUpdateOSSSync))
 	mux.HandleFunc("POST /api/v1/subscription/qr", s.requireAuth(s.handleSubQR))
 	mux.HandleFunc("GET /api/v1/subscriptions/link", s.requireAuth(s.handleSubLink))
 	// 独立合并订阅（v1.4.34）：新路由组；旧 /subscriptions/merged 已在
