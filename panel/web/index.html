@@ -983,6 +983,18 @@
             <p class="small muted">留空＝不升级。填了之后各节点 60 秒内拉到目标版本后自动下载新版、验 SHA、换二进制、重启（只升不降；失败自动回滚旧版）。升级时代理会断 10–30 秒。目标只管登记在本面板上的节点，远程面板的节点去那台面板上设。</p>
             </div>
           </div>
+              <div class="card" id="card-watchdog">
+            <h2>内存看门狗</h2>
+            <p class="muted">agent 每 60 秒读 Xray 与 sing-box 两个核心的内存；单个核心超过总内存的设定百分比、连续几次超标，就重启那个核心。正常几十 MB，默认 35% 平时根本触发不了；触发那一刻走该核心的连接会断几秒。改完不用重启 agent，下次拉配置（60 秒内）就生效。</p>
+            <label class="small check-inline"><input id="wd-enabled" type="checkbox"> 启用看门狗</label>
+            <div class="form-grid">
+              <div><label for="wd-threshold">触发百分比（%）</label><input id="wd-threshold" type="number" min="10" max="90" step="1" value="35"></div>
+              <div><label for="wd-consecutive">连续超标次数（次）</label><input id="wd-consecutive" type="number" min="1" max="10" step="1" value="3"></div>
+            </div>
+            <p class="small muted">触发百分比填 10–90，默认 35；连续超标次数填 1–10，默认 3。关掉开关，整个看门狗停工（不读内存、不重启、不告警），上面两个值保留着，重开后继续用。10 分钟冷却与 1 小时 3 次停手是固定的，停手时会发 Telegram 提醒。</p>
+            <div class="btn-row"><button class="btn" id="wd-save" type="button">保存看门狗设置</button></div>
+            <div id="wd-status" class="small muted" style="margin-top:8px"></div>
+          </div>
               <div class="card" id="card-update-oss">
             <h2>客户端更新同步到阿里云 OSS</h2>
             <p class="muted">发版后，面板从更新域名拉 version.json，按里面的下载地址下载安装包，再推到下面配好的 OSS 桶里。OSS 地址走远程配置：改地址要重新签名发布，面板只管同步文件、不改远程配置。</p>

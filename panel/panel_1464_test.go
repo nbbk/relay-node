@@ -42,14 +42,14 @@ import (
 
 // TestVersion1464 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1464(t *testing.T) {
-	if Version != "1.4.74" {
+	if Version != "1.4.75" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.74" {
+	if strings.TrimSpace(string(vb)) != "1.4.75" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -198,8 +198,9 @@ func TestNodeCardTitleIPNoWrap1464(t *testing.T) {
 
 // TestCheckboxLabels1464 两处 checkbox-in-label 按备份页同款修法：
 // 链接全选 label 与公告置顶 label 带 check-inline 类；style.css 里
-// .check-inline 规则都有、checkbox 定 18px；index.html 里的三个 check-inline
-// 不动（备份页 R2／七牛云各一个，设置页 OSS 启用一个，v1.4.73 加的第三个）。
+// .check-inline 规则都有、checkbox 定 18px；index.html 里的四个 check-inline
+// 不动（备份页 R2／七牛云各一个，设置页 OSS 启用一个，v1.4.73 加的第三个；
+// 看门狗卡启用开关一个，v1.4.75 加的第四个）。
 func TestCheckboxLabels1464(t *testing.T) {
 	aj, err := os.ReadFile("web/app.js")
 	if err != nil {
@@ -231,8 +232,8 @@ func TestCheckboxLabels1464(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 web/index.html 失败：%v", err)
 	}
-	if (strings.Count(string(ih), "check-inline")) != 3 {
-		t.Fatal("index.html 里的三个 check-inline 不应动（备份页 R2／七牛云各一个，设置页 OSS 启用一个）")
+	if (strings.Count(string(ih), "check-inline")) != 4 {
+		t.Fatal("index.html 里的四个 check-inline 不应动（备份页 R2／七牛云各一个，设置页 OSS 启用一个，看门狗卡启用开关一个）")
 	}
 }
 
@@ -242,7 +243,7 @@ func TestTutorialVersion1464(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.74** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.75** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }

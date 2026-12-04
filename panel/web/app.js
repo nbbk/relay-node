@@ -1391,6 +1391,23 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   // 核心版本（v1.4.10）：以上报的 xray_version 为准（backend_health
   // 里新加的 xray_version，节点行里本来就有）；没上报过就不编版本号，显示 —。
   const coreVer = String(bh.xray_version || n.xray_version || '').trim();
+  // 节点日志（v1.4.75，⑥）：agent 每 60 秒上报捎带每核心最近错误行
+  // （只含错误级，不含访问日志）。bh.logs 是 core → 行数组；
+  // logs_at 取最后上报时间。节点失联时标“最近日志为 X 分钟前”。
+  const logCores = ['xray', 'sing-box'];
+  const logLabels = { 'xray': 'Xray', 'sing-box': 'sing-box' };
+  const logsObj = (bh.logs && typeof bh.logs === 'object') ? bh.logs : {};
+  const logsAtRaw = bh.logs_at || bh.last_traffic_at || '';
+  const logsAtMs = logsAtRaw ? new Date(typeof logsAtRaw === 'number' ? logsAtRaw * 1000 : logsAtRaw).getTime() : NaN;
+  const logsStale = !isNaN(logsAtMs) ? Math.floor((Date.now() - logsAtMs) / 60000) : null;
+  const logsOfflineNote = (bh.status && bh.status !== 'online' && logsStale != null) ? '节点失联，最近日志为 ' + logsStale + ' 分钟前。' : '';
+  const logsSection = '<h3>节点日志</h3>' +
+    (logsOfflineNote ? '<p class="muted small">' + esc(logsOfflineNote) + '</p>' : '') +
+    logCores.map((core) => {
+      const lines = Array.isArray(logsObj[core]) ? logsObj[core] : [];
+      return '<h4>' + logLabels[core] + (lines.length ? '（最近 ' + lines.length + ' 行错误日志）' : '') + '</h4>' +
+        (lines.length ? '<pre class="log-lines">' + lines.map((l) => esc(String(l))).join('\n') + '</pre>' : '<p class="muted small">最近没有错误日志。</p>');
+    }).join('');
   return '<h2>节点详情：' + esc(nodeName || n.name || nodeId) + '</h2>' +
     '<h3>上报健康</h3>' +
     '<div class="kv"><span>状态</span><b>' + nodeHealthDot(bh.status) + esc(bh.detail || '尚未上报') + '</b></div>' +
@@ -1401,6 +1418,7 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<div class="kv"><span>Xray 重启次数</span><b>' + esc(String(bh.xray_restarts == null ? '—' : bh.xray_restarts)) + '</b></div>' +
     sbRow +
     '<div class="kv"><span>CPU／内存</span><b>' + esc(bh.cpu_percent == null ? '—' : String(bh.cpu_percent) + '% ／ ' + String(bh.mem_mb == null ? '—' : bh.mem_mb) + ' MB') + '</b></div>' +
+    logsSection +
     '<h3>订阅链接</h3>' +
     '<div><label for="node-link-mode">节点链接模式 <span class="hint">决定后端订阅里这台节点每条入站出几条链接</span></label>' +
     '<select id="node-link-mode" data-prev="' + linkMode + '"' + linkModeDisabled + '>' +
@@ -4832,6 +4850,15 @@ async function loadSettingsPage(opts) {
     // “拉取失败，点链接查看”，发布页链接常驻在 HTML 里；输入框的值不动。
     const alv = $('#agent-latest-version');
     if (alv) alv.textContent = st.latest_agent_version || '拉取失败，点链接查看';
+    // 内存看门狗（v1.4.75）：设置卡回填；开关关了数字框置灰（值保留）。
+    const wd = st.watchdog || {};
+    const wde = $('#wd-enabled');
+    if (wde) wde.checked = wd.enabled !== false;
+    const wdt = $('#wd-threshold');
+    if (wdt) wdt.value = wd.threshold_percent || 35;
+    const wdc = $('#wd-consecutive');
+    if (wdc) wdc.value = wd.consecutive || 3;
+    syncWatchdogInputs();
   } catch (e) { toast('设置加载失败：' + e.message, 'err'); }
   // v1.4.36（P2-7）：7 个列表只在进设置页时全量拉一次；保存路径走
   // reloadSettingsForm()（opts.lists === false），只重填设置表单、不重拉列表，
@@ -5457,6 +5484,29 @@ function initSettings() {
       toast(r.msg || '已保存', 'ok');
       await reloadSettingsForm();
     } catch (err) { toast('保存失败：' + err.message, 'err'); }
+  });
+  // 内存看门狗（v1.4.75）：开关切一次就联动置灰数字框（值保留）；
+  // 保存走新端点，越界（阈值 10–90 外、次数 1–10 外）后端回 400。
+  function syncWatchdogInputs() {
+    const off = !(($('#wd-enabled') || {}).checked);
+    ['#wd-threshold', '#wd-consecutive'].forEach((sel) => { const el = $(sel); if (el) el.disabled = off; });
+  }
+  on('#wd-enabled', 'change', () => { syncWatchdogInputs(); });
+  on('#wd-save', 'click', async () => {
+    const st2 = $('#wd-status');
+    try {
+      const r = await apiPost('/api/v1/settings/watchdog', {
+        enabled: !!($('#wd-enabled') || {}).checked,
+        threshold_percent: parseInt(($('#wd-threshold').value || '35'), 10),
+        consecutive: parseInt(($('#wd-consecutive').value || '3'), 10),
+      });
+      if (st2) st2.textContent = r.msg || '已保存';
+      toast(r.msg || '已保存', 'ok');
+      await reloadSettingsForm();
+    } catch (err) {
+      if (st2) st2.textContent = '保存失败：' + err.message;
+      toast('保存失败：' + err.message, 'err');
+    }
   });
   // OSS 更新同步（v1.4.73）：保存配置（SecretKey 留空 = 不变）；同步是
   // 同步请求（先下后传约 170MB），成功后重填设置表单看上次同步时间。

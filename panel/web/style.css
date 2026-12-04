@@ -256,6 +256,13 @@ pre.cmd{
   font-size:13px; line-height:1.5; white-space:pre-wrap; word-break:break-all; margin:10px 0;
 }
 html[data-theme="dark"] pre.cmd{background:#020617}
+/* 节点日志（v1.4.75，⑥）：每核心最近错误行；最长 200 行时纵向滚动，
+   不把弹窗撑高；长行横向滚动，不撑破 390px 视口。 */
+pre.log-lines{
+  background:#111827; color:#e5e7eb; border-radius:10px; padding:12px; max-height:220px; overflow:auto;
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; line-height:1.5; white-space:pre; margin:8px 0;
+}
+html[data-theme="dark"] pre.log-lines{background:#020617}
 .log-box{
   background:#111827; color:#d1d5db; border-radius:12px; padding:14px; height:380px; overflow-y:auto;
   font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; line-height:1.55; white-space:pre-wrap; word-break:break-all;

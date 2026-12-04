@@ -63,10 +63,15 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"relay_multiplier": s.relayMultiplier(),
 		"panel_cert":       s.panelCertStatus(),
 		// OSS 更新同步（v1.4.73）：桶配置与上次同步状态。
-		"update_oss":     s.updateOSSStatus(),
-		"version":          Version, "latest_version": latest, "update_available": update,
+		"update_oss": s.updateOSSStatus(),
+		"version":    Version, "latest_version": latest, "update_available": update,
 		// 目标 agent 版本（v1.4.53）：设置页“检查更新”卡片里的输入框回填用。
 		"target_agent_version": s.cfg.TargetAgentVersion,
+		// 内存看门狗（v1.4.75）：设置页“内存看门狗”卡片回填用。
+		"watchdog": func() map[string]any {
+			en, th, co := s.watchdogSettings()
+			return map[string]any{"enabled": en, "threshold_percent": th, "consecutive": co}
+		}(),
 		// 最新 agent 版本（v1.4.66）：同一卡片里“最新版本”那行回显用；拉不到
 		// 时是 ""，前端显示“拉取失败，点链接查看”，发布页链接常驻在 HTML 里。
 		"latest_agent_version": s.latestAgentVersion(),
@@ -939,6 +944,46 @@ func (s *Server) handleTargetAgentVersionSet(w http.ResponseWriter, r *http.Requ
 	}
 	s.audit(s.currentUser(r), "设置目标 agent 版本", v, "成功", "各节点 60 秒内拉到后自动升级（只升不降，失败自动回滚旧版）")
 	writeJSON(w, 200, okResp(map[string]any{"target_agent_version": v, "msg": "目标 agent 版本已设为 " + v + "，各节点 60 秒内拉到后自动升级"}))
+}
+
+// ---------- 内存看门狗（v1.4.75） ----------
+
+// handleWatchdogSet 改内存看门狗设置：总开关＋触发百分比＋连续超标
+// 次数。阈值只接受 10–90、次数只接受 1–10（与前端输入框的 min/max
+// 一致，agent 侧收到越界值也会钳到同一范围）；开关关了也照常存三个
+// 值（值保留，重开后继续用）。保存后记审计；改完随配置文档下发，
+// 各节点下次拉配置（60 秒内）即生效，不用重启 agent。
+func (s *Server) handleWatchdogSet(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled          bool `json:"enabled"`
+		ThresholdPercent int  `json:"threshold_percent"`
+		Consecutive      int  `json:"consecutive"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	if req.ThresholdPercent < 10 || req.ThresholdPercent > 90 {
+		writeJSON(w, 400, errResp("触发百分比填 10–90，默认 35"))
+		return
+	}
+	if req.Consecutive < 1 || req.Consecutive > 10 {
+		writeJSON(w, 400, errResp("连续超标次数填 1–10，默认 3"))
+		return
+	}
+	old := s.cfg.Watchdog
+	s.cfg.Watchdog = WatchdogCfg{Enabled: req.Enabled, ThresholdPercent: req.ThresholdPercent, Consecutive: req.Consecutive}
+	if err := s.saveConfig(); err != nil {
+		s.cfg.Watchdog = old
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	state := "开"
+	if !req.Enabled {
+		state = "关（整个停工）"
+	}
+	s.audit(s.currentUser(r), "改内存看门狗", fmt.Sprintf("开关%s，阈值 %d%%，连续 %d 次", state, req.ThresholdPercent, req.Consecutive), "成功", "下次拉配置生效，不用重启 agent")
+	writeJSON(w, 200, okResp(map[string]any{"enabled": req.Enabled, "threshold_percent": req.ThresholdPercent, "consecutive": req.Consecutive, "msg": "看门狗设置已保存，下次拉配置生效"}))
 }
 
 func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {

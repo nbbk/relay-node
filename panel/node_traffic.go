@@ -95,6 +95,18 @@ type nodeTrafficHealth struct {
 	LastError       string  `json:"last_error"`
 	CPUPercent      float64 `json:"cpu_percent"`
 	MemMB           float64 `json:"mem_mb"`
+	// agent 0.1.15 新增（v1.4.75）：看门狗内存读数、看门狗触发的重启
+	// 次数、停手告警、每核心最近错误行。全部 omitempty——老 agent
+	// 不发这些字段。注意：面板 decodeJSON 全局 DisallowUnknownFields，
+	// 结构里缺字段会让 0.1.15 的上报整单 400（2026-12-05 线上故障：
+	// 0.1.15 上线后流量上报全被拒，计量冻结；修法就是补这 6 个字段，
+	// 不要全局放宽 decodeJSON）。
+	XrayMemMB               float64             `json:"xray_mem_mb,omitempty"`
+	SingboxMemMB            float64             `json:"singbox_mem_mb,omitempty"`
+	WatchdogRestartsXray    int64               `json:"watchdog_restarts_xray,omitempty"`
+	WatchdogRestartsSingbox int64               `json:"watchdog_restarts_singbox,omitempty"`
+	WatchdogAlert           string              `json:"watchdog_alert,omitempty"`
+	Logs                    map[string][]string `json:"logs,omitempty"`
 }
 
 type nodeTrafficReport struct {
@@ -271,6 +283,10 @@ func nodeBackendHealthMap(n *BackendNode, now time.Time) map[string]any {
 	if cfgVer == 0 {
 		cfgVer = n.ConfigVersion
 	}
+	logsAt := ""
+	if n.HealthAt != 0 {
+		logsAt = time.Unix(n.HealthAt, 0).UTC().Format(time.RFC3339)
+	}
 	return map[string]any{
 		"status": status, "detail": detail,
 		"last_error": n.HealthLastError, "xray_running": n.HealthXrayRunning,
@@ -279,10 +295,25 @@ func nodeBackendHealthMap(n *BackendNode, now time.Time) map[string]any {
 		"cpu_percent":    n.HealthCPUPercent, "mem_mb": n.HealthMemMB,
 		"singbox_running": n.HealthSingboxRunning, "singbox_restarts": n.HealthSingboxRestarts,
 		"singbox_version": n.SingBoxVersion,
+		// 看门狗（v1.4.75，agent 0.1.15 上报）：每核心内存、看门狗触发
+		// 的重启次数、停手告警、每核心最近错误行（logs_at 取最后上报时间）。
+		"xray_mem_mb": n.HealthXrayMemMB, "singbox_mem_mb": n.HealthSingboxMemMB,
+		"watchdog_restarts_xray": n.HealthWatchdogRestartsXray, "watchdog_restarts_singbox": n.HealthWatchdogRestartsSingbox,
+		"watchdog_alert": n.HealthWatchdogAlert,
+		"logs":           n.HealthLogs, "logs_at": logsAt,
 	}
 }
 
 // ---------- 流量上报接口 ----------
+
+// watchdogAlertAction 看门狗停手告警动作（v1.4.75）：锁内只收集，锁外
+// 再记审计＋发 Telegram（仿 evaluateBackendHealth 的 action 写法）。
+type watchdogAlertAction struct {
+	node   string
+	result string // 告警 / 恢复
+	detail string
+	tg     string // 为空 = 只记审计不发 Telegram
+}
 
 // handleNodeBackendTraffic POST /api/v1/node/traffic：后端节点流量＋
 // 健康上报。mTLS 认证（verifyNodeClientCert），body 里的 node_id 须
@@ -354,6 +385,8 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 		}
 	}
 	// 入站总量与健康随节点存（重复窗口也更新：这是新鲜的状态，不是流量）。
+	// 看门狗停手告警动作只收集、锁外再发（见下）。
+	var wdAlertActs []watchdogAlertAction
 	s.nodes.mu.Lock()
 	node = s.nodes.getNode(nodeID)
 	if node != nil {
@@ -394,10 +427,39 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 			if strings.TrimSpace(h.SingBoxVersion) != "" {
 				node.SingBoxVersion = strings.TrimSpace(h.SingBoxVersion)
 			}
+			// 看门狗与日志（v1.4.75，agent 0.1.15 上报）：每核心内存、
+			// 看门狗触发的重启次数、每核心最近错误行（无错误行时 agent
+			// 不发 logs 键，存量保留，查看器按 logs_at 标时间）。
+			node.HealthXrayMemMB = h.XrayMemMB
+			node.HealthSingboxMemMB = h.SingboxMemMB
+			node.HealthWatchdogRestartsXray = h.WatchdogRestartsXray
+			node.HealthWatchdogRestartsSingbox = h.WatchdogRestartsSingbox
+			if h.Logs != nil {
+				node.HealthLogs = h.Logs
+			}
+			// 看门狗停手告警：agent 只上报、不发 Telegram；面板在告警
+			// 内容变化时发一次（新告警／清除都报，重复内容不重发）。
+			// 动作只收集、锁外再发（仿 evaluateBackendHealth）。
+			newAlert := strings.TrimSpace(h.WatchdogAlert)
+			if newAlert != strings.TrimSpace(node.HealthWatchdogAlert) {
+				if newAlert != "" {
+					wdAlertActs = append(wdAlertActs, watchdogAlertAction{node: node.Name, result: "告警", detail: newAlert, tg: "内存看门狗告警：" + node.Name + " 停手：" + newAlert})
+				} else {
+					wdAlertActs = append(wdAlertActs, watchdogAlertAction{node: node.Name, result: "恢复", detail: "看门狗告警已清除，自动重启恢复", tg: "内存看门狗恢复：" + node.Name + " 的停手告警已清除，自动重启恢复"})
+				}
+			}
+			node.HealthWatchdogAlert = h.WatchdogAlert
 		}
 		_ = s.nodes.saveLocked()
 	}
 	s.nodes.mu.Unlock()
+	// 看门狗停手告警动作（v1.4.75）：锁外记审计＋发 Telegram。
+	for _, a := range wdAlertActs {
+		s.audit("system", "内存看门狗", a.node, a.result, a.detail)
+		if a.tg != "" {
+			s.sendTelegram(a.tg)
+		}
+	}
 	acceptedWindows := 0
 	if !dup {
 		acceptedWindows = 1

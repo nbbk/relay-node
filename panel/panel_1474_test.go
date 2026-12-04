@@ -16,17 +16,18 @@ import (
 	"time"
 )
 
-// TestVersion1474 版本号与 VERSION 文件都是 1.4.74。
+// TestVersion1474 版本号与 VERSION 文件都是 1.4.74（1.4.75 起断言同步到
+// 1.4.75；CHANGELOG 的 v1.4.74 一节仍由 TestChangelog1474 覆盖）。
 func TestVersion1474(t *testing.T) {
-	if Version != "1.4.74" {
-		t.Fatalf("Version 应为 1.4.74，实际 %q", Version)
+	if Version != "1.4.75" {
+		t.Fatalf("Version 应为 1.4.75，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.74" {
-		t.Fatalf("VERSION 文件应为 1.4.74，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.75" {
+		t.Fatalf("VERSION 文件应为 1.4.75，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -55,14 +56,14 @@ func TestChangelog1474(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1474 仓库教程的版本现状句是 1.4.74。
+// TestTutorialVersion1474 仓库教程的版本现状句是 1.4.74（1.4.75 起同步到 1.4.75）。
 func TestTutorialVersion1474(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.74** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.74")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.75** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.75")
 	}
 }
 

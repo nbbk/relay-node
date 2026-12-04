@@ -208,7 +208,52 @@ type PanelConfig struct {
 	// 只按自身架构取一份下载验签，不查 GitHub API。
 	TargetAgentVersion string                      `json:"target_agent_version,omitempty"`
 	TargetAgentAssets  map[string]TargetAgentAsset `json:"target_agent_assets,omitempty"`
-	Version            string                      `json:"version"`
+	// 内存看门狗设置（v1.4.75，agent 0.1.15）：开关默认开、触发百分比
+	// 默认 35、连续次数默认 3。老 config.json 里没有这一节时
+	// applyDefaults 按默认补；改完随配置文档下发，下次拉配置生效。
+	Watchdog WatchdogCfg `json:"watchdog"`
+	Version  string      `json:"version"`
+}
+
+// ---------- 内存看门狗设置（v1.4.75） ----------
+
+// WatchdogCfg 内存看门狗设置：agent 每 60 秒读 Xray 与 sing-box 两个
+// 核心的内存；单核心超总内存 ThresholdPercent%、连续 Consecutive 次
+// 超标才重启该核心。Enabled=false = 整个停工（不读内存、不重启、不
+// 告警），ThresholdPercent 与 Consecutive 的值保留、重开后继续用。
+type WatchdogCfg struct {
+	Enabled          bool `json:"enabled"`
+	ThresholdPercent int  `json:"threshold_percent"`
+	Consecutive      int  `json:"consecutive"`
+}
+
+// 默认看门狗设置：开、35%、3 次（与 agent 0.1.15 的默认值一致）。
+func defaultWatchdogCfg() WatchdogCfg {
+	return WatchdogCfg{Enabled: true, ThresholdPercent: 35, Consecutive: 3}
+}
+
+// applyDefaults 只补没填过的值。注意 Enabled 是 bool，零值 false 分不清
+// “用户关了”还是“旧 config 里根本没有这一节”，所以用 ThresholdPercent
+// 与 Consecutive 全 0 判断从没存过：从没存过就整节按默认来（默认开启）；
+// 存过的值不动。阈值与次数单独为 0 时也按默认补（保存接口不接受 0，
+// 见 handleWatchdogSet 的校验；手工改 config 填 0 同样回落默认）。
+func (c *WatchdogCfg) applyDefaults() {
+	if c.ThresholdPercent == 0 && c.Consecutive == 0 {
+		*c = defaultWatchdogCfg()
+		return
+	}
+	if c.ThresholdPercent == 0 {
+		c.ThresholdPercent = 35
+	}
+	if c.Consecutive == 0 {
+		c.Consecutive = 3
+	}
+}
+
+// watchdogSettings 看门狗生效值（设置页回显、配置文档下发共用）：
+// loadConfig 里 applyDefaults 已补过，老配置也是默认值。
+func (s *Server) watchdogSettings() (enabled bool, threshold, consecutive int) {
+	return s.cfg.Watchdog.Enabled, s.cfg.Watchdog.ThresholdPercent, s.cfg.Watchdog.Consecutive
 }
 
 // panelName 面板显示名称：设置里可改，空着（旧配置）默认 CP管理。
@@ -969,7 +1014,7 @@ func (s *Server) loadConfig() error {
 		if err != nil {
 			return err
 		}
-		s.cfg = PanelConfig{Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg()}
+		s.cfg = PanelConfig{Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg()}
 		if s.env.Port == 0 {
 			s.cfg.Port = 11111
 		}
@@ -1027,6 +1072,8 @@ func (s *Server) loadConfig() error {
 	s.cfg.Latency.applyDefaults()
 	// 旧 config.json 里没有 backup 一节时补默认值（1.3.6 之前装的面板）
 	s.cfg.Backup.applyDefaults()
+	// 旧 config.json 里没有 watchdog 一节时补默认值（1.4.75 之前装的面板）
+	s.cfg.Watchdog.applyDefaults()
 	return nil
 }
 

@@ -104,12 +104,22 @@ type BackendNode struct {
 	HealthLastError       string  `json:"health_last_error,omitempty"`
 	HealthCPUPercent      float64 `json:"health_cpu_percent,omitempty"`
 	HealthMemMB           float64 `json:"health_mem_mb,omitempty"`
-	HealthConfigVersion   int64   `json:"health_config_version,omitempty"`
-	HealthAt              int64   `json:"health_at,omitempty"`
-	JoinTokenHash         string  `json:"join_token_hash,omitempty"`
-	JoinTokenExpires      int64   `json:"join_token_expires_at"`
-	Joined                bool    `json:"joined"`
-	CreatedAt             int64   `json:"created_at"`
+	// HealthXrayMemMB / HealthSingboxMemMB 看门狗内存读数、
+	// HealthWatchdogRestarts* 看门狗触发的重启次数、
+	// HealthWatchdogAlert 停手告警、HealthLogs 每核心最近错误行
+	// （v1.4.75，agent 0.1.15 上报；随节点存 nodes.json）。
+	HealthXrayMemMB               float64             `json:"health_xray_mem_mb,omitempty"`
+	HealthSingboxMemMB            float64             `json:"health_singbox_mem_mb,omitempty"`
+	HealthWatchdogRestartsXray    int64               `json:"health_watchdog_restarts_xray,omitempty"`
+	HealthWatchdogRestartsSingbox int64               `json:"health_watchdog_restarts_singbox,omitempty"`
+	HealthWatchdogAlert           string              `json:"health_watchdog_alert,omitempty"`
+	HealthLogs                    map[string][]string `json:"health_logs,omitempty"`
+	HealthConfigVersion           int64               `json:"health_config_version,omitempty"`
+	HealthAt                      int64               `json:"health_at,omitempty"`
+	JoinTokenHash                 string              `json:"join_token_hash,omitempty"`
+	JoinTokenExpires              int64               `json:"join_token_expires_at"`
+	Joined                        bool                `json:"joined"`
+	CreatedAt                     int64               `json:"created_at"`
 }
 
 // nodeHealth 健康：online／offline／never（§4.6 口径）。
@@ -643,6 +653,11 @@ type nodeBackendConfigDoc struct {
 	Certs         []nodeCertDoc    `json:"certs"`
 	Upstream      *nodeUpstreamDoc `json:"upstream,omitempty"`
 	AgentUpgrade  *nodeAgentUpgradeDoc `json:"agent_upgrade,omitempty"`
+	// 看门狗设置（v1.4.75）：指针＋omitempty，agent 侧同款指针字段；
+	// 面板恒下发（见 handleNodeBackendConfig），老 agent 不认直接忽略。
+	WatchdogEnabled          *bool `json:"watchdog_enabled,omitempty"`
+	WatchdogThresholdPercent *int  `json:"watchdog_threshold_percent,omitempty"`
+	WatchdogConsecutive       *int  `json:"watchdog_consecutive,omitempty"`
 }
 
 // configETag 配置文档的强 ETag：版本＋内容哈希。
@@ -1382,6 +1397,15 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 	if v := strings.TrimSpace(s.cfg.TargetAgentVersion); v != "" && len(s.cfg.TargetAgentAssets) > 0 {
 		doc.AgentUpgrade = &nodeAgentUpgradeDoc{TargetVersion: v, Assets: s.cfg.TargetAgentAssets}
 	}
+	// v1.4.75：看门狗设置随配置文档下发；同样填在算 ETag 之前，改完
+	// ETag 就变，agent 下次拉取必回 200 而不是 304。三个字段恒下发
+	// （面板是控制面；老 agent 不认直接忽略；1.4.74 面板不下发时
+	// agent 用默认值跑）。手拼响应 map 里也要加这三个键（1.4.53
+	// 漏发 upstream 的同款坑，两处必须一起改）。
+	wdEnabled, wdThreshold, wdConsecutive := s.watchdogSettings()
+	doc.WatchdogEnabled = &wdEnabled
+	doc.WatchdogThresholdPercent = &wdThreshold
+	doc.WatchdogConsecutive = &wdConsecutive
 	etag := configETag(doc)
 	// 拉配置即心跳：更新最后在线时间与 agent 版本（请求头带的）。
 	node.LastSeen = time.Now().Unix()
@@ -1402,5 +1426,7 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 		// upstream，agent 的 doc.Upstream 恒为 nil，跟随节点模式的入站实际
 		// 一直在走直连（1.4.46 起的旧 bug，本版修掉；见 153-changes.md）。
 		"upstream": doc.Upstream, "agent_upgrade": doc.AgentUpgrade,
+		// v1.4.75：看门狗三个字段同样必须进响应体（同款坑）。
+		"watchdog_enabled": doc.WatchdogEnabled, "watchdog_threshold_percent": doc.WatchdogThresholdPercent, "watchdog_consecutive": doc.WatchdogConsecutive,
 	}))
 }
