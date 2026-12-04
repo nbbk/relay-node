@@ -4661,6 +4661,8 @@ function fillSubPublicFields(sub) {
   const p = $('#sub-path'); if (p) p.value = sub.sub_path || 'sub';
   const ex = $('#sub-path-example'); if (ex) ex.textContent = sub.sub_path || 'sub';
   const gdn = $('#gateway-domain-now'); if (gdn) gdn.textContent = sub.public_domain || '未配置';
+  // 最近一次网关检查（v1.4.74）：设置接口下发的最近结果（自动或手动）。
+  renderGatewayLastCheck(sub.gateway_last_check);
 }
 
 async function loadSettingsPage(opts) {
@@ -8151,6 +8153,46 @@ async function loadGatewayCode(type) {
     box.classList.remove('hidden'); box.hidden = false;
   } catch (err) { toast('生成失败：' + err.message, 'err'); }
 }
+// 检测项中文名（v1.3.50 手动检测与 v1.4.74 自动检查最近一次结果共用）。
+function gatewayCheckLabel(name) { return { 'public-info': '公告', 'client-config': '远程配置', 'subscription': '订阅拉取' }[name] || name; }
+// 检测逐条渲染（手动检测与自动检查最近一次结果共用；订阅那项下分两行：
+// 每类一行，写清类型、状态与数量；没有令牌的那类只报“无此类型订阅”，不算不通）。
+function gatewayCheckRowsHTML(checks) {
+  return (checks || []).map((c) => {
+    const st = c.ok ? '<b>通</b>' : '<span class="warn">不通</span>';
+    const ms = (c.ms != null) ? '（' + c.ms + 'ms）' : '';
+    if (c.name === 'subscription' && c.subs && c.subs.length) {
+      const rows = c.subs.map((s) => {
+        const name = esc(s.label || s.kind || '');
+        if (s.skipped) return '<div style="margin-left:16px">' + name + '：无此类型订阅</div>';
+        if (s.ok) return '<div style="margin-left:16px">' + name + '：' + esc(s.reason || '通') + '</div>';
+        return '<div style="margin-left:16px">' + name + '：<span class="warn">不通</span> —— ' + esc(s.reason || '') + '</div>';
+      }).join('');
+      return '<div>' + gatewayCheckLabel(c.name) + '：' + st + ms + '</div>' + rows;
+    }
+    if (c.name === 'subscription' && c.ok) {
+      // 旧形状（没有 subs）：订阅通时直接显示理由。
+      return '<div>' + gatewayCheckLabel(c.name) + '：' + st + ms + ' —— ' + esc(c.reason || '') + '</div>';
+    }
+    const why = c.ok ? '' : ' —— ' + esc(c.reason || '');
+    return '<div>' + gatewayCheckLabel(c.name) + '：' + st + ms + why + '</div>';
+  }).join('');
+}
+// 最近一次网关检查展示（v1.4.74）：设置接口下发的
+// subscription.gateway_last_check，或手动检测刚跑完的结果；没有时提示
+// 自动检查的节奏。时间直接显示服务端给的 RFC3339 串（与 OSS“上次同步”
+// 同款，不转本地时区）。
+function renderGatewayLastCheck(last) {
+  const box = $('#gateway-auto-check');
+  if (!box) return;
+  if (!last || !last.checks || !last.checks.length) {
+    box.innerHTML = '<span class="muted">自动检查还没跑过：每 15 分钟自动跑一次，失败会发 Telegram 提醒。</span>';
+    return;
+  }
+  const src = last.auto ? '最近一次自动检查' : '最近一次检查（手动）';
+  const head = src + '：' + esc(last.checked_at || '') + '，' + (last.all_ok ? '<b>全部通过</b>' : '<span class="warn">有路不通</span>');
+  box.innerHTML = '<div>' + head + '</div>' + gatewayCheckRowsHTML(last.checks);
+}
 // 检测网关三条路：服务端去请求订阅对外域名，逐条返回状态；
 // 令牌只留在服务端，返回里只有状态与节点数。
 async function checkGateway() {
@@ -8164,29 +8206,9 @@ async function checkGateway() {
       box.innerHTML = '<span class="warn">' + esc(r.reason || '检测失败') + '</span>';
       return;
     }
-    const label = { 'public-info': '公告', 'client-config': '远程配置', 'subscription': '订阅拉取' };
-    box.innerHTML = r.checks.map((c) => {
-      const st = c.ok ? '<b>通</b>' : '<span class="warn">不通</span>';
-      const ms = (c.ms != null) ? '（' + c.ms + 'ms）' : '';
-      if (c.name === 'subscription' && c.subs && c.subs.length) {
-        // 订阅那一项下分两行：每类一行，写清类型、状态与数量（中转/直连/其它）；
-        // 没有令牌的那类只报“无此类型订阅”，不算不通。通的那行直接显示理由，
-        // 理由里已写明节点数与分类（通，2 个节点（中转 1，直连 1））。
-        const rows = c.subs.map((s) => {
-          const name = esc(s.label || s.kind || '');
-          if (s.skipped) return '<div style="margin-left:16px">' + name + '：无此类型订阅</div>';
-          if (s.ok) return '<div style="margin-left:16px">' + name + '：' + esc(s.reason || '通') + '</div>';
-          return '<div style="margin-left:16px">' + name + '：<span class="warn">不通</span> —— ' + esc(s.reason || '') + '</div>';
-        }).join('');
-        return '<div>' + (label[c.name] || c.name) + '：' + st + ms + '</div>' + rows;
-      }
-      if (c.name === 'subscription' && c.ok) {
-        // 旧形状（没有 subs）：订阅通时直接显示理由。
-        return '<div>' + (label[c.name] || c.name) + '：' + st + ms + ' —— ' + esc(c.reason || '') + '</div>';
-      }
-      const why = c.ok ? '' : ' —— ' + esc(c.reason || '');
-      return '<div>' + (label[c.name] || c.name) + '：' + st + ms + why + '</div>';
-    }).join('');
+    box.innerHTML = gatewayCheckRowsHTML(r.checks);
+    // 手动检测刚跑完的结果也进“最近一次检查”展示（v1.4.74）。
+    renderGatewayLastCheck({ checked_at: new Date().toISOString(), all_ok: r.all_ok, checks: r.checks, auto: false });
   } catch (err) {
     box.innerHTML = '<span class="warn">检测失败：' + esc(err.message) + '</span>';
   } finally { btn.disabled = false; btn.textContent = old; }

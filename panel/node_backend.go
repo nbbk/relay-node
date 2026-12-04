@@ -923,8 +923,9 @@ func (s *Server) nodeInstallCommand(r *http.Request, nodeID int64, token string)
 
 // nodeRowForList 节点列表里的一行（§4.6 字段＋健康）。
 // backend_health 是上报健康（v1.4.4）：按最后上报时间算 staleness，
-// 与 health（配置拉取心跳）分开算、互不干扰。
-func nodeRowForList(n BackendNode) map[string]any {
+// 与 health（配置拉取心跳）分开算、互不干扰；v1.4.74 起带最近一次
+// TLS 探活（tls_probe）。
+func (s *Server) nodeRowForList(n BackendNode) map[string]any {
 	lastSeen := ""
 	if n.LastSeen != 0 {
 		lastSeen = time.Unix(n.LastSeen, 0).UTC().Format(time.RFC3339)
@@ -933,7 +934,7 @@ func nodeRowForList(n BackendNode) map[string]any {
 		"id": n.ID, "name": n.Name, "address": n.Address,
 		"agent_version": n.AgentVersion, "xray_version": n.XrayVersion,
 		"singbox_version": n.SingBoxVersion, "health": nodeHealth(&n),
-		"backend_health": nodeBackendHealthMap(&n, time.Now()),
+		"backend_health": s.nodeBackendHealthMapWithTLS(&n, time.Now()),
 		"last_seen":      lastSeen, "config_version": n.ConfigVersion,
 		"link_mode": n.LinkMode,
 		// 上游 SOCKS5（v1.4.46）：详情页据此显示出口方式（直连／经上游
@@ -954,7 +955,7 @@ func (s *Server) handleNodesList(w http.ResponseWriter, r *http.Request) {
 	for _, node := range s.nodes.listNodes() {
 		// v1.4.53：目标 agent 版本随行下发，前端据此标落后提醒；目标为空
 		// 时只显示版本号、不标提醒。
-		row := nodeRowForList(node)
+		row := s.nodeRowForList(node)
 		row["target_agent_version"] = s.cfg.TargetAgentVersion
 		rows = append(rows, row)
 	}
@@ -970,11 +971,11 @@ func (s *Server) nodeDetailPayload(node *BackendNode) map[string]any {
 	// v1.4.53：目标 agent 版本随行下发（与列表同款）。被管端详情
 	// （handleCentralNodeDetail）走远程面板自己的 s.cfg，远程行的目标来
 	// 自远程面板、本地不代填；本地详情走本地 s.cfg。
-	nodeRow := nodeRowForList(*node)
+	nodeRow := s.nodeRowForList(*node)
 	nodeRow["target_agent_version"] = s.cfg.TargetAgentVersion
 	return map[string]any{
 		"node": nodeRow, "inbounds": sanitizedInbounds(node.Inbounds), "users": []any{},
-		"traffic": s.nodeBackendTrafficBlock(node), "backend_health": nodeBackendHealthMap(node, time.Now()),
+		"traffic": s.nodeBackendTrafficBlock(node), "backend_health": s.nodeBackendHealthMapWithTLS(node, time.Now()),
 	}
 }
 

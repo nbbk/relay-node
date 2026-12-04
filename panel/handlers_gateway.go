@@ -370,6 +370,12 @@ func (s *Server) handleGatewayCheck(w http.ResponseWriter, r *http.Request) {
 			allOK = false
 		}
 	}
+	// 手动检测也落盘最近一次结果（v1.4.74，⑤）：订阅页“订阅网关”一节
+	// 展示的就是这份最近结果（Auto=false，前端标“最近一次检查（手动）”）。
+	s.gatewayLast.save(&gatewayLastCheck{
+		CheckedAt: time.Now().UTC().Format(time.RFC3339),
+		AllOK:     allOK, Domain: domain, Checks: items, Auto: false,
+	})
 	writeJSON(w, 200, okResp(map[string]any{
 		"all_ok": allOK, "domain": domain, "checks": items,
 	}))

@@ -891,6 +891,17 @@ type Server struct {
 	latencyMu             sync.Mutex
 	latencyAlerts         map[string]*latencyAlertState
 	latencyRoundMu        sync.Mutex // 一轮探测的锁（后台循环与总览兜底互斥）
+	// 网关定时自检（v1.4.74，⑤）：最近一次结果＋每条路的告警状态。
+	gatewayLast   *gatewayLastCheckStore
+	gatewayMu     sync.Mutex
+	gatewayAlerts map[string]*gatewayAlertState
+	// 后端节点健康告警 + TLS 探活（v1.4.74，④）：每节点的告警状态、
+	// 最近一次探活结果、每（节点，入站）的探活告警状态。
+	backendHealthMu     sync.Mutex
+	backendHealthAlerts map[int64]*backendHealthAlertState
+	backendTLS          *backendTLSStore
+	tlsAlertMu          sync.Mutex
+	tlsAlerts           map[string]*backendHealthAlertState
 	centralMu             sync.Mutex // 集中管理缓存锁
 	centralCache          map[string]*RemoteStatusSnapshot
 	centralAlert          map[string]*centralAlertState
@@ -921,7 +932,7 @@ func newServer(env Env) (*Server, error) {
 		// 测试环境 REALM_DIR 可能不可写目录已存在则忽略
 		_ = os.MkdirAll(env.RealmDir, 0o755)
 	}
-	s := &Server{env: env, cfgPath: filepath.Join(env.PanelHome, "config.json"), sessions: newSessionStore(), clientSessions: newClientSessionStore(), traffic: newTrafficStore(filepath.Join(env.PanelHome, "traffic.json")), userTraffic: newUserTrafficStore(filepath.Join(env.PanelHome, "user_traffic.json")), nodePushSeen: newNodePushSeenStore(filepath.Join(env.PanelHome, "node_push_seen.json")), nodeTrafficSeen: newNodeTrafficSeenStore(filepath.Join(env.PanelHome, "node_traffic_seen.json")), nodes: newNodeBackendStore(env.PanelHome), lastHealthOK: true, monitorAlerts: map[string]*monitorAlertState{}, latency: newLatencyStore(filepath.Join(env.PanelHome, "latency.json")), latencyAlerts: map[string]*latencyAlertState{}, centralCache: map[string]*RemoteStatusSnapshot{}, centralAlert: map[string]*centralAlertState{}, centralUsersFailAudit: map[string]time.Time{}, centralUserUsage: map[string]*centralUserUsage{}, subFails: map[string]*subFailState{}}
+	s := &Server{env: env, cfgPath: filepath.Join(env.PanelHome, "config.json"), sessions: newSessionStore(), clientSessions: newClientSessionStore(), traffic: newTrafficStore(filepath.Join(env.PanelHome, "traffic.json")), userTraffic: newUserTrafficStore(filepath.Join(env.PanelHome, "user_traffic.json")), nodePushSeen: newNodePushSeenStore(filepath.Join(env.PanelHome, "node_push_seen.json")), nodeTrafficSeen: newNodeTrafficSeenStore(filepath.Join(env.PanelHome, "node_traffic_seen.json")), nodes: newNodeBackendStore(env.PanelHome), lastHealthOK: true, monitorAlerts: map[string]*monitorAlertState{}, latency: newLatencyStore(filepath.Join(env.PanelHome, "latency.json")), latencyAlerts: map[string]*latencyAlertState{}, gatewayLast: newGatewayLastCheckStore(filepath.Join(env.PanelHome, "gateway_last_check.json")), gatewayAlerts: map[string]*gatewayAlertState{}, backendHealthAlerts: map[int64]*backendHealthAlertState{}, backendTLS: newBackendTLSStore(filepath.Join(env.PanelHome, "backend_tls.json")), tlsAlerts: map[string]*backendHealthAlertState{}, centralCache: map[string]*RemoteStatusSnapshot{}, centralAlert: map[string]*centralAlertState{}, centralUsersFailAudit: map[string]time.Time{}, centralUserUsage: map[string]*centralUserUsage{}, subFails: map[string]*subFailState{}}
 	if err := s.loadConfig(); err != nil {
 		return nil, err
 	}
@@ -937,6 +948,8 @@ func newServer(env Env) (*Server, error) {
 	s.nodeTrafficSeen.load()
 	s.nodes.load()
 	s.latency.load()
+	s.gatewayLast.load()
+	s.backendTLS.load()
 	return s, nil
 }
 

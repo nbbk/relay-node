@@ -19,6 +19,7 @@ func (s *Server) startBackground() {
 	go s.latencyLoop()
 	go s.centralLoop()
 	go s.centralUserTrafficLoop() // 按订阅限流聚合（v1.3.25，每 60 秒）
+	go s.gatewayCheckLoop()       // 订阅网关定时自检＋后端节点 TLS 探活（v1.4.74，⑤④：15 分钟一轮）
 }
 
 // 流量采样每 60 秒；先采样再执法：enforceTrafficLimits 末尾调
@@ -221,6 +222,9 @@ func (s *Server) healthLoop() {
 	defer t.Stop()
 	for range t.C {
 		s.healthTick()
+		// 后端节点健康告警（v1.4.74，④）：与 realm 自检同频（5 分钟一轮），
+		// 不新增定时器种类；管理面板模式也跑（后端节点由管理面板管）。
+		s.evaluateBackendHealth(time.Now())
 	}
 }
 
