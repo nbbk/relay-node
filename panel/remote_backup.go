@@ -69,13 +69,41 @@ type RemoteBackupDest struct {
 	LastAt     string `json:"last_at,omitempty"`     // RFC3339
 }
 
+// RemoteBackupUpdateDest 更新服务器目的地（SFTP/SSH 密钥认证，v1.4.77，⑦）：
+// 私钥只存本机 config.json（600 权限），任何接口都不返回它；公钥公开，
+// 管理员把它加到更新服务器 backup 用户的 authorized_keys；HostKey 是
+// 服务器主机密钥（TOFU：第一次点“测试连接”时记下，之后每次连接都校验）。
+type RemoteBackupUpdateDest struct {
+	Enabled    bool   `json:"enabled"`
+	Host       string `json:"host,omitempty"`
+	Port       int    `json:"port,omitempty"` // 0 = 22
+	Username   string `json:"username,omitempty"`
+	Directory  string `json:"directory,omitempty"` // 远程目录，如 /backup/panel
+	PrivateKey string `json:"private_key,omitempty"`
+	PublicKey  string `json:"public_key,omitempty"`
+	HostKey    string `json:"host_key,omitempty"`
+	LastStatus string `json:"last_status,omitempty"`
+	LastAt     string `json:"last_at,omitempty"`
+}
+
 // RemoteBackupCfg 异地备份总配置：口令只存“设没设”，主密钥与盐存派生值。
 type RemoteBackupCfg struct {
-	PassphraseSet bool             `json:"passphrase_set"`
-	Key           string           `json:"key,omitempty"`  // base64（主密钥 32 字节）
-	Salt          string           `json:"salt,omitempty"` // base64（固定盐 S 16 字节）
-	R2            RemoteBackupDest `json:"r2"`
-	Qiniu         RemoteBackupDest `json:"qiniu"`
+	PassphraseSet bool                   `json:"passphrase_set"`
+	Key           string                 `json:"key,omitempty"`  // base64（主密钥 32 字节）
+	Salt          string                 `json:"salt,omitempty"` // base64（固定盐 S 16 字节）
+	R2            RemoteBackupDest       `json:"r2"`
+	Qiniu         RemoteBackupDest       `json:"qiniu"`
+	Update        RemoteBackupUpdateDest `json:"update"`
+}
+
+// remoteBackupStore 一个异地目的地的对象存储口子（S3 与 SFTP 共用）：
+// Put/Get/Delete/List 四个方法，签名与 s3Client 现有方法一致。
+type remoteBackupStore interface {
+	PutObject(ctx context.Context, key string, data []byte) error
+	GetObject(ctx context.Context, key string) ([]byte, error)
+	DeleteObject(ctx context.Context, key string) error
+	ListObjects(ctx context.Context, prefix string) ([]s3Object, error)
+	Close() error
 }
 
 // qiniuRegions 七牛 Kodo S3 兼容端点的区域表（七牛开发者中心 2026-11-13 更新版）：
@@ -355,6 +383,9 @@ func (c *s3Client) PutObject(ctx context.Context, key string, data []byte) error
 	return err
 }
 
+// Close S3 客户端没有长连接要关（满足 remoteBackupStore 口子）。
+func (c *s3Client) Close() error { return nil }
+
 // PutObjectWithHeaders 上传一个对象并带附加头（v1.4.73 OSS 同步用：
 // Cache-Control、x-amz-acl、Content-Type）。附加头不参与 SigV4 签名。
 func (c *s3Client) PutObjectWithHeaders(ctx context.Context, key string, data []byte, contentType string, headers map[string]string) error {
@@ -531,11 +562,77 @@ func destName(kind string) string {
 	if kind == "r2" {
 		return "R2"
 	}
+	if kind == "update" {
+		return "更新服务器"
+	}
 	return "七牛云"
 }
 
 func (s *Server) remoteBackupAnyEnabled() bool {
-	return s.cfg.RemoteBackup.R2.Enabled || s.cfg.RemoteBackup.Qiniu.Enabled
+	return s.cfg.RemoteBackup.R2.Enabled || s.cfg.RemoteBackup.Qiniu.Enabled || s.cfg.RemoteBackup.Update.Enabled
+}
+
+// remoteDestEnabled 一个目的地开没开（三种类型各看各的开关）。
+func (s *Server) remoteDestEnabled(kind string) bool {
+	switch kind {
+	case "r2":
+		return s.cfg.RemoteBackup.R2.Enabled
+	case "qiniu":
+		return s.cfg.RemoteBackup.Qiniu.Enabled
+	case "update":
+		return s.cfg.RemoteBackup.Update.Enabled
+	}
+	return false
+}
+
+// remoteStoreFor 按类型建对象存储口子：R2/七牛云走 S3 客户端，更新服务器
+// 走 SFTP（每次现拨现建，用完关掉；拨号失败直接报，不发请求）。
+func (s *Server) remoteStoreFor(kind string) (remoteBackupStore, error) {
+	switch kind {
+	case "r2", "qiniu":
+		d := *s.remoteDest(kind)
+		return s.remoteS3Client(kind, d)
+	case "update":
+		store, _, err := s.dialUpdateStore()
+		return store, err
+	}
+	return nil, errors.New("目的地不对")
+}
+
+// dialUpdateStore 按更新服务器目的地的配置拨 SFTP，返回 store 与观测到的
+// 服务器主机密钥（TOFU：HostKey 为空时只记录观测值、不校验——测试连接
+// 接口负责把观测值存下来；上传路径要求 HostKey 已确认，没确认直接报错，
+// 逼管理员先点测试连接）。
+func (s *Server) dialUpdateStore() (*sftpStore, string, error) {
+	d := s.cfg.RemoteBackup.Update
+	if strings.TrimSpace(d.Host) == "" {
+		return nil, "", errors.New("更新服务器地址没填")
+	}
+	if strings.TrimSpace(d.Username) == "" {
+		return nil, "", errors.New("用户名没填")
+	}
+	if strings.TrimSpace(d.Directory) == "" {
+		return nil, "", errors.New("目录没填")
+	}
+	if strings.TrimSpace(d.PrivateKey) == "" {
+		return nil, "", errors.New("还没生成密钥对，先点“生成密钥对”")
+	}
+	if strings.TrimSpace(d.HostKey) == "" {
+		return nil, "", errors.New("还没确认服务器主机密钥，先点“测试连接”")
+	}
+	port := d.Port
+	if port == 0 {
+		port = 22
+	}
+	if port < 1 || port > 65535 {
+		return nil, "", errors.New("端口不对")
+	}
+	store, observed, err := dialSFTPStore(strings.TrimSpace(d.Host), port, strings.TrimSpace(d.Username), d.PrivateKey, d.HostKey)
+	if err != nil {
+		return nil, "", err
+	}
+	store.dir = strings.TrimSpace(d.Directory)
+	return store, observed, nil
 }
 
 // remoteObjectKey 远程对象键：本地备份 id + .json.enc（前缀 backup-，
@@ -591,12 +688,11 @@ func (s *Server) uploadBackupToRemote(id string) {
 		s.audit("system", "异地备份上传", id, "失败", "加密失败："+err.Error())
 		return
 	}
-	for _, kind := range []string{"r2", "qiniu"} {
-		d := *s.remoteDest(kind)
-		if !d.Enabled {
+	for _, kind := range []string{"r2", "qiniu", "update"} {
+		if !s.remoteDestEnabled(kind) {
 			continue
 		}
-		if err := s.uploadToDest(kind, d, remoteObjectKey(id), env); err != nil {
+		if err := s.uploadToDest(kind, remoteObjectKey(id), env); err != nil {
 			s.setRemoteDestStatus(kind, "失败："+err.Error())
 			s.sendTelegram("异地备份上传失败：" + destName(kind) + "，" + err.Error())
 			s.audit("system", "异地备份上传", id, "失败", destName(kind)+"："+err.Error())
@@ -612,23 +708,24 @@ func (s *Server) uploadBackupToRemote(id string) {
 var remoteBackupRetryDelay = func(try int) time.Duration { return time.Duration(5*try) * time.Second }
 
 // uploadToDest 传一个对象到一个目的地：失败重试 3 次（退避 5 秒、15 秒），
-// 4xx（配错、没权限、桶不存在）不重试；传完裁剪远程旧份（裁剪失败不算
-// 上传失败，只记审计）。
-func (s *Server) uploadToDest(kind string, d RemoteBackupDest, key string, data []byte) error {
-	client, err := s.remoteS3Client(kind, d)
+// 4xx（配错、没权限、桶不存在）与 SFTP 的文件不存在／没权限不重试；
+// 传完裁剪远程旧份（裁剪失败不算上传失败，只记审计）。
+func (s *Server) uploadToDest(kind string, key string, data []byte) error {
+	store, err := s.remoteStoreFor(kind)
 	if err != nil {
 		return err
 	}
+	defer store.Close()
 	var lastErr error
 	for try := 1; try <= remoteBackupMaxTries; try++ {
-		if err := client.PutObject(context.Background(), key, data); err == nil {
-			if err := s.pruneRemoteBackups(client); err != nil {
+		if err := store.PutObject(context.Background(), key, data); err == nil {
+			if err := s.pruneRemoteBackups(store); err != nil {
 				s.audit("system", "异地备份裁剪", "", "失败", destName(kind)+"："+err.Error())
 			}
 			return nil
 		} else {
 			lastErr = err
-			if !s3Retryable(err) {
+			if !remoteRetryable(kind, err) {
 				break
 			}
 		}
@@ -637,6 +734,15 @@ func (s *Server) uploadToDest(kind string, d RemoteBackupDest, key string, data 
 		}
 	}
 	return lastErr
+}
+
+// remoteRetryable 该不该重试：S3 按 s3Retryable（网络错与 5xx 重试）；
+// 更新服务器按 sftpRetryable（网络错重试，文件不存在／没权限不重试）。
+func remoteRetryable(kind string, err error) bool {
+	if kind == "update" {
+		return sftpRetryable(err)
+	}
+	return s3Retryable(err)
 }
 
 // s3Retryable 该不该重试：网络错与 5xx 重试；4xx（配错、没权限、桶不
@@ -657,8 +763,8 @@ func remoteBackupKeyOrder(key string) (string, int) {
 
 // pruneRemoteBackups 远程轮转：只留最近 remoteBackupKeep 份，删最旧的。
 // 按（时间戳，序号）倒序排，不只按 Key 字典序（见 remoteBackupKeyOrder）。
-func (s *Server) pruneRemoteBackups(client *s3Client) error {
-	objs, err := client.ListObjects(context.Background(), "backup-")
+func (s *Server) pruneRemoteBackups(store remoteBackupStore) error {
+	objs, err := store.ListObjects(context.Background(), "backup-")
 	if err != nil {
 		return err
 	}
@@ -674,7 +780,7 @@ func (s *Server) pruneRemoteBackups(client *s3Client) error {
 		return ni > nj
 	})
 	for _, o := range objs[remoteBackupKeep:] {
-		_ = client.DeleteObject(context.Background(), o.Key)
+		_ = store.DeleteObject(context.Background(), o.Key)
 	}
 	return nil
 }
@@ -682,9 +788,16 @@ func (s *Server) pruneRemoteBackups(client *s3Client) error {
 // setRemoteDestStatus 记一个目的地的上次上传状态并落盘。只记状态；与设置页
 // 保存同时写 config.json 时后写者胜，丢一次状态不影响备份本身。
 func (s *Server) setRemoteDestStatus(kind, status string) {
-	d := s.remoteDest(kind)
-	d.LastStatus = status
-	d.LastAt = time.Now().UTC().Format(time.RFC3339)
+	switch kind {
+	case "update":
+		d := &s.cfg.RemoteBackup.Update
+		d.LastStatus = status
+		d.LastAt = time.Now().UTC().Format(time.RFC3339)
+	default:
+		d := s.remoteDest(kind)
+		d.LastStatus = status
+		d.LastAt = time.Now().UTC().Format(time.RFC3339)
+	}
 	_ = s.saveConfig()
 }
 
@@ -706,7 +819,19 @@ func (s *Server) remoteS3Client(kind string, d RemoteBackupDest) (*s3Client, err
 
 // remoteDestStatus 一个目的地的脱敏状态（给设置接口与设置页用）：
 // SecretKey 绝不返回，只给 has_secret；AccessKey 是标识符，全文返回。
+// 更新服务器目的地不走这条：私钥绝不返回，只给有没有密钥对、公钥与
+// 主机密钥指纹。
 func (s *Server) remoteDestStatus(kind string) map[string]any {
+	if kind == "update" {
+		d := s.cfg.RemoteBackup.Update
+		return map[string]any{
+			"enabled": d.Enabled, "host": d.Host, "port": d.Port,
+			"username": d.Username, "directory": d.Directory,
+			"has_private_key": d.PrivateKey != "", "public_key": d.PublicKey,
+			"host_key_fingerprint": updateServerHostKeyFingerprint(d.HostKey),
+			"last_status":          d.LastStatus, "last_at": d.LastAt,
+		}
+	}
 	d := s.remoteDest(kind)
 	return map[string]any{
 		"enabled": d.Enabled, "bucket": d.Bucket, "account_id": d.AccountID,
@@ -722,12 +847,15 @@ func (s *Server) remoteBackupStatus() map[string]any {
 		"passphrase_set": s.cfg.RemoteBackup.PassphraseSet,
 		"r2":             s.remoteDestStatus("r2"),
 		"qiniu":          s.remoteDestStatus("qiniu"),
+		"update":         s.remoteDestStatus("update"),
 	}
 }
 
 // ---------- 接口 ----------
 
-func validRemoteDestKind(kind string) bool { return kind == "r2" || kind == "qiniu" }
+func validRemoteDestKind(kind string) bool {
+	return kind == "r2" || kind == "qiniu" || kind == "update"
+}
 
 // handleRemoteBackupSettingsPost 保存异地备份的目的地设置（口令另外走
 // passphrase 接口）。SecretKey 留空 = 保持原值；开关打开时逐项校验，
@@ -750,6 +878,13 @@ func (s *Server) handleRemoteBackupSettingsPost(w http.ResponseWriter, r *http.R
 			AccessKey string `json:"access_key"`
 			SecretKey string `json:"secret_key"`
 		} `json:"qiniu"`
+		Update struct {
+			Enabled   bool   `json:"enabled"`
+			Host      string `json:"host"`
+			Port      int    `json:"port"`
+			Username  string `json:"username"`
+			Directory string `json:"directory"`
+		} `json:"update"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeJSON(w, 400, errResp("请求格式不对"))
@@ -776,6 +911,46 @@ func (s *Server) handleRemoteBackupSettingsPost(w http.ResponseWriter, r *http.R
 	nqn.AccessKey = strings.TrimSpace(req.Qiniu.AccessKey)
 	if strings.TrimSpace(req.Qiniu.SecretKey) != "" {
 		nqn.SecretKey = req.Qiniu.SecretKey
+	}
+	// 更新服务器：私钥/公钥/主机密钥只走 keygen 与测试连接接口写，这里只收
+	// 连接参数；目录必须以 / 开头、不能含 ..（防目录穿越）。
+	nup := s.cfg.RemoteBackup.Update
+	nup.Enabled = req.Update.Enabled
+	nup.Host = strings.TrimSpace(req.Update.Host)
+	nup.Port = req.Update.Port
+	if nup.Port == 0 {
+		nup.Port = 22
+	}
+	nup.Username = strings.TrimSpace(req.Update.Username)
+	nup.Directory = strings.TrimSpace(req.Update.Directory)
+	if nup.Directory == "" {
+		nup.Directory = "/backup/panel"
+	}
+	if nup.Enabled {
+		if !s.cfg.RemoteBackup.PassphraseSet {
+			writeJSON(w, 400, errResp("先设置异地备份口令，再开启更新服务器上传"))
+			return
+		}
+		if nup.Host == "" {
+			writeJSON(w, 400, errResp("更新服务器：地址没填"))
+			return
+		}
+		if nup.Port < 1 || nup.Port > 65535 {
+			writeJSON(w, 400, errResp("更新服务器：端口不对"))
+			return
+		}
+		if nup.Username == "" {
+			writeJSON(w, 400, errResp("更新服务器：用户名没填"))
+			return
+		}
+		if !strings.HasPrefix(nup.Directory, "/") || strings.Contains(nup.Directory, "..") {
+			writeJSON(w, 400, errResp("更新服务器：目录不对，要填绝对路径、不能含 .."))
+			return
+		}
+		if strings.TrimSpace(nup.PrivateKey) == "" {
+			writeJSON(w, 400, errResp("更新服务器：还没生成密钥对，先点“生成密钥对”"))
+			return
+		}
 	}
 	for _, tc := range []struct {
 		kind string
@@ -817,12 +992,40 @@ func (s *Server) handleRemoteBackupSettingsPost(w http.ResponseWriter, r *http.R
 	}
 	s.cfg.RemoteBackup.R2 = nr2
 	s.cfg.RemoteBackup.Qiniu = nqn
+	s.cfg.RemoteBackup.Update = nup
 	if err := s.saveConfig(); err != nil {
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
 		return
 	}
-	s.audit(s.currentUser(r), "修改异地备份设置", "", "成功", fmt.Sprintf("R2 启用=%v 七牛云启用=%v", nr2.Enabled, nqn.Enabled))
+	s.audit(s.currentUser(r), "修改异地备份设置", "", "成功", fmt.Sprintf("R2 启用=%v 七牛云启用=%v 更新服务器启用=%v", nr2.Enabled, nqn.Enabled, nup.Enabled))
 	writeJSON(w, 200, okResp(map[string]any{"remote_backup": s.remoteBackupStatus()}))
+}
+
+// handleUpdateServerKeygen 生成更新服务器备份用的 Ed25519 密钥对：私钥
+// 只存本机 config.json，响应只回公钥（管理员把它加到更新服务器 backup
+// 用户的 authorized_keys）。重新生成会让旧公钥失效——响应与审计里都写
+// 明，管理员须重新装公钥。
+func (s *Server) handleUpdateServerKeygen(w http.ResponseWriter, r *http.Request) {
+	privPEM, pub, err := generateUpdateServerKeypair()
+	if err != nil {
+		writeJSON(w, 500, errResp("生成失败："+err.Error()))
+		return
+	}
+	rb := &s.cfg.RemoteBackup
+	oldPriv, oldPub, oldKey := rb.Update.PrivateKey, rb.Update.PublicKey, rb.Update.HostKey
+	rb.Update.PrivateKey = privPEM
+	rb.Update.PublicKey = pub
+	// 主机密钥是服务器的，与这对密钥无关，换密钥对不清空它。
+	if err := s.saveConfig(); err != nil {
+		rb.Update.PrivateKey, rb.Update.PublicKey, rb.Update.HostKey = oldPriv, oldPub, oldKey
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	s.audit(s.currentUser(r), "生成更新服务器备份密钥", "", "成功", "新公钥已生成，旧公钥同时失效，请把新公钥加到更新服务器 backup 用户的 authorized_keys")
+	writeJSON(w, 200, okResp(map[string]any{
+		"public_key": pub,
+		"warning":    "旧公钥同时失效，请把新公钥加到更新服务器 backup 用户的 authorized_keys，再点“测试连接”",
+	}))
 }
 
 // handleRemoteBackupPassphrasePost 设置/换异地备份口令。已设过时须先验旧口令；
@@ -882,7 +1085,7 @@ func (s *Server) handleRemoteBackupPassphrasePost(w http.ResponseWriter, r *http
 }
 
 // handleRemoteBackupPassphraseClear 清除异地备份口令：主密钥与盐一起删，
-// 两个目的地同时关闭。注意：口令本身不存本机，清除只影响新上传——
+// 三个目的地同时关闭。注意：口令本身不存本机，清除只影响新上传——
 // 之前传上去的备份只要还记得口令，恢复时输口令照样解得开。
 func (s *Server) handleRemoteBackupPassphraseClear(w http.ResponseWriter, r *http.Request) {
 	rb := &s.cfg.RemoteBackup
@@ -891,25 +1094,26 @@ func (s *Server) handleRemoteBackupPassphraseClear(w http.ResponseWriter, r *htt
 	rb.PassphraseSet = false
 	rb.R2.Enabled = false
 	rb.Qiniu.Enabled = false
+	rb.Update.Enabled = false
 	if err := s.saveConfig(); err != nil {
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
 		return
 	}
-	s.audit(s.currentUser(r), "清除异地备份口令", "", "成功", "两个目的地已关闭；旧备份仍可用旧口令恢复")
+	s.audit(s.currentUser(r), "清除异地备份口令", "", "成功", "三个目的地已关闭；旧备份仍可用旧口令恢复")
 	writeJSON(w, 200, okResp(map[string]any{"remote_backup": s.remoteBackupStatus()}))
 }
 
 // handleRemoteBackupTest 测试上传：用存的主密钥加密一小段探针，上传、
-// 下载回来、解密核对，全程走真实 S3；最后把探针对象删掉。哪一步失败
-// 就报哪一步，不静默报成功。
+// 下载回来、解密核对，全程走真实存储；最后把探针对象删掉。哪一步失败
+// 就报哪一步，不静默报成功。更新服务器目的地第一次测试时还会记下服务
+// 器主机密钥（TOFU），之后每次连接都校验它。
 func (s *Server) handleRemoteBackupTest(w http.ResponseWriter, r *http.Request) {
 	kind := r.PathValue("dest")
 	if !validRemoteDestKind(kind) {
 		writeJSON(w, 400, errResp("目的地不对"))
 		return
 	}
-	d := *s.remoteDest(kind)
-	if !d.Enabled {
+	if !s.remoteDestEnabled(kind) {
 		writeJSON(w, 400, errResp("先开启"+destName(kind)+"再测试"))
 		return
 	}
@@ -923,11 +1127,12 @@ func (s *Server) handleRemoteBackupTest(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, 500, errResp(err.Error()))
 		return
 	}
-	client, err := s.remoteS3Client(kind, d)
+	store, observed, err := s.remoteStoreForTest(kind)
 	if err != nil {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
+	defer store.Close()
 	probe := []byte(`{"remote_backup_test":true,"ts":"` + time.Now().UTC().Format(time.RFC3339) + `"}`)
 	env, err := encryptRemoteBackup(key, salt, probe)
 	if err != nil {
@@ -936,29 +1141,79 @@ func (s *Server) handleRemoteBackupTest(w http.ResponseWriter, r *http.Request) 
 	}
 	ctx := context.Background()
 	testKey := remoteBackupTestKey + randomTokenHex(4) + ".enc"
-	if err := client.PutObject(ctx, testKey, env); err != nil {
+	if err := store.PutObject(ctx, testKey, env); err != nil {
 		writeJSON(w, 500, errResp("上传失败："+err.Error()))
 		return
 	}
-	got, err := client.GetObject(ctx, testKey)
+	got, err := store.GetObject(ctx, testKey)
 	if err != nil {
-		_ = client.DeleteObject(ctx, testKey)
+		_ = store.DeleteObject(ctx, testKey)
 		writeJSON(w, 500, errResp("下载回来失败："+err.Error()))
 		return
 	}
 	dec, err := decryptRemoteBackupWithKey(key, got)
 	if err != nil {
-		_ = client.DeleteObject(ctx, testKey)
+		_ = store.DeleteObject(ctx, testKey)
 		writeJSON(w, 500, errResp("解密核对失败："+err.Error()))
 		return
 	}
-	_ = client.DeleteObject(ctx, testKey)
+	_ = store.DeleteObject(ctx, testKey)
 	if !bytes.Equal(dec, probe) {
 		writeJSON(w, 500, errResp("解密核对失败：内容对不上"))
 		return
 	}
+	detail := "测试通过：上传、下载、解密都对上了"
+	if kind == "update" {
+		// TOFU：第一次测试记下观测到的服务器主机密钥，之后每次连接校验。
+		if strings.TrimSpace(s.cfg.RemoteBackup.Update.HostKey) == "" {
+			s.cfg.RemoteBackup.Update.HostKey = observed
+			if err := s.saveConfig(); err != nil {
+				writeJSON(w, 500, errResp("主机密钥保存失败："+err.Error()))
+				return
+			}
+			detail += "；服务器主机密钥已记录（" + updateServerHostKeyFingerprint(observed) + "），以后连接都会校验它"
+		} else {
+			detail += "；服务器主机密钥对得上（" + updateServerHostKeyFingerprint(observed) + "）"
+		}
+	}
 	s.audit(s.currentUser(r), "测试异地备份上传", destName(kind), "成功", "上传、下载、解密都对上了")
-	writeJSON(w, 200, okResp(map[string]any{"detail": "测试通过：上传、下载、解密都对上了"}))
+	writeJSON(w, 200, okResp(map[string]any{"detail": detail, "remote_backup": s.remoteBackupStatus()}))
+}
+
+// remoteStoreForTest 测试连接专用的建口子：更新服务器目的地第一次测试时
+// HostKey 还是空的，允许拨号并返回观测到的主机密钥（由测试接口存下）；
+// 其他目的地与正式上传走同一条 remoteStoreFor。
+func (s *Server) remoteStoreForTest(kind string) (remoteBackupStore, string, error) {
+	if kind != "update" {
+		store, err := s.remoteStoreFor(kind)
+		return store, "", err
+	}
+	d := s.cfg.RemoteBackup.Update
+	if strings.TrimSpace(d.Host) == "" {
+		return nil, "", errors.New("更新服务器地址没填")
+	}
+	if strings.TrimSpace(d.Username) == "" {
+		return nil, "", errors.New("用户名没填")
+	}
+	if strings.TrimSpace(d.Directory) == "" {
+		return nil, "", errors.New("目录没填")
+	}
+	if strings.TrimSpace(d.PrivateKey) == "" {
+		return nil, "", errors.New("还没生成密钥对，先点“生成密钥对”")
+	}
+	port := d.Port
+	if port == 0 {
+		port = 22
+	}
+	if port < 1 || port > 65535 {
+		return nil, "", errors.New("端口不对")
+	}
+	store, observed, err := dialSFTPStore(strings.TrimSpace(d.Host), port, strings.TrimSpace(d.Username), d.PrivateKey, d.HostKey)
+	if err != nil {
+		return nil, "", err
+	}
+	store.dir = strings.TrimSpace(d.Directory)
+	return store, observed, nil
 }
 
 // handleRemoteBackupList 列出一个目的地的远程备份（只列 backup- 前缀，新的在前）。
@@ -968,17 +1223,17 @@ func (s *Server) handleRemoteBackupList(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, 400, errResp("目的地不对"))
 		return
 	}
-	d := *s.remoteDest(kind)
-	if !d.Enabled {
+	if !s.remoteDestEnabled(kind) {
 		writeJSON(w, 400, errResp(destName(kind)+"没开启"))
 		return
 	}
-	client, err := s.remoteS3Client(kind, d)
+	store, err := s.remoteStoreFor(kind)
 	if err != nil {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
-	objs, err := client.ListObjects(context.Background(), "backup-")
+	defer store.Close()
+	objs, err := store.ListObjects(context.Background(), "backup-")
 	if err != nil {
 		writeJSON(w, 500, errResp("列出失败："+err.Error()))
 		return
@@ -1005,17 +1260,17 @@ func (s *Server) handleRemoteBackupDownload(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, 400, errResp("备份不对"))
 		return
 	}
-	d := *s.remoteDest(kind)
-	if !d.Enabled {
+	if !s.remoteDestEnabled(kind) {
 		writeJSON(w, 400, errResp(destName(kind)+"没开启"))
 		return
 	}
-	client, err := s.remoteS3Client(kind, d)
+	store, err := s.remoteStoreFor(kind)
 	if err != nil {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
-	data, err := client.GetObject(context.Background(), key)
+	defer store.Close()
+	data, err := store.GetObject(context.Background(), key)
 	if err != nil {
 		writeJSON(w, 500, errResp("下载失败："+err.Error()))
 		return
@@ -1045,17 +1300,17 @@ func (s *Server) handleRemoteBackupRestore(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, 400, errResp("请输口令"))
 		return
 	}
-	d := *s.remoteDest(kind)
-	if !d.Enabled {
+	if !s.remoteDestEnabled(kind) {
 		writeJSON(w, 400, errResp(destName(kind)+"没开启"))
 		return
 	}
-	client, err := s.remoteS3Client(kind, d)
+	store, err := s.remoteStoreFor(kind)
 	if err != nil {
 		writeJSON(w, 400, errResp(err.Error()))
 		return
 	}
-	data, err := client.GetObject(context.Background(), key)
+	defer store.Close()
+	data, err := store.GetObject(context.Background(), key)
 	if err != nil {
 		writeJSON(w, 500, errResp("下载失败："+err.Error()))
 		return

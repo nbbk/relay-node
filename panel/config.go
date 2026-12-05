@@ -263,8 +263,10 @@ func (s *Server) watchdogSettings() (enabled bool, threshold, consecutive int) {
 
 // ---------- 端口跳跃（v1.4.76，②） ----------
 
-// 默认端口跳跃段：20000–30000（②设计定值，见 optimization-plan-20261204.md）。
-const defaultHopPorts = "20000-30000"
+// 默认端口跳跃段：21000–30000（②设计定值，见 optimization-plan-20261204.md；
+// v1.4.77 由 20000–30000 改来：原段含 9929 的 Trojan 20050，agent 整条
+// 拒建规则——见 1476-changes.md）。
+const defaultHopPorts = "21000-30000"
 
 // parseHopPorts 解析 "lo-hi" 形式的端口段：起止都要在 1–65535 内、
 // 起 < 止、跨度不超过 10000（②设计约束：段长度 10000 个端口以内）。
@@ -272,12 +274,12 @@ const defaultHopPorts = "20000-30000"
 func parseHopPorts(s string) (lo, hi int, errMsg string) {
 	parts := strings.Split(strings.TrimSpace(s), "-")
 	if len(parts) != 2 {
-		return 0, 0, "端口段格式不对：填 起始-结束，如 20000-30000"
+		return 0, 0, "端口段格式不对：填 起始-结束，如 21000-30000"
 	}
 	lo, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
 	hi, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
 	if err1 != nil || err2 != nil {
-		return 0, 0, "端口段格式不对：填 起始-结束，如 20000-30000"
+		return 0, 0, "端口段格式不对：填 起始-结束，如 21000-30000"
 	}
 	if lo < 1 || hi > 65535 || lo >= hi {
 		return 0, 0, "端口段不对：起止都要在 1–65535 内，且起始 < 结束"

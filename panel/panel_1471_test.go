@@ -10,14 +10,14 @@ import (
 
 // TestVersion1471 版本号与 VERSION 文件都是 1.4.71。
 func TestVersion1471(t *testing.T) {
-	if Version != "1.4.76" {
+	if Version != "1.4.77" {
 		t.Fatalf("Version 应为 1.4.71，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.76" {
+	if strings.TrimSpace(string(vb)) != "1.4.77" {
 		t.Fatalf("VERSION 文件应为 1.4.71，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,7 +53,7 @@ func TestTutorialVersion1471(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.76** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.71")
 	}
 }
@@ -148,7 +148,7 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 		".stats-table-wrap{overflow-x:auto}",
 		"table.stats-table{min-width:560px}",
 		".indmerged-table-wrap table{min-width:1080px}",
-		"#sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv{flex-wrap:wrap}",
+		"#sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv, #rb-up-list .kv{flex-wrap:wrap}",
 		".list-toolbar .list-search{flex:1 1 100%; max-width:none}",
 		".mini-row>span{flex-shrink:0}",
 		".central-landing-head>span:last-child{white-space:nowrap; flex-shrink:0}",
@@ -232,13 +232,13 @@ func TestMobileIndmergedMinWidth1471(t *testing.T) {
 	}
 }
 
-// TestMobileBackupWrap1471 手机上备份行换行：本地备份与 R2／七牛云远程备份
-// 同款 .kv 结构一起修，按钮列不收缩。
+// TestMobileBackupWrap1471 手机上备份行换行：本地备份与 R2／七牛云／更新服务器
+// 远程备份同款 .kv 结构一起修，按钮列不收缩（v1.4.77：更新服务器列表补进选择器）。
 func TestMobileBackupWrap1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
-		"#sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv{flex-wrap:wrap}",
-		"#sched-backup-list .kv>span:last-child, #rb-r2-list .kv>span:last-child, #rb-qn-list .kv>span:last-child{flex-shrink:0}",
+		"#sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv, #rb-up-list .kv{flex-wrap:wrap}",
+		"#sched-backup-list .kv>span:last-child, #rb-r2-list .kv>span:last-child, #rb-qn-list .kv>span:last-child, #rb-up-list .kv>span:last-child{flex-shrink:0}",
 	} {
 		if !strings.Contains(m, want) {
 			t.Fatalf("style.css 的 v1.4.71 媒体查询块里应有：%s", want)

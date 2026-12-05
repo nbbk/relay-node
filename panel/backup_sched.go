@@ -437,6 +437,13 @@ func (s *Server) buildMigrationEnvelope() (string, error) {
 		Remotes: s.cfg.Remotes, RemoteTokenHash: s.cfg.RemoteTokenHash, RemoteBackup: s.cfg.RemoteBackup,
 		DNSCredentials: dnsCredentialsFrom(&s.cfg),
 	}
+	// v1.4.77：更新服务器私钥不进迁移信封——面板生成的 Ed25519 密钥对
+	// 私钥只存本机 config.json，绝不进备份文件（包括加密信封）；公钥、
+	// 主机密钥与连接参数（地址／端口／用户名／目录）照常随信封迁移，
+	// 恢复后新面板点一次“生成密钥对”、把新公钥装到更新服务器上就能
+	// 继续用。R2／七牛云的 SecretKey 仍按 1.3.29 旧口径随信封迁移
+	// （信封本身是口令加密的），本次只禁更新服务器私钥。
+	env.RemoteBackup.Update.PrivateKey = ""
 	// v1.4.70：TOTP 开关也进信封（指针，见 migrationEnvelope 注释）。
 	totpOn := s.cfg.TOTPEnabled
 	env.TOTPEnabled = &totpOn
@@ -644,6 +651,11 @@ func (s *Server) exportData() map[string]any {
 		// v1.4.73：OSS 更新同步配置只进非敏感字段（地域／桶／AccessKey），
 		// SecretKey 不进备份，恢复后需重填（与 R2／七牛云同款口径：密钥不走备份）。
 		"update_oss": map[string]any{"enabled": s.cfg.UpdateOSS.Enabled, "region": s.cfg.UpdateOSS.Region, "bucket": s.cfg.UpdateOSS.Bucket, "access_key": s.cfg.UpdateOSS.AccessKey, "source_url": s.cfg.UpdateOSS.SourceURL},
+		// v1.4.77：端口跳跃全局默认段（1.4.76）与内存看门狗设置（1.4.75）
+		// 也进备份白名单；恢复时由 importPanelConfig 读回（指针字段，
+		// 文件里有才恢复，没有不动）。看门狗私钥无敏感字段，全量恢复。
+		"hop_ports": s.cfg.HopPorts,
+		"watchdog":  s.cfg.Watchdog,
 	}
 	out := map[string]any{
 		"version": Version, "exported_at": time.Now().UTC().Format(time.RFC3339),
@@ -822,6 +834,12 @@ type importPanelConfig struct {
 		AccessKey *string `json:"access_key"`
 		SourceURL *string `json:"source_url"`
 	} `json:"update_oss"`
+	// 端口跳跃全局默认段（v1.4.77，1.4.76 的缺口）：文件里有才恢复。
+	HopPorts *string `json:"hop_ports"`
+	// 内存看门狗设置（v1.4.77，1.4.75 的缺口）：文件里有才恢复；
+	// 校验口径照 handleWatchdogSet（百分比 10–90、次数 1–10），
+	// 不合规的备份值不恢复、只记一条说明，不让整单恢复失败。
+	Watchdog *WatchdogCfg `json:"watchdog"`
 }
 
 type importFailure struct {
@@ -1332,6 +1350,25 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 				cfgChanged = true
 			}
 			o.addNote("OSS 同步配置已恢复（SecretKey 未进备份，请到设置页重填）")
+		}
+		// v1.4.77：端口跳跃全局默认段随备份恢复（1.4.76 的缺口）。
+		if pc.HopPorts != nil {
+			if _, _, em := parseHopPorts(*pc.HopPorts); em == "" {
+				s.cfg.HopPorts = *pc.HopPorts
+				cfgChanged = true
+			} else {
+				o.addNote("端口跳跃默认段没恢复：备份里的值不对（" + em + "），仍用当前值")
+			}
+		}
+		// v1.4.77：内存看门狗设置随备份恢复（1.4.75 的缺口）。
+		if pc.Watchdog != nil {
+			w := *pc.Watchdog
+			if w.ThresholdPercent >= 10 && w.ThresholdPercent <= 90 && w.Consecutive >= 1 && w.Consecutive <= 10 {
+				s.cfg.Watchdog = w
+				cfgChanged = true
+			} else {
+				o.addNote("内存看门狗设置没恢复：备份里的值超出范围（百分比 10–90、次数 1–10），仍用当前值")
+			}
 		}
 		if pc.Backup != nil {
 			nb := *pc.Backup

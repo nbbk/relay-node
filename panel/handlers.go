@@ -295,9 +295,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/scheduled-backups/{id}/restore", s.requireAuth(s.handleScheduledBackupRestore))
 	mux.HandleFunc("DELETE /api/v1/scheduled-backups/{id}", s.requireAuth(s.handleScheduledBackupDelete))
 	// 异地备份（v1.3.11）：口令 + R2/七牛，加密后上传、列表、下载、恢复。
+	// v1.4.77 加更新服务器目的地（SFTP）与密钥对生成。
 	mux.HandleFunc("POST /api/v1/settings/remote-backup", s.requireAuth(s.handleRemoteBackupSettingsPost))
 	mux.HandleFunc("POST /api/v1/settings/remote-backup/passphrase", s.requireAuth(s.handleRemoteBackupPassphrasePost))
 	mux.HandleFunc("POST /api/v1/settings/remote-backup/passphrase/clear", s.requireAuth(s.handleRemoteBackupPassphraseClear))
+	mux.HandleFunc("POST /api/v1/settings/remote-backup/update-server/keygen", s.requireAuth(s.handleUpdateServerKeygen))
 	mux.HandleFunc("POST /api/v1/remote-backup/test/{dest}", s.requireAuth(s.handleRemoteBackupTest))
 	mux.HandleFunc("GET /api/v1/remote-backup/list/{dest}", s.requireAuth(s.handleRemoteBackupList))
 	mux.HandleFunc("GET /api/v1/remote-backup/download/{dest}/{key}", s.requireAuth(s.handleRemoteBackupDownload))

@@ -2405,7 +2405,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
-    '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 20000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="20000-30000" maxlength="13"></div>' +
+    '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
     '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
@@ -4560,7 +4560,7 @@ function initSettingsTabs() {
 }
 // 异地备份卡片内子选项卡（v1.3.13）：口令设置 / R2 / 七牛云，复用设置页选项卡模式
 //（原生 button＋aria-selected＋方向键，localStorage 记住上次，键与设置页分开）。
-const RB_TABS = ['passphrase', 'r2', 'qiniu'];
+const RB_TABS = ['passphrase', 'r2', 'qiniu', 'update'];
 const RB_TAB_KEY = 'relay-panel-remote-backup-tab';
 function rbTabValid(id) { return RB_TABS.indexOf(id) >= 0; }
 function showRemoteBackupTab(id) {
@@ -4922,9 +4922,9 @@ async function loadSettingsPage(opts) {
     const wdc = $('#wd-consecutive');
     if (wdc) wdc.value = wd.consecutive || 3;
     syncWatchdogInputs();
-    // 端口跳跃（v1.4.76，②）：全局默认段回填（没填过 = 20000-30000）。
+    // 端口跳跃（v1.4.76，②）：全局默认段回填（没填过 = 21000-30000）。
     const hpr = $('#hp-range');
-    if (hpr) hpr.value = st.hop_ports || '20000-30000';
+    if (hpr) hpr.value = st.hop_ports || '21000-30000';
   } catch (e) { toast('设置加载失败：' + e.message, 'err'); }
   // v1.4.36（P2-7）：7 个列表只在进设置页时全量拉一次；保存路径走
   // reloadSettingsForm()（opts.lists === false），只重填设置表单、不重拉列表，
@@ -5642,7 +5642,7 @@ function initSettings() {
     } catch (err) { toast('设置失败：' + err.message, 'err'); }
   });
   on('#rb-pass-clear', 'click', async () => {
-    const ok = await confirmModal('清除异地备份口令', '<p>清除后两个上传开关同时关闭，面板不再上传新备份。之前传上去的备份只要还记得口令，恢复时输口令照样解得开。确定清除吗？</p>', '清除口令', true);
+    const ok = await confirmModal('清除异地备份口令', '<p>清除后三个上传开关同时关闭，面板不再上传新备份。之前传上去的备份只要还记得口令，恢复时输口令照样解得开。确定清除吗？</p>', '清除口令', true);
     if (!ok) return;
     try { const r = await apiPost('/api/v1/settings/remote-backup/passphrase/clear', {}); toast('口令已清除', 'ok'); renderRemoteBackupCard(r.remote_backup || {}); }
     catch (err) { toast('清除失败：' + err.message, 'err'); }
@@ -5652,6 +5652,7 @@ function initSettings() {
       const r = await apiPost('/api/v1/settings/remote-backup', {
         r2: { enabled: $('#rb-r2-enabled').checked, account_id: $('#rb-r2-account').value.trim(), bucket: $('#rb-r2-bucket').value.trim(), access_key: $('#rb-r2-access').value.trim(), secret_key: $('#rb-r2-secret').value, endpoint: $('#rb-r2-endpoint').value.trim() },
         qiniu: { enabled: $('#rb-qn-enabled').checked, region: $('#rb-qn-region').value, endpoint: $('#rb-qn-endpoint').value.trim(), bucket: $('#rb-qn-bucket').value.trim(), access_key: $('#rb-qn-access').value.trim(), secret_key: $('#rb-qn-secret').value },
+        update: { enabled: $('#rb-up-enabled').checked, host: $('#rb-up-host').value.trim(), port: parseInt($('#rb-up-port').value, 10) || 0, username: $('#rb-up-username').value.trim(), directory: $('#rb-up-directory').value.trim() },
       });
       $('#rb-r2-secret').value = ''; $('#rb-qn-secret').value = '';
       toast('异地备份设置已保存', 'ok'); renderRemoteBackupCard(r.remote_backup || {});
@@ -5664,6 +5665,22 @@ function initSettings() {
   on('#rb-qn-test', 'click', async () => {
     try { const r = await apiPost('/api/v1/remote-backup/test/qiniu', {}); toast(r.detail || '测试通过', 'ok'); }
     catch (err) { toast('测试失败：' + err.message, 'err'); }
+  });
+  on('#rb-up-keygen', 'click', async () => {
+    const ok = await confirmModal('生成密钥对', '<p>面板会生成一对新的 Ed25519 密钥，私钥只存本机、绝不传出去。重新生成会让旧公钥同时失效，须把新公钥重新加到更新服务器 backup 用户的 authorized_keys，再点“测试上传”。确定生成吗？</p>', '生成密钥对', true);
+    if (!ok) return;
+    try {
+      const r = await apiPost('/api/v1/settings/remote-backup/update-server/keygen', {});
+      renderUpdateServerKey(r.public_key || '', '');
+      toast(r.warning || '密钥对已生成', 'ok');
+    } catch (err) { toast('生成失败：' + err.message, 'err'); }
+  });
+  on('#rb-up-test', 'click', async () => {
+    try {
+      const r = await apiPost('/api/v1/remote-backup/test/update', {});
+      toast(r.detail || '测试通过', 'ok');
+      if (r.remote_backup) renderRemoteBackupCard(r.remote_backup);
+    } catch (err) { toast('测试失败：' + err.message, 'err'); }
   });
   on('#export-btn', 'click', async () => {
     try {
@@ -5840,13 +5857,13 @@ async function loadSchedBackups() {
   } catch (e) { wrap.innerHTML = '<div class="empty">定时备份列表不可用：' + esc(e.message) + '</div>'; }
 }
 /* ---------- 异地备份（v1.3.11） ---------- */
-// renderRemoteBackupCard 设置页回填：口令状态、两个目的地的开关与字段、
-// 上次上传状态；开启的目的地拉远程列表。SecretKey 从不回填（留空 = 不变）。
+// renderRemoteBackupCard 设置页回填：口令状态、三个目的地的开关与字段、
+// 上次上传状态；开启的目的地拉远程列表。SecretKey 与更新服务器私钥从不回填（留空 = 不变）。
 function renderRemoteBackupCard(rb) {
   rb = rb || {};
   const ps = $('#rb-pass-status');
-  if (ps) ps.textContent = rb.passphrase_set ? '口令已设置。这个口令同时是迁移口令：设了口令后备份才含订阅令牌与迁移信封，换机恢复不用重发链接。换口令在上面填新口令与旧口令；清除口令会同时关闭两个上传开关，旧备份仍可用旧口令恢复。' : '还没设置异地备份口令。设了口令后备份才能整机迁移（换机不用重发链接）；没设口令的备份换机要逐个轮换令牌。';
-  const r2 = rb.r2 || {}, qn = rb.qiniu || {};
+  if (ps) ps.textContent = rb.passphrase_set ? '口令已设置。这个口令同时是迁移口令：设了口令后备份才含订阅令牌与迁移信封，换机恢复不用重发链接。换口令在上面填新口令与旧口令；清除口令会同时关闭三个上传开关，旧备份仍可用旧口令恢复。' : '还没设置异地备份口令。设了口令后备份才能整机迁移（换机不用重发链接）；没设口令的备份换机要逐个轮换令牌。';
+  const r2 = rb.r2 || {}, qn = rb.qiniu || {}, up = rb.update || {};
   const set = (id, v) => { const el = $(id); if (el) el.value = v || ''; };
   const chk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
   chk('#rb-r2-enabled', r2.enabled); set('#rb-r2-account', r2.account_id); set('#rb-r2-bucket', r2.bucket);
@@ -5858,14 +5875,31 @@ function renderRemoteBackupCard(rb) {
   const stq = $('#rb-qn-status'); if (stq) stq.textContent = qn.last_status ? '上次上传：' + qn.last_status : '';
   if (r2.enabled) loadRemoteList('r2'); else { const w = $('#rb-r2-list'); if (w) w.innerHTML = ''; }
   if (qn.enabled) loadRemoteList('qiniu'); else { const w = $('#rb-qn-list'); if (w) w.innerHTML = ''; }
+  chk('#rb-up-enabled', up.enabled); set('#rb-up-host', up.host); set('#rb-up-port', up.port || ''); set('#rb-up-username', up.username); set('#rb-up-directory', up.directory);
+  renderUpdateServerKey(up.public_key || '', up.host_key_fingerprint || '');
+  const stu = $('#rb-up-status'); if (stu) stu.textContent = up.last_status ? '上次上传：' + up.last_status : '';
+  if (up.enabled) loadRemoteList('update'); else { const w = $('#rb-up-list'); if (w) w.innerHTML = ''; }
+}
+// renderUpdateServerKey 更新服务器密钥回显：公钥（带复制按钮）＋服务器
+// 主机密钥指纹。私钥绝不回显——它只存本机 config.json。
+function renderUpdateServerKey(pub, fingerprint) {
+  const w = $('#rb-up-key');
+  if (!w) return;
+  if (!pub) { w.textContent = '还没生成密钥对，先点“生成密钥对”。'; return; }
+  w.innerHTML = '公钥（加到更新服务器 backup 用户的 authorized_keys）：<br><code>' + esc(pub) + '</code> <button class="btn secondary sm" type="button" id="rb-up-copy-key">复制公钥</button>' +
+    (fingerprint ? '<br>服务器主机密钥指纹：' + esc(fingerprint) : '<br>服务器主机密钥：还没确认，点“测试上传”后记录。');
+  on('#rb-up-copy-key', 'click', async () => {
+    try { await navigator.clipboard.writeText(pub); toast('公钥已复制', 'ok'); }
+    catch (e) { toast('复制失败，请手动选中复制', 'err'); }
+  });
 }
 // loadRemoteList 远程备份列表：每行恢复（弹口令框）与下载（原样下 .enc）。
-// v1.3.13：每行标出来源（R2/七牛云），和本机备份列表区分开。
-let remoteListPage = { r2: 1, qiniu: 1 }; // v1.4.35（P1-8）：远程备份列表各源当前页
+// v1.3.13：每行标出来源（R2/七牛云/更新服务器），和本机备份列表区分开。
+let remoteListPage = { r2: 1, qiniu: 1, update: 1 }; // v1.4.35（P1-8）：远程备份列表各源当前页
 async function loadRemoteList(kind) {
-  const wrap = $(kind === 'r2' ? '#rb-r2-list' : '#rb-qn-list');
+  const wrap = $(kind === 'r2' ? '#rb-r2-list' : kind === 'update' ? '#rb-up-list' : '#rb-qn-list');
   if (!wrap) return;
-  const srcTag = kind === 'r2' ? 'R2' : '七牛云';
+  const srcTag = kind === 'r2' ? 'R2' : kind === 'update' ? '更新服务器' : '七牛云';
   try {
     const r = await api('/api/v1/remote-backup/list/' + kind);
     const list = r.objects || [];
@@ -5876,7 +5910,7 @@ async function loadRemoteList(kind) {
     wrap.innerHTML = pgRemote.slice.map((o) =>
       '<div class="kv"><span><span class="tag">' + srcTag + '</span> ' + esc(o.key) + '<br><span class="small">' + (o.last_modified ? esc(fmtDate(o.last_modified)) + ' · ' : '') + (o.size != null ? (o.size / 1024).toFixed(1) + ' KB' : '') + '</span></span>' +
       '<span><button class="btn secondary sm" type="button" data-rb-restore="' + esc(o.key) + '" data-rb-dest="' + kind + '">恢复</button> ' +
-      '<button class="btn secondary sm" type="button" data-rb-download="' + esc(o.key) + '" data-rb-dest="' + kind + '">下载</button></span></div>').join('') + pagerHtml(pgRemote.total, pgRemote.cur, pgRemote.totalPages, kind === 'r2' ? 'rbr2' : 'rbqn');
+      '<button class="btn secondary sm" type="button" data-rb-download="' + esc(o.key) + '" data-rb-dest="' + kind + '">下载</button></span></div>').join('') + pagerHtml(pgRemote.total, pgRemote.cur, pgRemote.totalPages, kind === 'r2' ? 'rbr2' : kind === 'update' ? 'rbup' : 'rbqn');
     $$('[data-rb-restore]', wrap).forEach((btn) => btn.addEventListener('click', async () => {
       const pass = await promptRemotePassphrase();
       if (pass == null) return;
@@ -5896,7 +5930,7 @@ async function loadRemoteList(kind) {
         toast('已下载 ' + btn.dataset.rbDownload, 'ok');
       } catch (e) { toast(e.message, 'err'); }
     }));
-    if (pgRemote.totalPages > 1 || pgRemote.total > 10) wirePager(wrap, kind === 'r2' ? 'rbr2' : 'rbqn', pgRemote.cur, pgRemote.totalPages, (p) => { remoteListPage[kind] = p; loadRemoteList(kind); });
+    if (pgRemote.totalPages > 1 || pgRemote.total > 10) wirePager(wrap, kind === 'r2' ? 'rbr2' : kind === 'update' ? 'rbup' : 'rbqn', pgRemote.cur, pgRemote.totalPages, (p) => { remoteListPage[kind] = p; loadRemoteList(kind); });
   } catch (e) { wrap.innerHTML = '<div class="empty">远程列表不可用：' + esc(e.message) + '</div>'; }
 }
 // promptRemotePassphrase 恢复远程备份时弹口令框：确认返回口令，取消返回 null。

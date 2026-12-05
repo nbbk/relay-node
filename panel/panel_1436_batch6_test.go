@@ -18,14 +18,14 @@ import (
 // 退场 410 判定当时保留（v1.4.58 已随通用订阅彻底移除）。前端行为由 jsdom test-1436-batch6.js 覆盖。
 
 func TestVersion1436(t *testing.T) {
-	if Version != "1.4.76" {
+	if Version != "1.4.77" {
 		t.Fatalf("Version 应为 1.4.36，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.76" {
+	if strings.TrimSpace(string(vb)) != "1.4.77" {
 		t.Fatalf("VERSION 文件应为 1.4.36，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -103,11 +103,11 @@ func TestBatch6Frontend1436(t *testing.T) {
 			t.Fatalf("merged 操作分支应已删掉：%s", gone)
 		}
 	}
-	// 备份卡片内三级选项卡保留。
-	if !strings.Contains(html, `id="rb-tab-passphrase"`) || !strings.Contains(html, `id="rb-tab-r2"`) || !strings.Contains(html, `id="rb-tab-qiniu"`) {
-		t.Fatalf("备份卡片内三级选项卡（口令/R2/七牛云）应保留")
+	// 备份卡片内四级选项卡保留（v1.4.77：口令/R2/七牛云之外加更新服务器）。
+	if !strings.Contains(html, `id="rb-tab-passphrase"`) || !strings.Contains(html, `id="rb-tab-r2"`) || !strings.Contains(html, `id="rb-tab-qiniu"`) || !strings.Contains(html, `id="rb-tab-update"`) {
+		t.Fatalf("备份卡片内四级选项卡（口令/R2/七牛云/更新服务器）应保留")
 	}
-	if !strings.Contains(js, "RB_TABS = ['passphrase', 'r2', 'qiniu']") {
+	if !strings.Contains(js, "RB_TABS = ['passphrase', 'r2', 'qiniu', 'update']") {
 		t.Fatalf("RB_TABS 应保留")
 	}
 }

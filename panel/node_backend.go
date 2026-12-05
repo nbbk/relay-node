@@ -155,7 +155,7 @@ type NodeInbound struct {
 	// 死；空或 0.0.0.0 = 监听全部网卡，多 IP 机器可填指定 IP）。
 	Listen             string  `json:"listen,omitempty"`
 	// HopPorts 端口跳跃段（v1.4.76，②）：HY2/TUIC 入站专用，"lo-hi"
-	// 形式（如 "20000-30000"）；空 = 用面板全局默认（PanelConfig.HopPorts）。
+	// 形式（如 "21000-30000"）；空 = 用面板全局默认（PanelConfig.HopPorts）。
 	// agent 按该段建 DNAT 规则；订阅链接里以下发为主（hop_ports 参数）。
 	HopPorts           string  `json:"hop_ports,omitempty"`
 	SNI                string  `json:"sni"`

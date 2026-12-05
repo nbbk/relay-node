@@ -10,17 +10,18 @@ import (
 	"testing"
 )
 
-// TestVersion1476 版本号与 VERSION 文件都是 1.4.76。
+// TestVersion1476 版本号与 VERSION 文件都是 1.4.76（1.4.77 起断言同步到
+// 1.4.77；CHANGELOG 的 v1.4.76 一节仍由 TestChangelog1476 覆盖）。
 func TestVersion1476(t *testing.T) {
-	if Version != "1.4.76" {
-		t.Fatalf("Version 应为 1.4.76，实际 %q", Version)
+	if Version != "1.4.77" {
+		t.Fatalf("Version 应为 1.4.77，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.76" {
-		t.Fatalf("VERSION 文件应为 1.4.76，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.77" {
+		t.Fatalf("VERSION 文件应为 1.4.77，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -49,14 +50,14 @@ func TestChangelog1476(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1476 仓库教程的版本现状句是 1.4.76。
+// TestTutorialVersion1476 仓库教程的版本现状句是 1.4.76（1.4.77 起同步到 1.4.77）。
 func TestTutorialVersion1476(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.76** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.76")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.77")
 	}
 }
 
@@ -284,8 +285,8 @@ func TestHopPortsSubLinks1476(t *testing.T) {
 	if !ok {
 		t.Fatalf("应有 TUIC 直连链接 hop-node-tuic-8443-A，实际 %v", links)
 	}
-	if !strings.Contains(tuic.Link, "hop_ports=20000-30000") {
-		t.Fatalf("TUIC 没单独填段，直连链接应用全局默认 20000-30000，实际 %s", tuic.Link)
+	if !strings.Contains(tuic.Link, "hop_ports=21000-30000") {
+		t.Fatalf("TUIC 没单独填段，直连链接应用全局默认 21000-30000，实际 %s", tuic.Link)
 	}
 	for _, name := range []string{"hop-node-reality-443-A", "hop-node-ss-8388-A"} {
 		l, ok := byName[name]
@@ -323,7 +324,7 @@ func TestHopPortsRelayNoHop1476(t *testing.T) {
 	}
 	// 直连 -A 仍带（全局默认）。
 	a, ok := byName["hop-node-hy2-443-A"]
-	if !ok || !strings.Contains(a.Link, "hop_ports=20000-30000") {
+	if !ok || !strings.Contains(a.Link, "hop_ports=21000-30000") {
 		t.Fatalf("HY2 直连 -A 应带全局默认段，实际 %v", links)
 	}
 }
@@ -365,7 +366,7 @@ func TestV6SubLinks1476(t *testing.T) {
 	if strings.Contains(v6.Link, "2602:") {
 		t.Fatalf("v6 链接不应含字面量 IPv6 地址，实际 %s", v6.Link)
 	}
-	if !strings.Contains(v6.Link, "hop_ports=20000-30000") {
+	if !strings.Contains(v6.Link, "hop_ports=21000-30000") {
 		t.Fatalf("HY2 的 v6 链接同样应带 hop_ports，实际 %s", v6.Link)
 	}
 	if strings.HasSuffix(v6.Name, "-v6") {
@@ -430,15 +431,15 @@ func hopPortsSettings1476(t *testing.T, h http.Handler, cookie string) string {
 	return s
 }
 
-// TestHopPortsSettingsAPI1476 设置接口：新装默认 20000-30000；保存
+// TestHopPortsSettingsAPI1476 设置接口：新装默认 21000-30000；保存
 // 成功记审计；格式不对（不是 起-止、越界、跨度 >10000、空）回 400，
 // 失败后存量值不动。
 func TestHopPortsSettingsAPI1476(t *testing.T) {
 	s := newTestServer1400(t)
 	h := s.routes()
 	ck := loginTestCookie(t, h)
-	if got := hopPortsSettings1476(t, h, ck); got != "20000-30000" {
-		t.Fatalf("新装面板端口跳跃默认应为 20000-30000，实际 %q", got)
+	if got := hopPortsSettings1476(t, h, ck); got != "21000-30000" {
+		t.Fatalf("新装面板端口跳跃默认应为 21000-30000，实际 %q", got)
 	}
 	code, body := authed1400(t, h, ck, "POST", "/api/v1/settings/hop-ports", `{"hop_ports":"21000-22000"}`)
 	if code != 200 {
@@ -487,8 +488,8 @@ func TestHopPortsConfigDoc1476(t *testing.T) {
 
 	// 无 v6：hop_ports 下发默认，监听原样不动。
 	doc := configDocWatchdog1475(t, h, cert)
-	if doc["hop_ports"] != "20000-30000" {
-		t.Fatalf("配置文档默认应下发 hop_ports=20000-30000，实际 %v", doc["hop_ports"])
+	if doc["hop_ports"] != "21000-30000" {
+		t.Fatalf("配置文档默认应下发 hop_ports=21000-30000，实际 %v", doc["hop_ports"])
 	}
 	inbs, _ := doc["inbounds"].([]any)
 	if len(inbs) != 3 {

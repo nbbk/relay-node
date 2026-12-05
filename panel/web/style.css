@@ -833,10 +833,11 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   .indmerged-table-wrap table{min-width:1080px}
   /* 备份行：.kv 不换行＋span 不收缩，日期＋三个按钮合计超 330px 卡片宽、整页溢出
      到 456px。手机上备份行换行，按钮落到第二行、三颗完整可点（本地备份与
-     R2／七牛云远程备份同款 .kv 结构，一起修）。 */
-  #sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv{flex-wrap:wrap}
-  #sched-backup-list .kv>span, #rb-r2-list .kv>span, #rb-qn-list .kv>span{flex-shrink:1; min-width:0; overflow-wrap:break-word}
-  #sched-backup-list .kv>span:last-child, #rb-r2-list .kv>span:last-child, #rb-qn-list .kv>span:last-child{flex-shrink:0}
+     R2／七牛云／更新服务器远程备份同款 .kv 结构，一起修；v1.4.77：更新服务
+     器列表 #rb-up-list 漏了这组规则，390px 下按钮溢出到 629px、整页溢出）。 */
+  #sched-backup-list .kv, #rb-r2-list .kv, #rb-qn-list .kv, #rb-up-list .kv{flex-wrap:wrap}
+  #sched-backup-list .kv>span, #rb-r2-list .kv>span, #rb-qn-list .kv>span, #rb-up-list .kv>span{flex-shrink:1; min-width:0; overflow-wrap:break-word}
+  #sched-backup-list .kv>span:last-child, #rb-r2-list .kv>span:last-child, #rb-qn-list .kv>span:last-child, #rb-up-list .kv>span:last-child{flex-shrink:0}
   /* 证书搜索框：工具条不换行、搜索框被按钮挤到 ~230px，占位文字右缘被截。
      手机上工具条换行、搜索框占满一行。 */
   .list-toolbar{flex-wrap:wrap}
