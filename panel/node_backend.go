@@ -65,6 +65,12 @@ type BackendNode struct {
 	// 该字段恒为空。只按非空覆盖（与 AgentVersion 同款口径：老 agent
 	// 不发该字段时不清空存量）。
 	IPv6           string        `json:"ipv6,omitempty"`
+	// IPv6Enabled IPv6 开关（v1.4.79）：节点级，nil＝默认开（有 v6 的节
+	// 点默认出 -v6 链接）；显式 false＝关掉，订阅不再出这台节点的
+	// -v6 链接、只出 v4；只影响面板侧拼订阅，不影响 agent 配置、不
+	// bump ConfigVersion（LinkMode 同款）。没 v6 的节点开关置灰，
+	// 前端处理。
+	IPv6Enabled *bool `json:"ipv6_enabled,omitempty"`
 	LastSeen       int64         `json:"last_seen"` // unix 秒，0＝从没拉过配置
 	ConfigVersion  int64         `json:"config_version"`
 	Inbounds       []NodeInbound `json:"inbounds,omitempty"` // §4.3，切片 1 恒为空
@@ -976,6 +982,9 @@ func (s *Server) nodeRowForList(n BackendNode) map[string]any {
 		"backend_health": s.nodeBackendHealthMapWithTLS(&n, time.Now()),
 		"last_seen":      lastSeen, "config_version": n.ConfigVersion,
 		"link_mode": n.LinkMode,
+		// IPv6（v1.4.79）：列表角标与详情开关的来源；ipv6_enabled 为
+		// nil 时前端按默认开处理（与后端 ipv6Enabled 同款口径）。
+		"ipv6": n.IPv6, "ipv6_enabled": n.IPv6Enabled,
 		// 上游 SOCKS5（v1.4.46）：详情页据此显示出口方式（直连／经上游
 		// host:port）；密码不进列表／详情接口，只给 has_password。
 		"upstream_host": n.UpstreamHost, "upstream_port": n.UpstreamPort,
@@ -1082,6 +1091,48 @@ func (s *Server) handleNodeLinkMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "link_mode": mode}))
+}
+
+// handleNodeIPv6Enabled PUT /api/v1/nodes/{id}/ipv6-enabled（v1.4.79）：
+// 改节点的 IPv6 开关。body {"ipv6_enabled": true|false}，缺字段 400
+// （布尔值不能拿空串当默认，得显式传）。true＝默认行为（有 v6 的节点
+// 出 -v6 链接）；false＝关掉，订阅不再出这台节点的 -v6 链接、只出 v4。
+// 只影响面板侧拼订阅（backendInboundV6Link 按它门控），不影响 agent
+// 配置：不 bump 节点 ConfigVersion，只落盘 nodes.json（LinkMode 同款）。
+func (s *Server) handleNodeIPv6Enabled(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, 400, errResp("节点 id 不对"))
+		return
+	}
+	var req struct {
+		IPv6Enabled *bool `json:"ipv6_enabled"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	if req.IPv6Enabled == nil {
+		writeJSON(w, 400, errResp("ipv6_enabled 不对：只能是 true（开）或 false（关）"))
+		return
+	}
+	if !s.tryOpLock(w) {
+		return
+	}
+	defer s.opMu.Unlock()
+	s.nodes.mu.Lock()
+	defer s.nodes.mu.Unlock()
+	node := s.nodes.getNode(id)
+	if node == nil {
+		writeJSON(w, 404, errResp("节点不存在"))
+		return
+	}
+	node.IPv6Enabled = req.IPv6Enabled
+	if err := s.nodes.saveLocked(); err != nil {
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "ipv6_enabled": *req.IPv6Enabled}))
 }
 
 // handleNodeUpstream PUT /api/v1/nodes/{id}/upstream（v1.4.46）：改节点

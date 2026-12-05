@@ -1181,10 +1181,15 @@ function agentVersionCell(n) {
   if (!isAgentBehind(n.agent_version, n.target_agent_version)) return v;
   return v + ' <span class="badge yellow">需升级</span> <span class="muted small">目标 ' + esc(n.target_agent_version) + '</span>';
 }
+// nodeV6Badge 节点列表 v6 角标（v1.4.79）：上报过 v6 的节点名字旁挂
+// IPv6 角标，没 v6 的不显示。行数据 ipv6 来自 nodeRowForList 顶层字段。
+function nodeV6Badge(n) {
+  return String(n.ipv6 || '').trim() ? ' <span class="badge blue">IPv6</span>' : '';
+}
 function nodeMiniCard(n) {
   const h = nodeListHealth(n);
   return '<div class="mini-card static' + (h.status === 'offline' ? ' offline' : '') + '" data-node-card="' + esc(String(n.id)) + '">' +
-    '<div class="mini-top"><h3>' + esc(n.name || '') + '<span class="nowrap">（' + esc(n.address || '') + '）</span></h3><span>' + nodeListHealthHtml(n) + '</span></div>' +
+    '<div class="mini-top"><h3>' + esc(n.name || '') + nodeV6Badge(n) + '<span class="nowrap">（' + esc(n.address || '') + '）</span></h3><span>' + nodeListHealthHtml(n) + '</span></div>' +
     '<div class="mini-row"><span>上报健康</span><b>' + esc((n.backend_health && n.backend_health.detail) || '尚未上报') + '</b></div>' +
     '<div class="mini-row"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
     '<div class="mini-row"><span>已应用配置版本</span><b>' + esc(String(n.config_version == null ? '—' : n.config_version)) + '</b></div>' +
@@ -1197,7 +1202,7 @@ function nodeMiniCard(n) {
 // nodeListHealthHtml（1.4.6 口径，Xray 未运行时标题就是“Xray 未运行”）。
 function nodeListRow(n) {
   return '<div class="list-row" data-node-row="' + esc(String(n.id)) + '">' +
-    '<span class="cell cell-name">' + esc(n.name || '') + '</span>' +
+    '<span class="cell cell-name">' + esc(n.name || '') + nodeV6Badge(n) + '</span>' +
     '<span class="cell">' + esc(n.address || '') + '</span>' +
     '<span class="cell">' + nodeListHealthHtml(n) + '</span>' +
     '<span class="cell cell-wrap"><span class="muted">上报健康：</span>' + esc((n.backend_health && n.backend_health.detail) || '尚未上报') + '</span>' +
@@ -1352,6 +1357,28 @@ function upstreamInboundsLabel(inbounds, upHost) {
   if (!parts.length) return '没有入站走上游';
   return parts.join('；');
 }
+// ipv6StatusText IPv6 探活状态文案（v1.4.79）：读 bh.tls_probe.ipv6
+// （15 分钟一轮探活的结果）；ok＝通，fail＝不通（附哪项不过），没探
+// 到＝未检测。
+function ipv6StatusText(bh) {
+  const p = (bh.tls_probe && bh.tls_probe.ipv6) || null;
+  if (!p) return '未检测';
+  if (p.status === 'ok') return '通';
+  if (p.status === 'fail') return '不通（' + (p.detail || '探活失败') + '）';
+  return '未检测';
+}
+// ipv6RowHtml 节点详情 IPv6 行＋开关（v1.4.79）：行恒渲染，有 v6 显示
+// 地址＋状态，没 v6 显示“本节点机没有ipv6”；开关默认开（ipv6_enabled
+// 为 null 时按开处理），没 v6 或远程节点时置灰。
+function ipv6RowHtml(n, bh, linkModeEditable) {
+  const hasV6 = !!String(bh.ipv6 || n.ipv6 || '').trim();
+  const enabled = n.ipv6_enabled == null ? true : !!n.ipv6_enabled;
+  const disabled = (!hasV6 || linkModeEditable === false) ? ' disabled' : '';
+  const addr = hasV6 ? esc(bh.ipv6 || n.ipv6) + '（' + ipv6StatusText(bh) + '）' : '本节点机没有ipv6';
+  return '<div class="kv"><span>IPv6</span><b>' + addr + '</b></div>' +
+    '<div class="checkbox-row"><input type="checkbox" id="node-ipv6-enabled"' + (enabled ? ' checked' : '') + disabled + ' data-prev="' + (enabled ? 'on' : 'off') + '">' +
+    '<label for="node-ipv6-enabled" style="margin:0;font-weight:400">IPv6 开关 <button type="button" class="info-btn" data-info="h188" aria-label="查看说明">!</button><span class="hint" hidden>默认开：有 IPv6 的节点订阅里出 -v6 链接；关掉后只出 v4 链接</span></label></div>';
+}
 function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   const n = d.node || {};
   const bh = d.backend_health || n.backend_health || {};
@@ -1415,9 +1442,10 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     (bh.last_error ? '<div class="kv"><span>最后错误</span><b>' + esc(bh.last_error) + '</b></div>' : '') +
     '<div class="kv"><span>核心版本</span><b>' + esc(coreVer ? 'Xray ' + coreVer : '—') + '</b></div>' +
     '<div class="kv"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
-    // IPv6（v1.4.76，③）：agent 随 60 秒上报带本机全球单播 v6 地址；
-    // 没上报（老 agent 或本机无 v6，如 9929）时整行不出现，不显示“—”。
-    (bh.ipv6 ? '<div class="kv"><span>IPv6</span><b>' + esc(bh.ipv6) + '</b></div>' : '') +
+    // IPv6（v1.4.76，③；v1.4.79 开关＋状态）：agent 随 60 秒上报带本机
+    // 全球单播 v6 地址；没上报（老 agent 或本机无 v6，如 9929）时行
+    // 不再省略，明确显示“本节点机没有ipv6”。
+    ipv6RowHtml(n, bh, linkModeEditable) +
     '<div class="kv"><span>Xray 重启次数</span><b>' + esc(String(bh.xray_restarts == null ? '—' : bh.xray_restarts)) + '</b></div>' +
     sbRow +
     '<div class="kv"><span>CPU／内存</span><b>' + esc(bh.cpu_percent == null ? '—' : String(bh.cpu_percent) + '% ／ ' + String(bh.mem_mb == null ? '—' : bh.mem_mb) + ' MB') + '</b></div>' +
@@ -1463,6 +1491,20 @@ async function openNodeDetailModal(nodeId, nodeName) {
       sel.value = saved;
       toast('节点链接模式已改成「' + linkModeLabel(saved) + '」，下次拉订阅生效', 'ok');
     } catch (err) { sel.value = prev; toast('修改失败：' + err.message, 'err'); }
+  });
+  // v1.4.79：IPv6 开关改 checkbox 立即 PUT，不整页刷新；失败恢复原值。
+  if (m) onIn(m, '#node-ipv6-enabled', 'change', async (e) => {
+    const cb = e.target;
+    const prev = cb.dataset.prev === 'on';
+    const next = cb.checked;
+    if (next === prev) return;
+    try {
+      const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/ipv6-enabled', { method: 'PUT', body: JSON.stringify({ ipv6_enabled: next }) });
+      const saved = !!r.ipv6_enabled;
+      cb.checked = saved;
+      cb.dataset.prev = saved ? 'on' : 'off';
+      toast(saved ? 'IPv6 已打开，下次拉订阅生效' : 'IPv6 已关掉，下次拉订阅不再出 -v6 链接', 'ok');
+    } catch (err) { cb.checked = prev; toast('修改失败：' + err.message, 'err'); }
   });
   // v1.4.46：上游 SOCKS5 代理保存（本地节点才有表单；远程节点共用模板时
   // 不渲染表单，这段 wiring 找不到按钮就什么都不做）。失败弹窗保持打开、
@@ -3201,6 +3243,7 @@ const INFO_NOTES = {
   "h185": {"title": "延迟探测", "body": "后台定时对每个落地做 TCP 连接测延迟：只做 TCP 握手，不发任何应用层数据，不会干扰 TLS / Xray。探测目标是落地地址:落地端口（中转配置里的转发目标），不是中转机本地监听端口，所以能真实反映落地在线与否；任意门模式的落地同样探测。离线时总览卡片标红，并走上面配好的 Telegram 提醒（同一落地离线只提醒一次，持续离线每小时最多一次，恢复后报恢复）；没配 Telegram 就只在面板里标红。延迟只显示毫秒数，不做高低判定，避免误判。", "tut": "monitor"},
   "h186": {"title": "备份", "body": "每次备份都先存本机；开启的目的地（R2/七牛云/更新服务器）开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。", "tut": "backup"},
   "h187": {"title": "订阅网关", "body": "订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。", "tut": "gateway"},
+  "h188": {"title": "IPv6 开关", "body": "这台节点有没有 IPv6 走订阅。默认开：有 IPv6 的节点订阅里会多一条 -v6 链接；关掉后只出 v4 链接，-v6 链接不再出。只影响订阅拼链接，入站本身照样双栈监听，agent 不用动，改完下次拉订阅生效。没 IPv6 的机器开关点不动。行旁的状态每 15 分钟探一次：通＝域名有 AAAA 记录、解析地址与节点上报的一致、握手也通；不通会写明是哪项不过；未检测＝还没探到。", "tut": "nodes"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];

@@ -1211,12 +1211,18 @@ var ipCheckSuffixes = []string{
 // renderClashHeader 渲染 Clash YAML 顶部的 dns / ipv6 / mode / sniffer 段
 // （v1.3.23）。domains 是订阅里实际的节点域名（已去重、已排序），只用来
 // 生成 fake-ip-filter 与 sniffer skip-domain 的条目，不写死任何域名。
-func renderClashHeader(domains []string) string {
+// hasV6（v1.4.79）：订阅里含 v6 节点时两处 ipv6 都写 true（不然 Clash
+// 会禁掉 v6 节点的解析与连接，-v6 链接白给了）；无 v6 节点时保持 false。
+func renderClashHeader(domains []string, hasV6 bool) string {
+	v6 := "false"
+	if hasV6 {
+		v6 = "true"
+	}
 	var b strings.Builder
 	b.WriteString("dns:\n")
 	b.WriteString("  enable: true\n")
 	b.WriteString("  listen: 0.0.0.0:1053\n")
-	b.WriteString("  ipv6: false\n")
+	b.WriteString("  ipv6: " + v6 + "\n")
 	b.WriteString("  enhanced-mode: fake-ip\n")
 	b.WriteString("  fake-ip-range: 198.18.0.1/16\n")
 	b.WriteString("  use-hosts: true\n")
@@ -1245,7 +1251,7 @@ func renderClashHeader(domains []string) string {
 		b.WriteString("    - " + yamlDQ("*."+d) + "\n")
 		b.WriteString("    - " + yamlDQ(d) + "\n")
 	}
-	b.WriteString("ipv6: false\n")
+	b.WriteString("ipv6: " + v6 + "\n")
 	b.WriteString("mode: rule\n")
 	b.WriteString("sniffer:\n")
 	b.WriteString("  enable: true\n")
@@ -1287,6 +1293,16 @@ func renderClashYAML(links []subLink, mode string) string {
 	nodeGroups := map[string][]string{}
 	var nodeOrder []string
 	domainSet := map[string]bool{}
+	// v1.4.79：订阅里含 v6 节点时 Clash 头两处 ipv6 跟随改 true。v6 链
+	// 接名以 -v6-A／-v6-B 结尾（-v6 后缀在 A/B 之前，见
+	// backendInboundV6Link）；按去重前原名判定，免得 "(2)" 后缀干扰。
+	hasV6 := false
+	for _, l := range links {
+		if strings.HasSuffix(l.Name, "-v6-A") || strings.HasSuffix(l.Name, "-v6-B") {
+			hasV6 = true
+			break
+		}
+	}
 	for _, l := range links {
 		kind := ""
 		switch {
@@ -1328,7 +1344,7 @@ func renderClashYAML(links []subLink, mode string) string {
 	}
 	sort.Strings(domains)
 	var b strings.Builder
-	b.WriteString(renderClashHeader(domains))
+	b.WriteString(renderClashHeader(domains, hasV6))
 	b.WriteString("proxies:\n")
 	b.WriteString(proxies.String())
 	var relayNames, directNames []string

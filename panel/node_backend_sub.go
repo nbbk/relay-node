@@ -176,6 +176,10 @@ func backendInboundRelayLink(node BackendNode, in NodeInbound, uuid, relayHost s
 // A/B 之前（…-hy2-443-v6-A，禁止尾巴是 -v6 的名字）；HY2/TUIC 的
 // v6 链接同样带 hop_ports 参数。
 func backendInboundV6Link(node BackendNode, in NodeInbound, uuid, hopPorts string) (subLink, bool) {
+	// v1.4.79：IPv6 开关关掉的节点不出 -v6 链接（只出 v4）。
+	if !node.ipv6Enabled() {
+		return subLink{}, false
+	}
 	if strings.TrimSpace(node.IPv6) == "" {
 		return subLink{}, false
 	}
@@ -349,6 +353,14 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 // proto=="udp" 或 UseUDP；入站 UDP 当且仅当 HY2 或 TUIC，其余全算
 // TCP）。每个入站最多一条 B（多条匹配时取第一条，顺序确定：本地
 // 路由在前，再按远程面板 ID、listen_addr 排序）。
+
+// ipv6Enabled 节点的 IPv6 开关（v1.4.79）：IPv6Enabled 为 nil 或 true
+// 都是开（有 v6 的节点默认出 -v6 链接）；显式 false＝关掉，订阅不
+// 再出这台节点的 -v6 链接。值接收者：backendInboundV6Link 拿的是
+// 节点值拷贝，照样能调。
+func (n BackendNode) ipv6Enabled() bool {
+	return n.IPv6Enabled == nil || *n.IPv6Enabled
+}
 
 // linkModeOf 节点的订阅链接模式：direct／relay／both；空值＝默认 both。
 func linkModeOf(node *BackendNode) string {

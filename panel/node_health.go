@@ -18,6 +18,7 @@ package main
 //    与 TCP 明文（SS／SOCKS／VLESS 明文）没有 TCP TLS 可握手，不探。
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -167,6 +168,30 @@ type tlsProbeNodeResult struct {
 	NodeName  string                  `json:"node_name"`
 	CheckedAt string                  `json:"checked_at"`
 	Inbounds  []tlsProbeInboundResult `json:"inbounds"`
+	// IPv6 v6 探活结果（v1.4.79）：nil＝没探（没上报 v6、或没有可探的
+	// v6 入站）；前端按 nil 显示“未检测”。
+	IPv6 *tlsProbeIPv6Result `json:"ipv6,omitempty"`
+}
+
+// tlsProbeIPv6Check 一条 v6 入站的三项检查结果（v1.4.79）。
+type tlsProbeIPv6Check struct {
+	Tag         string `json:"tag"`
+	Domain      string `json:"domain"`
+	HasAAAA     bool   `json:"has_aaaa"`
+	AddrMatch   bool   `json:"addr_match"`
+	HandshakeOK bool   `json:"handshake_ok"`
+	// Detail 哪项不过（只在不过时填，如“域名没有 AAAA 记录”）。
+	Detail string `json:"detail,omitempty"`
+}
+
+// tlsProbeIPv6Result 一个节点的 v6 探活结果（v1.4.79）。
+// Status：ok＝三项全过；fail＝任一项不过；unchecked＝没探到（不常用，
+// 没探时整个 IPv6 字段为 nil，前端显示“未检测”）。
+type tlsProbeIPv6Result struct {
+	Status    string              `json:"status"`
+	Detail    string              `json:"detail,omitempty"`
+	CheckedAt string              `json:"checked_at"`
+	Checks    []tlsProbeIPv6Check `json:"checks,omitempty"`
 }
 
 // backendTLSStore 最近一次 TLS 探活结果（PANEL_HOME/backend_tls.json）：
@@ -275,6 +300,81 @@ func probeBackendTLSOne(n *BackendNode) *tlsProbeNodeResult {
 	}
 }
 
+// backendIPv6Lookup 查域名 AAAA 记录（包级变量，单测可替换；真机走
+// 系统解析，只取 IPv6 地址）。5 秒超时由调用方 ctx 给。
+var backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
+	return net.DefaultResolver.LookupIP(ctx, "ip6", domain)
+}
+
+// probeBackendIPv6One 对一个节点做一次 IPv6 探活（v1.4.79）：每条启用
+// 且有证书域名的入站查三项——①域名有没有 AAAA 记录；②解析地址与
+// agent 上报的 v6 地址对不对得上；③对上报的 v6 地址做 TLS 握手。
+// 节点没上报 IPv6、或没有可探的 v6 入站时返回 nil（前端显示“未检测”）。
+// 开关关掉的节点照样探（状态照常显示，方便决定要不要打开）；不通只
+// 显示，不发 Telegram（TLS 握手失败的告警逻辑不动）。
+func probeBackendIPv6One(n *BackendNode) *tlsProbeIPv6Result {
+	if n == nil || strings.TrimSpace(n.IPv6) == "" {
+		return nil
+	}
+	reported := net.ParseIP(strings.TrimSpace(n.IPv6))
+	var checks []tlsProbeIPv6Check
+	for _, in := range n.Inbounds {
+		if !in.Enabled || in.Port < 1 || in.Port > 65535 {
+			continue
+		}
+		domain, ok := inboundCertDomain(in)
+		if !ok {
+			continue
+		}
+		c := tlsProbeIPv6Check{Tag: in.InboundTag, Domain: domain}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ips, err := backendIPv6Lookup(ctx, domain)
+		cancel()
+		if err == nil && len(ips) > 0 {
+			c.HasAAAA = true
+		}
+		if c.HasAAAA && reported != nil {
+			for _, ip := range ips {
+				if ip.Equal(reported) {
+					c.AddrMatch = true
+					break
+				}
+			}
+		}
+		if c.HasAAAA && c.AddrMatch {
+			target := net.JoinHostPort(strings.TrimSpace(n.IPv6), fmt.Sprintf("%d", in.Port))
+			if err := backendTLSDial(target, domain); err == nil {
+				c.HandshakeOK = true
+			}
+		}
+		switch {
+		case !c.HasAAAA:
+			c.Detail = "域名没有 AAAA 记录"
+		case !c.AddrMatch:
+			c.Detail = "AAAA 解析地址与节点上报的 IPv6 不一致"
+		case !c.HandshakeOK:
+			c.Detail = "IPv6 握手不通"
+		}
+		checks = append(checks, c)
+	}
+	if len(checks) == 0 {
+		return nil
+	}
+	res := &tlsProbeIPv6Result{
+		Status:    "ok",
+		CheckedAt: time.Now().UTC().Format(time.RFC3339),
+		Checks:    checks,
+	}
+	for _, c := range checks {
+		if c.Detail != "" {
+			res.Status = "fail"
+			res.Detail = c.Tag + "：" + c.Detail
+			break
+		}
+	}
+	return res
+}
+
 // probeBackendTLSRound 一轮 TLS 探活：全部后端节点各探一次，存最近一次
 // 结果，再评估告警。节点本身已离线（agent 失联／Xray 未运行）时不另发
 // TLS 告警（离线告警已覆盖，免得同一故障发两条）；只在节点在线、握手
@@ -290,10 +390,20 @@ func (s *Server) probeBackendTLSRound() {
 	s.nodes.mu.Unlock()
 	var results []*tlsProbeNodeResult
 	for i := range nodes {
-		if r := probeBackendTLSOne(&nodes[i]); r != nil {
-			s.backendTLS.set(fmt.Sprintf("%d", r.NodeID), r)
-			results = append(results, r)
+		r := probeBackendTLSOne(&nodes[i])
+		v6 := probeBackendIPv6One(&nodes[i])
+		if r == nil && v6 == nil {
+			continue
 		}
+		if r == nil {
+			// 只有 v6 探活有结果（如全是 HY2 入站、没有 TCP＋TLS 可探）：
+			// 建一个空壳结果只带 IPv6；evaluateTLSProbeAlerts 只读
+			// Inbounds，空壳不会触发误告警。
+			r = &tlsProbeNodeResult{NodeID: nodes[i].ID, NodeName: nodes[i].Name, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
+		}
+		r.IPv6 = v6
+		s.backendTLS.set(fmt.Sprintf("%d", r.NodeID), r)
+		results = append(results, r)
 	}
 	s.evaluateTLSProbeAlerts(nodes, results, time.Now())
 }
@@ -387,6 +497,8 @@ func (s *Server) backendTLSView(nodeID int64) map[string]any {
 	return map[string]any{
 		"checked_at": r.CheckedAt, "inbounds": len(r.Inbounds),
 		"failed": failed, "ok": failed == 0,
+		// IPv6（v1.4.79）：nil＝没探（前端显示“未检测”）。
+		"ipv6": r.IPv6,
 	}
 }
 
