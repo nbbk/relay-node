@@ -474,6 +474,11 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 				ob["obfs"] = map[string]any{"type": "salamander", "password": obfsPw}
 			}
 		}
+		// v1.4.76，②：链接上带 hop_ports 参数时进 sing-box JSON
+		// （出站字段 hop_ports；不带就不填，旧订阅照常）。
+		if hp := strings.TrimSpace(q.Get("hop_ports")); hp != "" {
+			ob["hop_ports"] = hp
+		}
 		return ob, true
 	case "tuic":
 		// TUIC 链接：tuic://<uuid>:<密码>@<地址>:<端口>?congestion_control=bbr&alpn=h3&sni=<域名>
@@ -491,6 +496,10 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 		switch cc := strings.ToLower(strings.TrimSpace(q.Get("congestion_control"))); cc {
 		case "cubic", "new_reno", "bbr":
 			ob["congestion_control"] = cc
+		}
+		// v1.4.76，②：hop_ports 同 HY2。
+		if hp := strings.TrimSpace(q.Get("hop_ports")); hp != "" {
+			ob["hop_ports"] = hp
 		}
 		return ob, true
 	case "anytls":

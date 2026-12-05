@@ -212,6 +212,11 @@ type PanelConfig struct {
 	// 默认 35、连续次数默认 3。老 config.json 里没有这一节时
 	// applyDefaults 按默认补；改完随配置文档下发，下次拉配置生效。
 	Watchdog WatchdogCfg `json:"watchdog"`
+	// 端口跳跃全局默认段（v1.4.76，②）：HY2/TUIC 客户端连不上 443
+	// 时随机挑段内一个 UDP 端口重连；服务端 agent 按该段建 DNAT 规则。
+	// 空 = 没填过，loadConfig 按 defaultHopPorts 补；入站可单独改
+	// （NodeInbound.HopPorts），空着就用这个全局默认。
+	HopPorts string `json:"hop_ports,omitempty"`
 	Version  string      `json:"version"`
 }
 
@@ -254,6 +259,42 @@ func (c *WatchdogCfg) applyDefaults() {
 // loadConfig 里 applyDefaults 已补过，老配置也是默认值。
 func (s *Server) watchdogSettings() (enabled bool, threshold, consecutive int) {
 	return s.cfg.Watchdog.Enabled, s.cfg.Watchdog.ThresholdPercent, s.cfg.Watchdog.Consecutive
+}
+
+// ---------- 端口跳跃（v1.4.76，②） ----------
+
+// 默认端口跳跃段：20000–30000（②设计定值，见 optimization-plan-20261204.md）。
+const defaultHopPorts = "20000-30000"
+
+// parseHopPorts 解析 "lo-hi" 形式的端口段：起止都要在 1–65535 内、
+// 起 < 止、跨度不超过 10000（②设计约束：段长度 10000 个端口以内）。
+// 返回错误文案，空表示通过。入站校验与全局默认设置接口共用。
+func parseHopPorts(s string) (lo, hi int, errMsg string) {
+	parts := strings.Split(strings.TrimSpace(s), "-")
+	if len(parts) != 2 {
+		return 0, 0, "端口段格式不对：填 起始-结束，如 20000-30000"
+	}
+	lo, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+	hi, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+	if err1 != nil || err2 != nil {
+		return 0, 0, "端口段格式不对：填 起始-结束，如 20000-30000"
+	}
+	if lo < 1 || hi > 65535 || lo >= hi {
+		return 0, 0, "端口段不对：起止都要在 1–65535 内，且起始 < 结束"
+	}
+	if hi-lo > 10000 {
+		return 0, 0, "端口段跨度不能超过 10000 个端口"
+	}
+	return lo, hi, ""
+}
+
+// hopPortsSettings 端口跳跃全局默认生效值（设置页回显、订阅渲染、
+// 配置文档下发共用）：loadConfig 里已补默认，老配置也是默认值。
+func (s *Server) hopPortsSettings() string {
+	if v := strings.TrimSpace(s.cfg.HopPorts); v != "" {
+		return v
+	}
+	return defaultHopPorts
 }
 
 // panelName 面板显示名称：设置里可改，空着（旧配置）默认 CP管理。
@@ -1014,7 +1055,7 @@ func (s *Server) loadConfig() error {
 		if err != nil {
 			return err
 		}
-		s.cfg = PanelConfig{Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg()}
+		s.cfg = PanelConfig{Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg(), HopPorts: defaultHopPorts}
 		if s.env.Port == 0 {
 			s.cfg.Port = 11111
 		}
@@ -1074,6 +1115,10 @@ func (s *Server) loadConfig() error {
 	s.cfg.Backup.applyDefaults()
 	// 旧 config.json 里没有 watchdog 一节时补默认值（1.4.75 之前装的面板）
 	s.cfg.Watchdog.applyDefaults()
+	// 旧 config.json 里没有端口跳跃全局默认时补默认值（1.4.76 之前装的面板）
+	if strings.TrimSpace(s.cfg.HopPorts) == "" {
+		s.cfg.HopPorts = defaultHopPorts
+	}
 	return nil
 }
 

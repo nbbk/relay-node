@@ -299,6 +299,7 @@
               <div id="nodes-ib-ss-pw-wrap"><label for="nodes-ib-ss-password">SS 密码 <span class="hint">留空自动生成：SS 是 16 位随机密码，SS2022 是 base64 密钥</span><button type="button" class="ib-help-btn" data-ib-help="ss-password" aria-label="SS 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-ss-password" placeholder="留空自动生成"></div>
               <div id="nodes-ib-socks-user-wrap"><label for="nodes-ib-socks-username">SOCKS5 用户名<button type="button" class="ib-help-btn" data-ib-help="socks-username" aria-label="SOCKS5 用户名填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-username" placeholder="如 user1"></div>
               <div id="nodes-ib-socks-pw-wrap"><label for="nodes-ib-socks-password">SOCKS5 密码 <span class="hint">留空自动生成 16 位随机密码</span><button type="button" class="ib-help-btn" data-ib-help="socks-password" aria-label="SOCKS5 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-password" placeholder="留空自动生成"></div>
+              <div id="nodes-ib-hop-ports-wrap" style="display:none"><label for="nodes-ib-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 20000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-hop-ports" placeholder="20000-30000" maxlength="13"></div>
               <div><label for="nodes-ib-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-multiplier" type="number" min="0.1" max="100" step="0.1" value="1"></div>
               <div><label for="nodes-ib-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-upstream-mode"><option value="follow" selected>跟随节点（默认）</option><option value="custom">自定义上游</option><option value="direct">直连</option></select></div>
               <div id="nodes-ib-upstream-custom-wrap" style="grid-column:1/-1;display:none"><div class="form-grid">
@@ -358,6 +359,7 @@
         <!-- 节点统计（v1.4.59）：后端节点＋入站，三层——总数 → 每个节点 →
              每个入站明细。三种样式（卡片／表格／图表）右上角切换，默认卡片，
              选择记 localStorage；数据只读节点列表与入站配置，不新加接口。 -->
+        <div class="list-toolbar nodes-toolbar"><input id="node-stats-search" class="list-search" type="search" placeholder="搜索：节点名、地址、入站 tag、协议、端口…" aria-label="搜索节点统计"><span class="muted small">节点卡片与入站明细表分别分页</span></div>
         <div id="nodes-stats-body"><p class="muted">加载中…</p></div>
           </div>
         </div>
@@ -983,7 +985,16 @@
             <p class="small muted">留空＝不升级。填了之后各节点 60 秒内拉到目标版本后自动下载新版、验 SHA、换二进制、重启（只升不降；失败自动回滚旧版）。升级时代理会断 10–30 秒。目标只管登记在本面板上的节点，远程面板的节点去那台面板上设。</p>
             </div>
           </div>
-              <div class="card" id="card-watchdog">
+              <div class="card" id="card-hop-ports">
+          <h3>端口跳跃</h3>
+          <p class="muted">HY2/TUIC 客户端连不上 443 时，随机挑段内一个 UDP 端口重连；服务端 agent 按该段建 DNAT 规则，443 仍是主力、跳跃段只做备用。改完随配置文档下发，各节点 60 秒内拉到后生效，不用重启 agent；入站已单独填段的不受影响（入站表单里单独改）。</p>
+          <div class="form-grid">
+            <div><label for="hp-range">全局默认端口段 <span class="hint">填 起始-结束，如 20000-30000；起止 1–65535、起始 &lt; 结束、跨度不超过 10000 个端口</span></label><input id="hp-range" placeholder="20000-30000" maxlength="13"></div>
+          </div>
+          <div class="btn-row"><button class="btn" id="hp-save">保存</button></div>
+          <p class="muted" id="hp-status"></p>
+        </div>
+        <div class="card" id="card-watchdog">
             <h2>内存看门狗</h2>
             <p class="muted">agent 每 60 秒读 Xray 与 sing-box 两个核心的内存；单个核心超过总内存的设定百分比、连续几次超标，就重启那个核心。正常几十 MB，默认 35% 平时根本触发不了；触发那一刻走该核心的连接会断几秒。改完不用重启 agent，下次拉配置（60 秒内）就生效。</p>
             <label class="small check-inline"><input id="wd-enabled" type="checkbox"> 启用看门狗</label>

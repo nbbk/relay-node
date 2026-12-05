@@ -240,6 +240,18 @@ func validateInbound(in NodeInbound) string {
 	if in.Port < 1 || in.Port > 65535 {
 		return "端口要在 1–65535 之间"
 	}
+	// 端口跳跃段（v1.4.76，②）：只对 HY2/TUIC 入站有效；格式与跨度
+	// 走 parseHopPorts（"lo-hi"、1–65535、起 < 止、跨度 ≤10000）。
+	// 空 = 用面板全局默认，不校验。段内冲突（撞上别的入站端口）由
+	// validateHopPortsConflict 在整表校验里查。
+	if hp := strings.TrimSpace(in.HopPorts); hp != "" {
+		if in.Protocol != "hysteria2" && in.Protocol != "tuic" {
+			return "端口段只对 HY2/TUIC 入站有效"
+		}
+		if _, _, msg := parseHopPorts(hp); msg != "" {
+			return msg
+		}
+	}
 	if l := strings.TrimSpace(in.Listen); l != "" && net.ParseIP(l) == nil {
 		return "监听地址要是合法 IP（如 0.0.0.0）"
 	}
@@ -306,6 +318,37 @@ func validateInboundPortOwners(inbounds []NodeInbound) string {
 	return ""
 }
 
+// validateHopPortsConflict 校验端口跳跃段冲突（v1.4.76，②）：启用的
+// HY2/TUIC 入站的跳跃段里不能含其它已启用入站的端口——客户端随机挑
+// 到段内那个端口会撞到别的入站。只看启用的入站，停用的不占端口；
+// 自己的端口在自己段里不算冲突（DNAT 到自己是空操作）。格式错的段
+// 已由 validateInbound 拦，这里跳过（lo==0）。
+func validateHopPortsConflict(inbounds []NodeInbound) string {
+	for i := range inbounds {
+		in := &inbounds[i]
+		if !in.Enabled || strings.TrimSpace(in.HopPorts) == "" {
+			continue
+		}
+		lo, hi, _ := parseHopPorts(in.HopPorts)
+		if lo == 0 {
+			continue
+		}
+		for j := range inbounds {
+			if i == j {
+				continue
+			}
+			other := &inbounds[j]
+			if !other.Enabled {
+				continue
+			}
+			if other.Port >= lo && other.Port <= hi {
+				return fmt.Sprintf("端口跳跃段冲突：%s 的跳跃段 %s 里含 %s 的端口 %d，客户端随机挑到会撞到别的入站", in.InboundTag, strings.TrimSpace(in.HopPorts), other.InboundTag, other.Port)
+			}
+		}
+	}
+	return ""
+}
+
 // validateInboundList 整表校验：逐条字段校验＋tag 不重复＋端口主人。
 func validateInboundList(inbounds []NodeInbound) string {
 	seen := map[string]bool{}
@@ -318,7 +361,10 @@ func validateInboundList(inbounds []NodeInbound) string {
 			return in.InboundTag + "：" + msg
 		}
 	}
-	return validateInboundPortOwners(inbounds)
+	if msg := validateInboundPortOwners(inbounds); msg != "" {
+		return msg
+	}
+	return validateHopPortsConflict(inbounds)
 }
 
 // ---------- 视图：私钥绝不进管理接口 ----------
@@ -513,7 +559,7 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp("该用户在该节点还没有 UUID：先打开节点用户列表同步一次，再回来复制链接"))
 		return
 	}
-	l, ok := backendInboundLink(*node, *in, uuid)
+	l, ok := backendInboundLink(*node, *in, uuid, s.effectiveHopPorts(*in))
 	if !ok {
 		_, reason := backendInboundLinkable(*in)
 		if reason == "" {

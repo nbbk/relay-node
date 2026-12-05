@@ -72,6 +72,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			en, th, co := s.watchdogSettings()
 			return map[string]any{"enabled": en, "threshold_percent": th, "consecutive": co}
 		}(),
+		// 端口跳跃全局默认（v1.4.76，②）：设置页“端口跳跃”卡片回填用。
+		"hop_ports": s.hopPortsSettings(),
 		// 最新 agent 版本（v1.4.66）：同一卡片里“最新版本”那行回显用；拉不到
 		// 时是 ""，前端显示“拉取失败，点链接查看”，发布页链接常驻在 HTML 里。
 		"latest_agent_version": s.latestAgentVersion(),
@@ -944,6 +946,37 @@ func (s *Server) handleTargetAgentVersionSet(w http.ResponseWriter, r *http.Requ
 	}
 	s.audit(s.currentUser(r), "设置目标 agent 版本", v, "成功", "各节点 60 秒内拉到后自动升级（只升不降，失败自动回滚旧版）")
 	writeJSON(w, 200, okResp(map[string]any{"target_agent_version": v, "msg": "目标 agent 版本已设为 " + v + "，各节点 60 秒内拉到后自动升级"}))
+}
+
+// ---------- 端口跳跃（v1.4.76，②） ----------
+
+// handleHopPortsSet 改端口跳跃全局默认段：HY2/TUIC 客户端连不上 443
+// 时随机挑段内一个 UDP 端口重连。格式走 parseHopPorts（"lo-hi"、
+// 1–65535、起 < 止、跨度 ≤10000）。保存后记审计；改完随配置文档下发
+// （全局默认）与订阅渲染（入站没单独填时用它）生效，各节点下次拉
+// 配置（60 秒内）即生效，不用重启 agent；入站已单独填段的不受影响。
+func (s *Server) handleHopPortsSet(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		HopPorts string `json:"hop_ports"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	hp := strings.TrimSpace(req.HopPorts)
+	if _, _, msg := parseHopPorts(hp); msg != "" {
+		writeJSON(w, 400, errResp(msg))
+		return
+	}
+	old := s.cfg.HopPorts
+	s.cfg.HopPorts = hp
+	if err := s.saveConfig(); err != nil {
+		s.cfg.HopPorts = old
+		writeJSON(w, 500, errResp("保存失败："+err.Error()))
+		return
+	}
+	s.audit(s.currentUser(r), "改端口跳跃全局默认", hp, "成功", "下次拉配置生效，入站已单独填段的不受影响")
+	writeJSON(w, 200, okResp(map[string]any{"hop_ports": hp, "msg": "端口跳跃默认段已保存，下次拉配置生效"}))
 }
 
 // ---------- 内存看门狗（v1.4.75） ----------

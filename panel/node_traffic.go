@@ -107,6 +107,12 @@ type nodeTrafficHealth struct {
 	WatchdogRestartsSingbox int64               `json:"watchdog_restarts_singbox,omitempty"`
 	WatchdogAlert           string              `json:"watchdog_alert,omitempty"`
 	Logs                    map[string][]string `json:"logs,omitempty"`
+	// 本机全球单播 IPv6（v1.4.76，③，agent 0.1.16 上报；omitempty——
+	// 老 agent 不发该字段。面板存为节点 v6 地址（见 BackendNode.IPv6），
+	// 只在有 v6 的节点上出 v6 订阅链接。注意 decodeJSON 全局
+	// DisallowUnknownFields：结构里缺字段会让新 agent 的上报整单 400
+	// （1.4.75 的 6 字段是同款教训）。
+	IPv6 string `json:"ipv6,omitempty"`
 }
 
 type nodeTrafficReport struct {
@@ -301,6 +307,8 @@ func nodeBackendHealthMap(n *BackendNode, now time.Time) map[string]any {
 		"watchdog_restarts_xray": n.HealthWatchdogRestartsXray, "watchdog_restarts_singbox": n.HealthWatchdogRestartsSingbox,
 		"watchdog_alert": n.HealthWatchdogAlert,
 		"logs":           n.HealthLogs, "logs_at": logsAt,
+		// IPv6（v1.4.76，③，agent 0.1.16 上报）：节点详情 v6 状态行读它。
+		"ipv6": n.IPv6,
 	}
 }
 
@@ -426,6 +434,12 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 			}
 			if strings.TrimSpace(h.SingBoxVersion) != "" {
 				node.SingBoxVersion = strings.TrimSpace(h.SingBoxVersion)
+			}
+			// IPv6（v1.4.76，③）：只按非空覆盖（与 AgentVersion 同款口径，
+			// 老 agent 不发该字段时不清空存量；本机无 v6 的 agent 发空串
+			// 也不清空——v6 地址一旦上报过就留着，管理员看详情能对上）。
+			if strings.TrimSpace(h.IPv6) != "" {
+				node.IPv6 = strings.TrimSpace(h.IPv6)
 			}
 			// 看门狗与日志（v1.4.75，agent 0.1.15 上报）：每核心内存、
 			// 看门狗触发的重启次数、每核心最近错误行（无错误行时 agent

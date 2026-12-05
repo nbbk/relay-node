@@ -1415,6 +1415,9 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     (bh.last_error ? '<div class="kv"><span>最后错误</span><b>' + esc(bh.last_error) + '</b></div>' : '') +
     '<div class="kv"><span>核心版本</span><b>' + esc(coreVer ? 'Xray ' + coreVer : '—') + '</b></div>' +
     '<div class="kv"><span>agent 版本</span><b>' + agentVersionCell(n) + '</b></div>' +
+    // IPv6（v1.4.76，③）：agent 随 60 秒上报带本机全球单播 v6 地址；
+    // 没上报（老 agent 或本机无 v6，如 9929）时整行不出现，不显示“—”。
+    (bh.ipv6 ? '<div class="kv"><span>IPv6</span><b>' + esc(bh.ipv6) + '</b></div>' : '') +
     '<div class="kv"><span>Xray 重启次数</span><b>' + esc(String(bh.xray_restarts == null ? '—' : bh.xray_restarts)) + '</b></div>' +
     sbRow +
     '<div class="kv"><span>CPU／内存</span><b>' + esc(bh.cpu_percent == null ? '—' : String(bh.cpu_percent) + '% ／ ' + String(bh.mem_mb == null ? '—' : bh.mem_mb) + ' MB') + '</b></div>' +
@@ -2008,6 +2011,11 @@ function wireNodeIbAddModal(m) {
   const upCustomWrap = $('#nodes-ib-upstream-custom-wrap', m);
   const syncUpstreamCustom = () => { if (upCustomWrap) upCustomWrap.style.display = upModeSel && upModeSel.value === 'custom' ? '' : 'none'; };
   if (upModeSel) { syncUpstreamCustom(); onIn(m, '#nodes-ib-upstream-mode', 'change', syncUpstreamCustom); }
+  // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时显示端口段输入框；
+  // 其他协议填了后端也拦（validateInbound），前端先藏起来。
+  const hopWrap = $('#nodes-ib-hop-ports-wrap', m);
+  const syncHopPorts = () => { const v = $('#nodes-ib-protocol', m); if (hopWrap) hopWrap.style.display = v && (v.value === 'hysteria2' || v.value === 'tuic') ? '' : 'none'; };
+  syncHopPorts();
   if (ssMethodWrap) ssMethodWrap.style.display = 'none';
   if (ssPwWrap) ssPwWrap.style.display = 'none';
   if (socksUserWrap) socksUserWrap.style.display = 'none';
@@ -2029,6 +2037,8 @@ function wireNodeIbAddModal(m) {
     }
     if (v === 'ss2022') $('#nodes-ib-ss-method', m).value = '2022-blake3-aes-128-gcm';
     if (v === 'shadowsocks') $('#nodes-ib-ss-method', m).value = 'aes-256-gcm';
+    // 端口跳跃（v1.4.76，②）：换协议时端口段输入框跟着显隐。
+    syncHopPorts();
     // v1.4.11：提示框还开着时，内容按新协议刷新（端口／SNI／密码等口径会变）。
     ibHelpRefresh();
     // v1.4.12：换协议时证书置灰跟着刷新（TLS 协议没证书选不了）。
@@ -2079,6 +2089,9 @@ function wireNodeIbAddModal(m) {
     const multAdd = parseTrafficMultiplier($('#nodes-ib-multiplier', m));
     if (multAdd == null) return;
     body.multiplier = multAdd;
+    // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时提交；留空 = 用全局默认。
+    const hpAdd = ($('#nodes-ib-hop-ports', m) || {}).value;
+    if (hpAdd && hpAdd.trim()) body.hop_ports = hpAdd.trim();
     const upModeAdd = upModeSel ? upModeSel.value : 'follow';
     body.upstream_mode = upModeAdd;
     if (upModeAdd === 'custom') {
@@ -2183,6 +2196,9 @@ function renderNodeInbounds(inbounds) {
       // v1.4.47：流量倍率不是 1 时标出来（跟落地卡片同款写法）；入站倍率
       // 现在真正生效：计费按 入站倍率 × 节点倍率 × 中转倍率 三层相乘。
       (inb.multiplier && inb.multiplier !== 1 ? '<div class="kv"><span>流量倍率</span><b>×' + esc(String(inb.multiplier)) + '</b></div>' : '') +
+      // 端口跳跃（v1.4.76，②）：HY2/TUIC 入站单独填了段才显示；没填
+      // 用全局默认，卡片上不写（订阅链接里照常带全局默认段）。
+      ((inb.protocol === 'hysteria2' || inb.protocol === 'tuic') && inb.hop_ports ? '<div class="kv"><span>端口跳跃段</span><b>' + esc(inb.hop_ports) + '</b></div>' : '') +
       // v1.4.51：SOCKS5上游出口按入站上游三档显示（跟随节点／自定义地址／直连）；
       // 跟随节点且节点没配上游时是直连（未配上游）；老数据没 mode 时按旧开关兜底。
       // v1.4.62：中转行——有匹配的中转路由（目标是这台节点、协议匹配、
@@ -2389,6 +2405,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
+    '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 20000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="20000-30000" maxlength="13"></div>' +
     '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
@@ -2427,6 +2444,8 @@ function openInboundEditModal(inb) {
     show('#nodes-ib-edit-reality-dest-wrap', rl);
     show('#nodes-ib-edit-reality-sn-wrap', rl);
     show('#nodes-ib-edit-reality-fp-wrap', rl);
+    // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时显示端口段输入框。
+    show('#nodes-ib-edit-hop-ports-wrap', v === 'hysteria2' || v === 'tuic');
     if (v === 'ss2022' && $('#nodes-ib-edit-ss-method', m).value.indexOf('2022-') !== 0) $('#nodes-ib-edit-ss-method', m).value = '2022-blake3-aes-128-gcm';
     if (v === 'shadowsocks' && $('#nodes-ib-edit-ss-method', m).value.indexOf('2022-') === 0) $('#nodes-ib-edit-ss-method', m).value = 'aes-256-gcm';
   };
@@ -2467,6 +2486,9 @@ function openInboundEditModal(inb) {
     const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true' };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
+    // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时提交；留空 = 用全局默认。
+    const hpEdit = (($('#nodes-ib-edit-hop-ports', m) || {}).value || '').trim();
+    if (hpEdit) body.hop_ports = hpEdit;
     // v1.4.51：SOCKS5上游出口三档始终提交；选自定义时地址／端口必填，
     // 用户名／密码留空＝不改（换地址后留空＝新上游没配这项）。
     const upModeEdit = $('#nodes-ib-edit-upstream-mode', m).value;
@@ -3819,6 +3841,10 @@ function initNodesTabs() {
     const btn = document.getElementById('nodes-tab-' + NODES_TABS[idx]);
     if (btn) btn.focus();
   });
+  // 节点统计搜索（v1.4.76）：搜索框在静态 toolbar 里（只绑一次，见
+  // wireListSearch 的 dataset.wired 防重绑）；输入即过滤并回第 1 页，
+  // 只重渲染统计卡片、不重拉数据，搜索框焦点不丢。
+  wireListSearch('#node-stats-search', (q) => { nodeStatsSearch = q; nodeStatsPage = 1; nodeStatsDetailPage = 1; renderNodeStats(); });
 }
 /* ---------- 节点页“节点统计”子选项卡（v1.4.59） ---------- */
 // 三层：总数（后端节点 N 个、入站 M 个）→ 每个节点（入站数、按协议分解）
@@ -3830,6 +3856,12 @@ function initNodesTabs() {
 // 各的 localStorage 键）；标签口径分清：这里数的是后端节点，集中管理
 // 那处只数中转／落地节点。
 let nodeStatsData = null; // {nodes:[{id,name,address,inbounds:[]}]}，null＝还没拉到
+// 节点统计搜索与分页状态（v1.4.76）：搜索框在静态 toolbar 里（index.html，
+// 不随卡片重渲染，焦点不丢）；节点层与明细表层各一套页码；切换样式
+// 重渲染时页码保留，切回选项卡重拉（loadNodeStats）时页码回 1。
+let nodeStatsSearch = '';
+let nodeStatsPage = 1;
+let nodeStatsDetailPage = 1;
 function nodeStatsProtoGroup(inb) {
   switch (inb.protocol) {
     case 'vless': return 'VLESS';
@@ -3934,19 +3966,50 @@ function renderNodeStats() {
     box.innerHTML = '<div class="card"><div class="empty">还没有后端节点。上面填名字与地址，生成入网令牌后去新落地机上跑安装命令。</div></div>';
     return;
   }
-  const sum = nodeStatsSummarize(s.nodes);
+  // 搜索（v1.4.76）：按节点名／地址／入站 tag／协议／端口过滤；搜到的
+  // 节点整组保留（含它全部入站），明细表只留匹配的行。汇总 tile 与
+  // donut 按过滤后的结果算（不是全量）。
+  const q = (nodeStatsSearch || '').trim().toLowerCase();
+  let nodes = s.nodes;
+  if (q) {
+    nodes = s.nodes.filter((n) => {
+      if ((n.name || '').toLowerCase().includes(q) || (n.address || '').toLowerCase().includes(q)) return true;
+      return (n.inbounds || []).some((ib) => (ib.inbound_tag || '').toLowerCase().includes(q) ||
+        (ibProtocolLabel(ib) || '').toLowerCase().includes(q) || String(ib.port == null ? '' : ib.port).includes(q));
+    });
+  }
+  const sum = nodeStatsSummarize(nodes);
+  if (!sum.nodeCount) {
+    box.innerHTML = '<div class="card"><div class="empty">没有匹配的节点或入站，换个关键词试试。</div></div>';
+    return;
+  }
+  // 节点层分页（v1.4.76）：三视图共用；汇总 tile 与 donut 不分页
+  // （只切每节点那一层：卡片视图的节点卡片、表格视图的节点行、
+  // 图表视图的节点条）。每页条数走全站共用的 storedPageSize（默认 20）。
+  const pgNodes = paginate(sum.perNode, nodeStatsPage);
+  const pageSum = Object.assign({}, sum, { perNode: pgNodes.slice });
   const view = loadStatsView(NODES_STATS_VIEW_KEY);
-  const body = view === 'table' ? nodeStatsTableHtml(sum) : view === 'chart' ? nodeStatsChartHtml(sum) : nodeStatsTilesHtml(sum);
+  const body = view === 'table' ? nodeStatsTableHtml(pageSum) : view === 'chart' ? nodeStatsChartHtml(pageSum) : nodeStatsTilesHtml(pageSum);
+  // 入站明细表分页（v1.4.76）：与节点层各一套页码（命名空间不同）。
+  const pgDetail = paginate(sum.detail, nodeStatsDetailPage);
+  const detailSum = Object.assign({}, sum, { detail: pgDetail.slice });
   box.innerHTML = '<div class="card" style="margin-bottom:12px"><div class="stats-head"><div><h3>节点统计</h3>' +
     '<p class="muted small" style="margin:2px 0 0">后端节点与入站 · 只计数，不标在线／离线</p></div>' +
     statsSwitcherHtml(NODES_STATS_VIEW_KEY, view) + '</div>' + body +
-    nodeStatsDetailTableHtml(sum) +
+    pagerHtml(sum.perNode.length, pgNodes.cur, pgNodes.totalPages, 'nodestats') +
+    nodeStatsDetailTableHtml(detailSum) +
+    pagerHtml(sum.detail.length, pgDetail.cur, pgDetail.totalPages, 'nodestatsdetail') +
     '<p class="small muted" style="margin:12px 0 0">数字跟着节点与入站走，增删改后切回这个选项卡就刷新。</p></div>';
   wireStatsSwitcher(box, () => renderNodeStats());
+  wirePager(box, 'nodestats', pgNodes.cur, pgNodes.totalPages, (p) => { nodeStatsPage = p; renderNodeStats(); });
+  wirePager(box, 'nodestatsdetail', pgDetail.cur, pgDetail.totalPages, (p) => { nodeStatsDetailPage = p; renderNodeStats(); });
 }
 async function loadNodeStats() {
   const box = $('#nodes-stats-body');
   if (!box) return;
+  // v1.4.76：重拉时页码回 1（数据变了，旧页码可能越界；paginate 会钳制，
+  // 但搜索后切回也应从头看）。
+  nodeStatsPage = 1; nodeStatsDetailPage = 1;
   if (!nodesCache.length) {
     nodeStatsData = { nodes: [] };
     renderNodeStats();
@@ -4859,6 +4922,9 @@ async function loadSettingsPage(opts) {
     const wdc = $('#wd-consecutive');
     if (wdc) wdc.value = wd.consecutive || 3;
     syncWatchdogInputs();
+    // 端口跳跃（v1.4.76，②）：全局默认段回填（没填过 = 20000-30000）。
+    const hpr = $('#hp-range');
+    if (hpr) hpr.value = st.hop_ports || '20000-30000';
   } catch (e) { toast('设置加载失败：' + e.message, 'err'); }
   // v1.4.36（P2-7）：7 个列表只在进设置页时全量拉一次；保存路径走
   // reloadSettingsForm()（opts.lists === false），只重填设置表单、不重拉列表，
@@ -5166,6 +5232,14 @@ async function waitAndJumpHTTPS(enable) {
     '<p><a href="' + esc(target) + '" target="_blank" rel="noopener">' + esc(target) + '</a></p></div>' +
     '<div class="btn-row"><button class="btn" id="https-jump-ok" type="button">知道了</button></div>');
   onIn(m, '#https-jump-ok', 'click', () => closeModal());
+}
+// 内存看门狗（v1.4.75，1.4.76 提顶层）：开关切一次就联动置灰数字框
+// （值保留）。必须放顶层——loadSettingsPage 在回填后直接调它；
+// 1.4.75 时它定义在 initSettings() 内层，loadSettingsPage 够不着，
+// 进设置页弹红条“Can't find variable: syncWatchdogInputs”（真机确认）。
+function syncWatchdogInputs() {
+  const off = !(($('#wd-enabled') || {}).checked);
+  ['#wd-threshold', '#wd-consecutive'].forEach((sel) => { const el = $(sel); if (el) el.disabled = off; });
 }
 function initSettings() {
   initSettingsTabs(); // v1.3.12：选项卡栏绑定 + 恢复上次选项卡
@@ -5487,10 +5561,7 @@ function initSettings() {
   });
   // 内存看门狗（v1.4.75）：开关切一次就联动置灰数字框（值保留）；
   // 保存走新端点，越界（阈值 10–90 外、次数 1–10 外）后端回 400。
-  function syncWatchdogInputs() {
-    const off = !(($('#wd-enabled') || {}).checked);
-    ['#wd-threshold', '#wd-consecutive'].forEach((sel) => { const el = $(sel); if (el) el.disabled = off; });
-  }
+  // syncWatchdogInputs 在顶层（见 initSettings 上方），别再挪回内层。
   on('#wd-enabled', 'change', () => { syncWatchdogInputs(); });
   on('#wd-save', 'click', async () => {
     const st2 = $('#wd-status');
@@ -5499,6 +5570,22 @@ function initSettings() {
         enabled: !!($('#wd-enabled') || {}).checked,
         threshold_percent: parseInt(($('#wd-threshold').value || '35'), 10),
         consecutive: parseInt(($('#wd-consecutive').value || '3'), 10),
+      });
+      if (st2) st2.textContent = r.msg || '已保存';
+      toast(r.msg || '已保存', 'ok');
+      await reloadSettingsForm();
+    } catch (err) {
+      if (st2) st2.textContent = '保存失败：' + err.message;
+      toast('保存失败：' + err.message, 'err');
+    }
+  });
+  // 端口跳跃（v1.4.76，②）：全局默认段保存；格式不对（不是 起始-结束、
+  // 越界、跨度 >10000）后端回 400，文案直接显示。
+  on('#hp-save', 'click', async () => {
+    const st2 = $('#hp-status');
+    try {
+      const r = await apiPost('/api/v1/settings/hop-ports', {
+        hop_ports: (($('#hp-range') || {}).value || '').trim(),
       });
       if (st2) st2.textContent = r.msg || '已保存';
       toast(r.msg || '已保存', 'ok');

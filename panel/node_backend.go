@@ -59,6 +59,12 @@ type BackendNode struct {
 	AgentVersion   string        `json:"agent_version"`
 	XrayVersion    string        `json:"xray_version"`
 	SingBoxVersion string        `json:"singbox_version"`
+	// IPv6 本机全球单播 IPv6 地址（v1.4.76，③，agent 0.1.16 随 60 秒
+	// 上报带上来；空 = 没上报（老 agent 或本机无 v6）。只在有 v6 的
+	// 节点上出 v6 订阅链接、只对这类节点下发监听 "::"；9929 无 v6，
+	// 该字段恒为空。只按非空覆盖（与 AgentVersion 同款口径：老 agent
+	// 不发该字段时不清空存量）。
+	IPv6           string        `json:"ipv6,omitempty"`
 	LastSeen       int64         `json:"last_seen"` // unix 秒，0＝从没拉过配置
 	ConfigVersion  int64         `json:"config_version"`
 	Inbounds       []NodeInbound `json:"inbounds,omitempty"` // §4.3，切片 1 恒为空
@@ -148,6 +154,10 @@ type NodeInbound struct {
 	// Listen 监听地址（变量原则 2026-11-23：随部署变化的值走配置，不写
 	// 死；空或 0.0.0.0 = 监听全部网卡，多 IP 机器可填指定 IP）。
 	Listen             string  `json:"listen,omitempty"`
+	// HopPorts 端口跳跃段（v1.4.76，②）：HY2/TUIC 入站专用，"lo-hi"
+	// 形式（如 "20000-30000"）；空 = 用面板全局默认（PanelConfig.HopPorts）。
+	// agent 按该段建 DNAT 规则；订阅链接里以下发为主（hop_ports 参数）。
+	HopPorts           string  `json:"hop_ports,omitempty"`
 	SNI                string  `json:"sni"`
 	Domain             string  `json:"domain"`
 	RealityPrivateKey  string  `json:"reality_private_key,omitempty"`
@@ -658,6 +668,9 @@ type nodeBackendConfigDoc struct {
 	WatchdogEnabled          *bool `json:"watchdog_enabled,omitempty"`
 	WatchdogThresholdPercent *int  `json:"watchdog_threshold_percent,omitempty"`
 	WatchdogConsecutive       *int  `json:"watchdog_consecutive,omitempty"`
+	// 端口跳跃全局默认段（v1.4.76，②）：指针＋omitempty；面板恒下发，
+	// 入站没单独填 HopPorts 时 agent 用这个；老 agent 不认直接忽略。
+	HopPorts *string `json:"hop_ports,omitempty"`
 }
 
 // configETag 配置文档的强 ETag：版本＋内容哈希。
@@ -707,6 +720,17 @@ func (n *nodeBackendStore) configDocOf(node *BackendNode, users []NodeConfigUser
 	// mode==follow，供老 agent 0.1.12 按旧口径读。
 	for i := range out {
 		normalizeUpstreamMode(&out[i])
+	}
+	// v1.4.76，③：有 IPv6 的节点，监听默认走双栈 "::"（Xray 与 sing-box
+	// 共用 inboundListen，空值默认 "0.0.0.0" 只绑 v4；"::" 下发后 agent
+	// 侧绑双栈，逐台验 v4 映射仍通）。只动没显式填过的（空或 0.0.0.0），
+	// 管理员手填了指定 IP 的不动；无 v6 的节点（9929）原样不动。
+	if strings.TrimSpace(node.IPv6) != "" {
+		for i := range out {
+			if l := strings.TrimSpace(out[i].Listen); l == "" || l == "0.0.0.0" {
+				out[i].Listen = "::"
+			}
+		}
 	}
 	now := time.Now()
 	certs := []nodeCertDoc{}
@@ -1406,6 +1430,13 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 	doc.WatchdogEnabled = &wdEnabled
 	doc.WatchdogThresholdPercent = &wdThreshold
 	doc.WatchdogConsecutive = &wdConsecutive
+	// v1.4.76，②：端口跳跃全局默认段随配置文档下发；同样填在算 ETag
+	// 之前，改完 ETag 就变，agent 下次拉取必回 200 而不是 304。恒下发
+	// （老 agent 不认直接忽略）。手拼响应 map 里也要加这个键（1.4.53
+	// 漏发 upstream 的同款坑，两处必须一起改）。入站级覆盖在
+	// Inbounds 数组里每条入站的 hop_ports 字段上。
+	hp := s.hopPortsSettings()
+	doc.HopPorts = &hp
 	etag := configETag(doc)
 	// 拉配置即心跳：更新最后在线时间与 agent 版本（请求头带的）。
 	node.LastSeen = time.Now().Unix()
@@ -1428,5 +1459,7 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 		"upstream": doc.Upstream, "agent_upgrade": doc.AgentUpgrade,
 		// v1.4.75：看门狗三个字段同样必须进响应体（同款坑）。
 		"watchdog_enabled": doc.WatchdogEnabled, "watchdog_threshold_percent": doc.WatchdogThresholdPercent, "watchdog_consecutive": doc.WatchdogConsecutive,
+		// v1.4.76，②：端口跳跃全局默认段同样必须进响应体（同款坑）。
+		"hop_ports": doc.HopPorts,
 	}))
 }

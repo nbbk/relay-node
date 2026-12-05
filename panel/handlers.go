@@ -137,6 +137,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/settings/relay-multiplier", s.requireAuth(s.handleRelayMultiplierSet))
 	// 内存看门狗（v1.4.75）
 	mux.HandleFunc("POST /api/v1/settings/watchdog", s.requireAuth(s.handleWatchdogSet))
+	// 端口跳跃全局默认（v1.4.76，②）
+	mux.HandleFunc("POST /api/v1/settings/hop-ports", s.requireAuth(s.handleHopPortsSet))
 	mux.HandleFunc("POST /api/v1/settings/ip-whitelist", s.requireAuth(s.handleIPWhitelist))
 	mux.HandleFunc("POST /api/v1/settings/https", s.requireAuth(s.handleHTTPS))
 	mux.HandleFunc("POST /api/v1/settings/cloudflare", s.requireAuth(s.handleCloudflare))

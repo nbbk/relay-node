@@ -30,7 +30,7 @@ import (
 )
 
 func TestVersion1423(t *testing.T) {
-	if Version != "1.4.75" {
+	if Version != "1.4.76" {
 		t.Fatalf("Version 应为 1.4.33，实际 %q", Version)
 	}
 }
@@ -41,8 +41,8 @@ const (
 	// 32 字节全 0 密钥的 base64（SS2022 密码，2022-blake3-aes-256-gcm 要 32 字节）。
 	contract1423SS2022Password = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	contract1423VLESS_TLS      = "vless://11111111-2222-3333-4444-555555555555@203.0.113.1:8444?encryption=none&security=tls&sni=example.com&type=tcp#example-node-tls-8444-A"
-	contract1423HY2            = "hysteria2://11111111-2222-3333-4444-555555555555@203.0.113.1:443?sni=example.com&alpn=h3#example-node-hy2-443-A"
-	contract1423TUIC           = "tuic://11111111-2222-3333-4444-555555555555:11111111-2222-3333-4444-555555555555@203.0.113.1:4443?congestion_control=bbr&alpn=h3&sni=example.com#example-node-tuic-4443-A"
+	contract1423HY2            = "hysteria2://11111111-2222-3333-4444-555555555555@203.0.113.1:443?sni=example.com&alpn=h3&hop_ports=20000-30000#example-node-hy2-443-A"
+	contract1423TUIC           = "tuic://11111111-2222-3333-4444-555555555555:11111111-2222-3333-4444-555555555555@203.0.113.1:4443?congestion_control=bbr&alpn=h3&sni=example.com&hop_ports=20000-30000#example-node-tuic-4443-A"
 	contract1423SS             = "ss://YWVzLTI1Ni1nY206c2VjcmV0@203.0.113.1:8388#example-node-ss-8388-A"
 	contract1423SS2022         = "ss://MjAyMi1ibGFrZTMtYWVzLTI1Ni1nY206QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQT0@203.0.113.1:8389#example-node-ss2022-8389-A"
 	contract1423Trojan         = "trojan://11111111-2222-3333-4444-555555555555@203.0.113.1:8443?security=tls&sni=example.com&type=tcp#example-node-trojan-8443-A"

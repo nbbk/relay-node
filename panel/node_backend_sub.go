@@ -144,12 +144,14 @@ func backendInboundLinkable(in NodeInbound) (bool, string) {
 // backendInboundLink 把一条后端入站渲染成一条直连订阅链接（v1.4.20，
 // 切片 10；v1.4.23 补全到八种协议；v1.4.25：名字带 -A 后缀，见
 // backendInboundLinkHost）。单条链接接口也走这里（直连不变）。
-func backendInboundLink(node BackendNode, in NodeInbound, uuid string) (subLink, bool) {
+// hopPorts 是生效的端口跳跃段（入站单独填的或面板全局默认，调用方
+// 已按 effectiveHopPorts 算好；空 = 不下发该参数）。
+func backendInboundLink(node BackendNode, in NodeInbound, uuid, hopPorts string) (subLink, bool) {
 	if strings.TrimSpace(node.Address) == "" {
 		return subLink{}, false
 	}
 	host := net.JoinHostPort(strings.TrimSpace(node.Address), strconv.Itoa(in.Port))
-	return backendInboundLinkHost(node, in, uuid, host, "-A")
+	return backendInboundLinkHost(node, in, uuid, host, "-A", hopPorts)
 }
 
 // backendInboundRelayLink 把一条后端入站渲染成一条中转订阅链接
@@ -161,7 +163,37 @@ func backendInboundRelayLink(node BackendNode, in NodeInbound, uuid, relayHost s
 		return subLink{}, false
 	}
 	host := net.JoinHostPort(strings.TrimSpace(relayHost), strconv.Itoa(relayPort))
-	return backendInboundLinkHost(node, in, uuid, host, "-B")
+	// 中转链接不带 hop_ports：跳跃段的 DNAT 建在落地节点上，中转机
+	// （realm 单监听端口转发）没法跟着跳，B 链接只走 443 主力。
+	return backendInboundLinkHost(node, in, uuid, host, "-B", "")
+}
+
+// backendInboundV6Link 直连 v6 孪生链接（v1.4.76，③）：只出直连 v6，
+// 中转 v6 不碰。条件：节点上报过 IPv6（node.IPv6 非空）且入站有证书
+// 域名（inboundCertDomain：Domain，没有就用 SNI；REALITY 的 SNI 是
+// 伪装目标、不进证书域名，SS/SOCKS5 也没有——这类入站不出 v6 链接）。
+// host 用域名（域名＋AAAA 路线，不用字面量 IPv6）；名字后缀 -v6 放
+// A/B 之前（…-hy2-443-v6-A，禁止尾巴是 -v6 的名字）；HY2/TUIC 的
+// v6 链接同样带 hop_ports 参数。
+func backendInboundV6Link(node BackendNode, in NodeInbound, uuid, hopPorts string) (subLink, bool) {
+	if strings.TrimSpace(node.IPv6) == "" {
+		return subLink{}, false
+	}
+	domain, ok := inboundCertDomain(in)
+	if !ok {
+		return subLink{}, false
+	}
+	host := net.JoinHostPort(strings.TrimSpace(domain), strconv.Itoa(in.Port))
+	return backendInboundLinkHost(node, in, uuid, host, "-v6-A", hopPorts)
+}
+
+// effectiveHopPorts 一条入站生效的端口跳跃段（v1.4.76，②）：入站
+// 单独填了就用入站的，空着用面板全局默认。
+func (s *Server) effectiveHopPorts(in NodeInbound) string {
+	if hp := strings.TrimSpace(in.HopPorts); hp != "" {
+		return hp
+	}
+	return s.hopPortsSettings()
 }
 
 // backendInboundLinkHost 直连／中转共用的链接 builder（v1.4.25）：
@@ -187,7 +219,7 @@ func backendInboundRelayLink(node BackendNode, in NodeInbound, uuid, relayHost s
 //     本身就是带+/=的 base64；不要带任何 query 参数）。
 //   - Trojan：trojan://<uuid>@<host>:<port>?security=tls&sni=<sni>&type=tcp#<名>-<tag>-A
 //     （密码＝UUID；必须带 security=tls 和 type=tcp，理由同 VLESS-TLS）。
-func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix string) (subLink, bool) {
+func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix, hopPorts string) (subLink, bool) {
 	if strings.TrimSpace(in.InboundTag) == "" {
 		return subLink{}, false
 	}
@@ -250,18 +282,26 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "hysteria2":
 		// HY2（v1.4.23）：密码＝UUID；sni 是入站域名；alpn=h3 写死。
+		// v1.4.76，②：hop_ports 参数（生效段，调用方已算好；空就不带）。
 		sni := strings.TrimSpace(in.SNI)
 		// sni 非空已由 backendInboundLinkable 保证。
 		u := url.URL{Scheme: "hysteria2", User: url.User(uuid), Host: host, Fragment: display}
 		u.RawQuery = "sni=" + url.QueryEscape(sni) + "&alpn=h3"
+		if hp := strings.TrimSpace(hopPorts); hp != "" {
+			u.RawQuery += "&hop_ports=" + url.QueryEscape(hp)
+		}
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "tuic":
 		// TUIC（v1.4.23）：uuid 与 password 都是用户 UUID；sni 是入站
 		// 域名；congestion_control=bbr 与 alpn=h3 写死。
+		// v1.4.76，②：hop_ports 参数同 HY2。
 		sni := strings.TrimSpace(in.SNI)
 		// sni 非空已由 backendInboundLinkable 保证。
 		u := url.URL{Scheme: "tuic", User: url.UserPassword(uuid, uuid), Host: host, Fragment: display}
 		u.RawQuery = "congestion_control=bbr&alpn=h3&sni=" + url.QueryEscape(sni)
+		if hp := strings.TrimSpace(hopPorts); hp != "" {
+			u.RawQuery += "&hop_ports=" + url.QueryEscape(hp)
+		}
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "shadowsocks":
 		// SS／SS2022（v1.4.23）：SIP002 形式，整体 base64url 编码
@@ -680,8 +720,14 @@ func (s *Server) backendNodeLinks(node BackendNode, uuid string, allowed []strin
 			}
 		}
 		if mode != "relay" {
-			if l, ok := backendInboundLink(node, in, uuid); ok {
+			hp := s.effectiveHopPorts(in)
+			if l, ok := backendInboundLink(node, in, uuid, hp); ok {
 				out = append(out, l)
+				// v1.4.76，③：直连 v6 孪生链接（只出直连 v6，中转 v6 不碰；
+				// 没上报 IPv6 或入站没证书域名时不出，见 backendInboundV6Link）。
+				if vl, ok := backendInboundV6Link(node, in, uuid, hp); ok {
+					out = append(out, vl)
+				}
 			}
 		}
 		if mode != "direct" {

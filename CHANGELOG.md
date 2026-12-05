@@ -2,6 +2,16 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.76 更新
+
+- 端口跳跃面板侧（②，用户 2026-12-04 拍板）：HY2/TUIC 客户端连不上 443 时随机挑段内一个 UDP 端口重连，443 仍是主力、跳跃段只做备用。入站模型加 `hop_ports` 字段（字符串，如 `"20000-30000"`），面板全局默认 20000-30000（设置页 → 系统选项卡加“端口跳跃”卡，改完随配置文档下发，各节点 60 秒内拉到后生效；入站可单独改，空着用全局默认）；校验：格式 `起-止`、1–65535、起 < 止、跨度不超过 10000 个端口、只对 HY2/TUIC 入站有效、段内不能含本节点其他已启用入站的端口；订阅渲染：链接查询参数 `hop_ports` 下发为主（只下发在直连 -A 链接上，中转 -B 链接不带），订阅 JSON（sing-box 出站）里 HY2/TUIC 出站同样带一份 `hop_ports`。配置文档下发走 1.4.75 看门狗字段的路子（结构字段＋手拼响应 map 两处一起加，改完 ETag 就变）。agent 侧消费同一字段建 DNAT 规则（agent 0.1.16 做，字段名 `hop_ports` 一字不差）。
+- IPv6 入站面板侧（③，用户 2026-12-04 拍板）：节点模型加 `ipv6` 字段（agent 0.1.16 随 60 秒上报带本机全球单播 IPv6，面板只按非空覆盖、老 agent 不发时不清空）；订阅多给一条 v6 链接（只出直连 v6，中转 v6 不碰；名字后缀 `-v6` 放 A/B 之前，如 `…-hy2-443-v6-A`；只在节点上报过 IPv6 且入站有证书域名时出——HY2/TUIC/Trojan/AnyTLS/VLESS-TLS 用 Domain、没有就用 SNI，REALITY 的 SNI 是伪装目标、SS/SOCKS5 没有证书域名，这类入站不出 v6 链接；v6 链接用入站的 domain 走域名＋AAAA 路线，9929 没有 IPv6、不出 v6 链接）；入站监听下发 `Listen "::"`（双栈，只动有 v6 且没显式填过监听地址的入站，管理员手填了指定 IP 的不动、无 v6 的节点原样不动）；节点详情弹窗上报健康区显示 IPv6 行（没上报时整行不出现）。上线前给节点域名加 AAAA 记录（hy2ceshi.930327.xyz → 美国01 的 v6、hy2test.930327.xyz → 测试机的 v6；9929dv.930327.xyz 不加，9929 无 v6）。
+- 修 1.4.75 的 syncWatchdogInputs 作用域 bug（真机确认：进设置页弹红条“Can't find variable: syncWatchdogInputs”）：该函数 1.4.75 时定义在 `initSettings()` 内层，`loadSettingsPage` 回填后调它时够不着。本版把它提到顶层作用域，进设置页不再弹红条，看门狗卡置灰联动在加载时就跑。
+- 节点统计分页／跳页／搜索（用户 2026-12-05 追加）：只动节点统计子选项卡（v1.4.59 就有的第四个选项卡），不新建选项卡、不改节点后端、不动 Go 代码。复用后端节点列表那套 `pagerHtml`／`wirePager`／`wireListSearch`：搜索框在静态 toolbar 里（搜节点名、地址、入站 tag、协议、端口，不随卡片重渲染、焦点不丢），节点卡片与入站明细表各一套分页＋跳页（每页条数走全站共用的 storedPageSize，默认 20）；汇总 tile 与 donut 不分页；切换卡片／表格／图表样式时页码保留，切回选项卡重拉时页码回 1。
+- TUTORIAL 旧残留：节点详情弹窗一段写着“面板没有 agent 自更新功能，升 agent 是 SSH 手动换二进制”，与 §2.12（1.4.53 起 agent 一键升级）矛盾，已改掉。
+- 测试：新增 Go panel_1476_test.go（版本四件套：TestVersion1476＋TestChangelog1476＋TestTutorialVersion1476＋TestVersionAssertions1476＋端口段校验：格式／越界／跨度／非 HY2/TUIC 拒收／段内撞端口＋订阅渲染：HY2/TUIC 直连链接带 hop_ports／中转链接不带／入站覆盖全局默认／v6 链接命名 -v6-A 且无 v6 不出／REALITY 与 SS 不出 v6／sing-box JSON 带 hop_ports＋配置文档下发：全局 hop_ports 两处＋有 v6 节点监听 "::"＋无 v6 节点不动＋ipv6 上报落盘＋设置端点：越界 400／保存成功记审计／老配置缺失默认 20000-30000）；jsdom test-1476.js（新文件，见下）；沙箱重渲染 render-1476-verify.py（390px 两模式逐页＋1280px 桌面回归，端口跳跃卡、设置页无红条、节点统计搜索与分页、节点详情 IPv6 行断言，公告 mock 2 条）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 0.1.16 与本版配对（`ipv6` 上报＋DNAT 建规则），面板先升、agent 后升，升面板期间老 agent 照常跑（不认的新字段直接忽略）。升完真机验：设置页“端口跳跃”卡回填 20000-30000、进设置页不再弹红条；HY2 订阅链接带 `hop_ports=20000-30000`、sing-box JSON 出站有 `hop_ports`；美国01 与测试机的 HY2 订阅多一条 `-v6-A` 链接、9929 没有；节点详情能看到美国01／测试机的 IPv6 行、9929 没有；节点统计搜“hy2”只剩 HY2 入站、翻页与跳页正常。
+
 ### v1.4.75 更新
 
 - 修 0.1.15 流量上报全被 400 拒掉（线上故障，2026-12-05 00:02 自升级后发现）：面板 `decodeJSON` 全局 `DisallowUnknownFields`，而 `nodeTrafficHealth` 只有 11 个字段、缺 0.1.15 新增的 6 个（`xray_mem_mb`／`singbox_mem_mb`／`watchdog_restarts_xray`／`watchdog_restarts_singbox`／`watchdog_alert`／`logs`），0.1.15 的每 60 秒上报一到面板就 400，流量计量冻结、180 秒后节点还会被标离线（实际代理还通）。修法只补 `nodeTrafficHealth` 这个结构（另加 `BackendNode` 的 Health* 落盘字段与 `nodeBackendHealthMap` 暴露、`logs_at`），不动全局 `decodeJSON`。看门狗停手告警变化时面板发 Telegram（新告警／清除都报，重复内容不重发，锁内收集、锁外发送）。
