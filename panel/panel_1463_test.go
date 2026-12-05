@@ -41,14 +41,14 @@ import (
 
 // TestVersion1463 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1463(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -94,7 +94,7 @@ func TestUpstreamFormSingleCol1463(t *testing.T) {
 	for _, want := range []string{
 		".node-upstream-form{grid-template-columns:1fr}",
 		".node-upstream-form label{display:flex;",
-		".node-upstream-form label .ib-help-btn{flex-shrink:0;",
+		".node-upstream-form label .ib-help-btn,.node-upstream-form label .info-btn{flex-shrink:0;",
 	} {
 		if !strings.Contains(c, want) {
 			t.Fatalf("style.css 缺 1.4.63 上游表单单列规则：%s", want)
@@ -239,7 +239,7 @@ func TestTutorialVersion1463(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.78** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }

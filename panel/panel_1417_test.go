@@ -1,7 +1,8 @@
 package main
 
 // v1.4.17：
-//   - 设置页 DNS 服务商卡片：每家凭证表单旁加「怎么获取？」入口
+//   - 设置页 DNS 服务商卡片：每家凭证表单旁加「!」入口（1.4.78 起
+//     “怎么获取？”换成“!”样式，内容仍走 DNS_TUTORIALS）
 //     （17 家服务商＋手动模式，共 18 个），点开宽弹窗显示该家凭证
 //     获取教程；教程内容在 app.js 的 DNS_TUTORIALS 里，与
 //     dns-provider-tutorials.md 一致（步骤数与文案文件为准），单独
@@ -14,7 +15,7 @@ package main
 // 覆盖：
 //   - 版本断言 1.4.17。
 //   - 前端静态断言：18 个入口（每家一个、在自己那家的表单内、
-//     type="button"、文案「怎么获取？」）；DNS_TUTORIALS 数据结构、
+//     type="button"、文案「!」）；DNS_TUTORIALS 数据结构、
 //     document 级委托接线与宽弹窗调用、标题格式；教程块内 27 处
 //     新标签页链接；api.ipify.org 不在任何 <a href> 里、只在
 //     Namecheap 代码块里出现一次；每家 <ol> 步骤数与文案文件一致
@@ -33,7 +34,7 @@ import (
 )
 
 func TestVersion1417(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.33，实际 %q", Version)
 	}
 }
@@ -51,7 +52,8 @@ var dnsTutorialProviders1417 = []struct {
 	{"cloudns", 6},
 }
 
-// v1.4.17：18 个「怎么获取？」入口，每家一个、在自己那家的表单内。
+// v1.4.17：18 个「!」入口（DNS 凭证“怎么获取？”改成“!”样式，1.4.78；
+// 内容仍走 DNS_TUTORIALS，文案不动），每家一个、在自己那家的表单内。
 func TestDNSTutorialEntries1417(t *testing.T) {
 	htmlB, err := os.ReadFile(filepath.Join("web", "index.html"))
 	if err != nil {
@@ -68,7 +70,8 @@ func TestDNSTutorialEntries1417(t *testing.T) {
 			continue
 		}
 		btn := strings.Index(html, attr)
-		// 按钮本身：type="button"（在表单里不能是 submit），文案「怎么获取？」。
+		// 按钮本身：type="button"（在表单里不能是 submit），文案是“!”（1.4.78
+		// 起“怎么获取？”换成“!”样式，aria-label 仍保留“怎么获取？”）。
 		tagStart := strings.LastIndex(html[:btn], "<button")
 		tagEnd := strings.Index(html[btn:], ">")
 		if tagStart < 0 || tagEnd < 0 {
@@ -79,9 +82,12 @@ func TestDNSTutorialEntries1417(t *testing.T) {
 		if !strings.Contains(tag, `type="button"`) {
 			t.Errorf("%s 入口按钮应是 type=\"button\"，实际标签 %q", p.id, tag)
 		}
+		if !strings.Contains(tag, `class="info-btn"`) || !strings.Contains(tag, `aria-label="怎么获取？"`) {
+			t.Errorf("%s 入口按钮应是 info-btn 样式且 aria-label 为「怎么获取？」，实际标签 %q", p.id, tag)
+		}
 		after := html[btn : btn+200]
-		if !strings.Contains(after, "怎么获取？</button>") {
-			t.Errorf("%s 入口按钮文案应是「怎么获取？」", p.id)
+		if !strings.Contains(after, "!</button>") {
+			t.Errorf("%s 入口按钮文案应是「!」", p.id)
 		}
 		// 在自己那家的 <form id="dns-form-<id>"> 内：表单开始在按钮前，
 		// 该表单的 </form> 在按钮后。
@@ -105,8 +111,8 @@ func TestDNSTutorialEntries1417(t *testing.T) {
 	if tagStart < 0 || !strings.Contains(html[tagStart:btn+100], `type="button"`) {
 		t.Error("manual 入口按钮应是 type=\"button\"")
 	}
-	if !strings.Contains(html[btn:btn+200], "怎么获取？</button>") {
-		t.Error("manual 入口按钮文案应是「怎么获取？」")
+	if !strings.Contains(html[btn:btn+200], "!</button>") {
+		t.Error("manual 入口按钮文案应是「!」")
 	}
 	divStart := strings.LastIndex(html[:btn], `<div id="dns-form-manual"`)
 	if divStart < 0 {
@@ -179,10 +185,10 @@ func TestDNSTutorialContent1417(t *testing.T) {
 	if !strings.Contains(block, "\n  manual:") {
 		t.Error("DNS_TUTORIALS 里缺 manual")
 	}
-	// 教程块内 27 处新标签页链接（全文件是 29 处，块外另有 2 处，
-	// 见本文件头注释——只能在块内数）。
-	if n := strings.Count(block, `target="_blank" rel="noopener"`); n != 27 {
-		t.Errorf("DNS_TUTORIALS 块内 target=\"_blank\" rel=\"noopener\" 应为 27 处，实际 %d 处", n)
+	// 教程块内 34 处新标签页链接（1.4.78 补 7 条相关链接；全文件是 38 处，
+	// 块外另有 4 处——网关弹窗两条＋块外原有 2 条，见本文件头注释——只能在块内数）。
+	if n := strings.Count(block, `target="_blank" rel="noopener"`); n != 34 {
+		t.Errorf("DNS_TUTORIALS 块内 target=\"_blank\" rel=\"noopener\" 应为 34 处，实际 %d 处", n)
 	}
 	// api.ipify.org 不在任何 <a href> 里，只在 Namecheap 代码块里出现一次。
 	if strings.Contains(js, `<a href="https://api.ipify.org"`) || strings.Contains(js, `<a href=\"https://api.ipify.org\"`) {

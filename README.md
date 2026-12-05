@@ -15,8 +15,8 @@ TLS 握手仍是客户端和落地机之间端到端完成，UUID、SNI、WS 路
 ## 相关仓库
 
 - [relay-node](https://github.com/nbbk/relay-node)（本仓库）：中转，realm 纯转发，落地线路不好时提速。
-- [landing-node](https://github.com/nbbk/landing-node)：落地节点，安装第一步先选核心——Xray（VLESS + WS + TLS 单协议）或 sing-box（VLESS/Trojan/VMess/Shadowsocks/Hysteria2/TUIC，6 协议合一）。
-- 旧仓说明：旧的 tiktok-node 与 sing-box-node 两个落地仓库已合并为 landing-node，旧仓只剩一个转发垫片，旧一键命令仍能跑、会自动指到新仓；新装落地一律用 landing-node。
+- [landing-node](https://github.com/nbbk/landing-node)：落地节点（早期停更的老一代路线，新落地走“节点”页的后端节点，只留最早那台老落地仍跑它那套），安装第一步先选核心——Xray（VLESS + WS + TLS 单协议）或 sing-box（VLESS/Trojan/VMess/Shadowsocks/Hysteria2/TUIC，6 协议合一）。
+- 旧仓说明：旧的 tiktok-node 与 sing-box-node 两个落地仓库已合并为 landing-node，旧仓只剩一个转发垫片，旧一键命令仍能跑、会自动指到新仓；新装落地一律走“节点”页的后端节点（自研 agent＋Xray/sing-box），不要再用 landing-node 装新落地。
 
 ## 一键命令
 
@@ -116,7 +116,7 @@ systemctl restart realm
 
 注意区分：`status` 只是查看状态，不动服务；`start` 是把停掉的服务再启动起来；`restart` 是把正在跑的服务停了再起一次；`stop.sh` 是停中转并保留配置；`stop.sh --remove` 是彻底删除。删完记得把域名 A 记录改回指向落地 IP。
 
-## 可视化面板（面板版本 1.3.30）
+## 可视化面板（面板版本 1.4.78）
 
 面板是给中转套的一个网页面板：浏览器里点几下，完成原来要 SSH 进服务器敲命令做的所有事。
 

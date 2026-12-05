@@ -963,7 +963,7 @@ async function showShareChoice(resp, payload, submitFn) {
     '<div id="share-opts">' + options.map((o) =>
       '<label class="radio-card" data-opt="' + esc(o.id) + '"><input type="radio" name="share-mode" value="' + esc(o.id) + '"> ' +
       '<span class="opt-title">' + esc(o.title) + '</span><div class="opt-desc">' + esc(o.desc || '') + '</div></label>').join('') + '</div>' +
-    '<div id="share-overrides" class="hidden"><label>高位监听端口 <span class="hint">方式 1 需要：把被占端口改到高位端口，如 80→10080、443→10443</span></label>' +
+    '<div id="share-overrides" class="hidden"><label>高位监听端口 <button type="button" class="info-btn" data-info="h99" aria-label="查看说明">!</button><span class="hint" hidden>方式 1 需要：把被占端口改到高位端口，如 80→10080、443→10443</span></label>' +
     '<input id="override-80" placeholder="80 → 10080（可空）"><input id="override-443" placeholder="443 → 10443（可空）" style="margin-top:8px"></div>' +
     '<div class="btn-row"><button class="btn" id="share-ok" type="button">按此方式继续添加</button>' +
     '<button class="btn secondary" id="share-cancel" type="button">取消</button></div>');
@@ -1373,10 +1373,10 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
   const upstreamModeLabel = upHost ? '经 SOCKS5 上游 ' + upHost + ':' + (upPort || '—') : '直连（未配上游）';
   const upstreamForm = linkModeEditable === false ? '<p class="muted small">远程节点的上游代理请到远程面板上改。</p>' :
     '<div class="form-grid node-upstream-form">' +
-    '<div><label for="node-upstream-host">上游地址 <span class="hint">选填，IP 或域名</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
-    '<div><label for="node-upstream-port">上游端口 <span class="hint">配了地址时必填，1–65535</span></label><input id="node-upstream-port" type="number" min="1" max="65535" value="' + esc(String(upPort)) + '" placeholder="1080"></div>' +
-    '<div><label for="node-upstream-user">上游用户名 <span class="hint">选填，无账号就空着</span></label><input id="node-upstream-user" value="' + esc(upUser) + '"></div>' +
-    '<div><label for="node-upstream-pass">上游密码 <span class="hint">选填，留空＝不改</span> <button type="button" class="ib-help-btn" data-ib-help="node-upstream" aria-label="上游 SOCKS5 代理填写说明" aria-expanded="false">ⓘ</button></label><input id="node-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
+    '<div><label for="node-upstream-host">上游地址 <button type="button" class="info-btn" data-info="h100" aria-label="查看说明">!</button><span class="hint" hidden>选填，IP 或域名</span></label><input id="node-upstream-host" value="' + esc(upHost) + '" placeholder="如 203.0.113.10"></div>' +
+    '<div><label for="node-upstream-port">上游端口 <button type="button" class="info-btn" data-info="h101" aria-label="查看说明">!</button><span class="hint" hidden>配了地址时必填，1–65535</span></label><input id="node-upstream-port" type="number" min="1" max="65535" value="' + esc(String(upPort)) + '" placeholder="1080"></div>' +
+    '<div><label for="node-upstream-user">上游用户名 <button type="button" class="info-btn" data-info="h102" aria-label="查看说明">!</button><span class="hint" hidden>选填，无账号就空着</span></label><input id="node-upstream-user" value="' + esc(upUser) + '"></div>' +
+    '<div><label for="node-upstream-pass">上游密码 <button type="button" class="info-btn" data-info="h103" aria-label="查看说明">!</button><span class="hint" hidden>选填，留空＝不改</span> <button type="button" class="ib-help-btn" data-ib-help="node-upstream" aria-label="上游 SOCKS5 代理填写说明" aria-expanded="false">!</button></label><input id="node-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
     '</div>' +
     '<p class="muted small">TCP/UDP 均走该代理；HY2/TUIC 需商家支持 UDP，否则不通。地址留空＝停用上游，改回直连；换了地址后用户名／密码留空表示新上游无账号／无密码。</p>' +
     '<div class="error-box hidden" id="node-upstream-error" hidden></div>' +
@@ -1423,7 +1423,7 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     '<div class="kv"><span>CPU／内存</span><b>' + esc(bh.cpu_percent == null ? '—' : String(bh.cpu_percent) + '% ／ ' + String(bh.mem_mb == null ? '—' : bh.mem_mb) + ' MB') + '</b></div>' +
     logsSection +
     '<h3>订阅链接</h3>' +
-    '<div><label for="node-link-mode">节点链接模式 <span class="hint">决定后端订阅里这台节点每条入站出几条链接</span></label>' +
+    '<div><label for="node-link-mode">节点链接模式 <button type="button" class="info-btn" data-info="h104" aria-label="查看说明">!</button><span class="hint" hidden>决定后端订阅里这台节点每条入站出几条链接</span></label>' +
     '<select id="node-link-mode" data-prev="' + linkMode + '"' + linkModeDisabled + '>' +
     '<option value="direct"' + (linkMode === 'direct' ? ' selected' : '') + '>仅 A</option>' +
     '<option value="both"' + (linkMode === 'both' ? ' selected' : '') + '>A 和 B</option>' +
@@ -2384,39 +2384,39 @@ function openInboundEditModal(inb) {
   const m = openModal('<h2>编辑入站</h2>' +
     '<form id="nodes-inbound-edit-form">' +
     '<div class="form-grid">' +
-    '<div><label for="nodes-ib-edit-tag">入站 tag/名称 <span class="hint">必填，节点内唯一；改名即换 tag</span></label><input id="nodes-ib-edit-tag" value="' + esc(inb.inbound_tag || '') + '" maxlength="64" required></div>' +
+    '<div><label for="nodes-ib-edit-tag">入站 tag/名称 <button type="button" class="info-btn" data-info="h105" aria-label="查看说明">!</button><span class="hint" hidden>必填，节点内唯一；改名即换 tag</span></label><input id="nodes-ib-edit-tag" value="' + esc(inb.inbound_tag || '') + '" maxlength="64" required></div>' +
     '<div><label for="nodes-ib-edit-protocol">协议</label><select id="nodes-ib-edit-protocol">' +
     opt('vless-reality', 'VLESS＋REALITY＋Vision（TCP）') + opt('vless-xhttp', 'VLESS＋REALITY＋XHTTP（TCP）') +
     opt('vless-tls', 'VLESS＋TLS＋Vision（TCP）') + opt('trojan', 'Trojan（TCP＋TLS）') +
     opt('hysteria2', 'Hysteria2（UDP）') + opt('tuic', 'TUIC（UDP）') + opt('anytls', 'AnyTLS（TCP＋TLS）') +
     opt('shadowsocks', 'Shadowsocks') + opt('ss2022', 'Shadowsocks 2022') + opt('socks', 'SOCKS5') +
     '</select></div>' +
-    '<div><label for="nodes-ib-edit-port">端口 <span class="hint">必填，1–65535</span></label><input id="nodes-ib-edit-port" type="number" min="1" max="65535" value="' + esc(String(inb.port)) + '" required></div>' +
-    '<div><label for="nodes-ib-edit-listen">监听地址 <span class="hint">0.0.0.0 = 全部网卡</span></label><input id="nodes-ib-edit-listen" value="' + esc(inb.listen || '0.0.0.0') + '" placeholder="0.0.0.0"></div>' +
-    '<div><label for="nodes-ib-edit-sni">SNI / 域名 <span class="hint">点下拉选常用大站，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', SNI_PRESETS, inb.sni || inb.domain || '', '手填 SNI / 域名，如 example.com', certSniOptions()) + '</div>' +
+    '<div><label for="nodes-ib-edit-port">端口 <button type="button" class="info-btn" data-info="h106" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–65535</span></label><input id="nodes-ib-edit-port" type="number" min="1" max="65535" value="' + esc(String(inb.port)) + '" required></div>' +
+    '<div><label for="nodes-ib-edit-listen">监听地址 <button type="button" class="info-btn" data-info="h107" aria-label="查看说明">!</button><span class="hint" hidden>0.0.0.0 = 全部网卡</span></label><input id="nodes-ib-edit-listen" value="' + esc(inb.listen || '0.0.0.0') + '" placeholder="0.0.0.0"></div>' +
+    '<div><label for="nodes-ib-edit-sni">SNI / 域名 <button type="button" class="info-btn" data-info="h108" aria-label="查看说明">!</button><span class="hint" hidden>点下拉选常用大站，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', SNI_PRESETS, inb.sni || inb.domain || '', '手填 SNI / 域名，如 example.com', certSniOptions()) + '</div>' +
     '<div id="nodes-ib-edit-ss-method-wrap"><label for="nodes-ib-edit-ss-method">SS 加密方法</label><select id="nodes-ib-edit-ss-method">' +
     ['aes-256-gcm', 'aes-128-gcm', 'chacha20-poly1305', '2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm', '2022-blake3-chacha20-poly1305'].map((mm) => '<option value="' + mm + '"' + (inb.ss_method === mm ? ' selected' : '') + '>' + mm + '</option>').join('') +
     '</select></div>' +
-    '<div id="nodes-ib-edit-ss-pw-wrap"><label for="nodes-ib-edit-ss-password">SS 密码 <span class="hint">留空不改；SS2022 密码须是 base64 定长密钥</span></label><input id="nodes-ib-edit-ss-password" placeholder="留空不改"></div>' +
+    '<div id="nodes-ib-edit-ss-pw-wrap"><label for="nodes-ib-edit-ss-password">SS 密码 <button type="button" class="info-btn" data-info="h109" aria-label="查看说明">!</button><span class="hint" hidden>留空不改；SS2022 密码须是 base64 定长密钥</span></label><input id="nodes-ib-edit-ss-password" placeholder="留空不改"></div>' +
     '<div id="nodes-ib-edit-socks-user-wrap"><label for="nodes-ib-edit-socks-username">SOCKS5 用户名</label><input id="nodes-ib-edit-socks-username" value="' + esc(inb.socks_username || '') + '"></div>' +
-    '<div id="nodes-ib-edit-socks-pw-wrap"><label for="nodes-ib-edit-socks-password">SOCKS5 密码 <span class="hint">留空不改</span></label><input id="nodes-ib-edit-socks-password" placeholder="留空不改"></div>' +
-    '<div id="nodes-ib-edit-flow-wrap"><label for="nodes-ib-edit-flow">VLESS flow <span class="hint">Vision 入站填 xtls-rprx-vision，空着不填也行</span></label><input id="nodes-ib-edit-flow" value="' + esc(inb.flow || '') + '" placeholder="xtls-rprx-vision"></div>' +
-    '<div id="nodes-ib-edit-reality-dest-wrap"><label for="nodes-ib-edit-reality-dest">REALITY 回落目标 <span class="hint">默认跟着 SNI 走（SNI:443），一般不用改</span></label><input id="nodes-ib-edit-reality-dest" value="' + esc(inb.reality_dest || '') + '" placeholder="www.example.com:443"></div>' +
-    '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <span class="hint">默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
-    '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
-    '<div><label for="nodes-ib-edit-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
-    '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-edit-upstream-mode">' +
+    '<div id="nodes-ib-edit-socks-pw-wrap"><label for="nodes-ib-edit-socks-password">SOCKS5 密码 <button type="button" class="info-btn" data-info="h110" aria-label="查看说明">!</button><span class="hint" hidden>留空不改</span></label><input id="nodes-ib-edit-socks-password" placeholder="留空不改"></div>' +
+    '<div id="nodes-ib-edit-flow-wrap"><label for="nodes-ib-edit-flow">VLESS flow <button type="button" class="info-btn" data-info="h111" aria-label="查看说明">!</button><span class="hint" hidden>Vision 入站填 xtls-rprx-vision，空着不填也行</span></label><input id="nodes-ib-edit-flow" value="' + esc(inb.flow || '') + '" placeholder="xtls-rprx-vision"></div>' +
+    '<div id="nodes-ib-edit-reality-dest-wrap"><label for="nodes-ib-edit-reality-dest">REALITY 回落目标 <button type="button" class="info-btn" data-info="h112" aria-label="查看说明">!</button><span class="hint" hidden>默认跟着 SNI 走（SNI:443），一般不用改</span></label><input id="nodes-ib-edit-reality-dest" value="' + esc(inb.reality_dest || '') + '" placeholder="www.example.com:443"></div>' +
+    '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <button type="button" class="info-btn" data-info="h113" aria-label="查看说明">!</button><span class="hint" hidden>默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
+    '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <button type="button" class="info-btn" data-info="h114" aria-label="查看说明">!</button><span class="hint" hidden>点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
+    '<div><label for="nodes-ib-edit-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h115" aria-label="查看说明">!</button><span class="hint" hidden>默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
+    '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <button type="button" class="info-btn" data-info="h116" aria-label="查看说明">!</button><span class="hint" hidden>只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h117" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
     '<option value="direct"' + (editUpMode === 'direct' ? ' selected' : '') + '>直连</option></select></div>' +
     '<div id="nodes-ib-edit-upstream-custom-wrap" style="grid-column:1/-1;' + (editUpMode === 'custom' ? '' : 'display:none') + '"><div class="form-grid">' +
-    '<div><label for="nodes-ib-edit-upstream-host">自定义上游地址 <span class="hint">必填，IP 或域名</span></label><input id="nodes-ib-edit-upstream-host" value="' + esc(editUpHost) + '" placeholder="如 203.0.113.10"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-port">自定义上游端口 <span class="hint">必填，1–65535</span></label><input id="nodes-ib-edit-upstream-port" type="number" min="1" max="65535" value="' + esc(String(editUpPort)) + '" placeholder="1080"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-user">自定义上游用户名 <span class="hint">留空不改（换地址后留空＝无账号）</span></label><input id="nodes-ib-edit-upstream-user" value="' + esc(editUpUser) + '"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-pass">自定义上游密码 <span class="hint">' + (editUpHasPw ? '已设置，留空不改；换地址后留空＝无密码' : '选填，无密码就空着') + '</span></label><input id="nodes-ib-edit-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-host">自定义上游地址 <button type="button" class="info-btn" data-info="h118" aria-label="查看说明">!</button><span class="hint" hidden>必填，IP 或域名</span></label><input id="nodes-ib-edit-upstream-host" value="' + esc(editUpHost) + '" placeholder="如 203.0.113.10"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-port">自定义上游端口 <button type="button" class="info-btn" data-info="h119" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–65535</span></label><input id="nodes-ib-edit-upstream-port" type="number" min="1" max="65535" value="' + esc(String(editUpPort)) + '" placeholder="1080"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-user">自定义上游用户名 <button type="button" class="info-btn" data-info="h120" aria-label="查看说明">!</button><span class="hint" hidden>留空不改（换地址后留空＝无账号）</span></label><input id="nodes-ib-edit-upstream-user" value="' + esc(editUpUser) + '"></div>' +
+    '<div><label for="nodes-ib-edit-upstream-pass">自定义上游密码 <button type="button" class="info-btn" data-info="h121" aria-label="查看说明">!</button><span class="hint" hidden>' + (editUpHasPw ? '已设置，留空不改；换地址后留空＝无密码' : '选填，无密码就空着') + '</span></label><input id="nodes-ib-edit-upstream-pass" type="password" autocomplete="new-password" placeholder="留空不改"></div>' +
     '</div></div>' +
-    '<div><label for="nodes-ib-edit-enabled">启用 <span class="hint">关掉后节点 60 秒内下线该入站</span></label><select id="nodes-ib-edit-enabled"><option value="true"' + (inb.enabled ? ' selected' : '') + '>启用</option><option value="false"' + (!inb.enabled ? ' selected' : '') + '>停用</option></select></div>' +
+    '<div><label for="nodes-ib-edit-enabled">启用 <button type="button" class="info-btn" data-info="h122" aria-label="查看说明">!</button><span class="hint" hidden>关掉后节点 60 秒内下线该入站</span></label><select id="nodes-ib-edit-enabled"><option value="true"' + (inb.enabled ? ' selected' : '') + '>启用</option><option value="false"' + (!inb.enabled ? ' selected' : '') + '>停用</option></select></div>' +
     '</div>' +
     '<div class="error-box hidden" id="nodes-ib-edit-error" hidden></div>' +
     '<div class="btn-row"><button class="btn" type="submit">保存修改</button><button class="btn secondary" type="button" id="nodes-ib-edit-cancel">取消</button></div>' +
@@ -2551,16 +2551,16 @@ function randomSS2022Key(n) {
 // ---------- 字段帮助（v1.4.11 入站表单，v1.4.13 起与证书卡片共用，
 // v1.4.18 补中转路由、v1.4.27 补档位与订阅用户、v1.4.29 补公告与
 // 客户端远程配置） ----------
-// 每个字段 label 旁的 ⓘ 按钮点开一个共享提示框（#ib-help-pop）：
+// 每个字段 label 旁的 ! 按钮点开一个共享提示框（#ib-help-pop）：
 // 入站表单字段＋证书卡片（cert-domain／cert-provider）＋中转路由
 // （route-*）＋档位（plan-*）＋订阅用户（user-*）＋公告
 // （announcement-*）＋客户端远程配置（client-config-text）共用同一套
 // 机制（ibHelpWire 是 document 级委托，点任意 [data-ib-help]
 // 都弹提示框；Esc／×／点别处关、一次只开一个都现成，不用另起一套）。
-// 点 ⓘ 打开、再点关、点别处关、Esc 关、一次只开一个。
+// 点 ! 打开、再点关、点别处关、Esc 关、一次只开一个。
 // 全站 data-ib-help 指向的键都必须在这里有条目（jsdom test-1432 静态
 // 断言）；ibHelpShow 查不到条目时直接不打开弹窗。
-// 点 ⓘ 打开、再点关、点别处关、Esc 关、一次只开一个。
+// 点 ! 打开、再点关、点别处关、Esc 关、一次只开一个。
 // 内容以实现为准：端口／SNI／密码等口径见 node_inbounds.go 的
 // validateInbound 与新建默认值（1.4.10 切片 6）；SS2022 密钥长度是
 // agent 0.1.7 实测口径；SOCKS5 用户名空着节点上应用失败（agent 的
@@ -2702,7 +2702,7 @@ const IB_HELP = {
       '建议：凭证在设置页 DNS 服务商卡片里配，配好后这里才会出现；手动模式不用配凭证。Cloudflare 须先在面板设置里配好 Zone DNS Edit 权限的 Token（cfut_ 开头）；手动模式走两步签发（面板给 TXT 值，用户自己去 DNS 加记录，再回来点验证）。',
     ],
   },
-  // 中转路由字段（v1.4.18，切片 8）：与入站表单共用同一套 ⓘ 机制。
+  // 中转路由字段（v1.4.18，切片 8）：与入站表单共用同一套 ! 机制。
   'route-node': {
     title: '目标节点',
     body: () => [
@@ -2752,7 +2752,7 @@ const IB_HELP = {
     ],
   },
   // 套餐档位字段（v1.4.27，订阅体系统一方案 B）与订阅用户字段：与入站
-  // 表单共用同一套 ⓘ 机制（document 级委托，弹窗里同样生效）。
+  // 表单共用同一套 ! 机制（document 级委托，弹窗里同样生效）。
   'plan-name': {
     title: '档位名字',
     body: () => [
@@ -2986,7 +2986,7 @@ function ibHelpWire() {
     const t = e.target;
     const btn = t && t.closest ? t.closest('[data-ib-help]') : null;
     if (btn) {
-      // ⓘ 在 label 里：preventDefault 拦住 label 把焦点抢到输入框上。
+      // ! 在 label 里：preventDefault 拦住 label 把焦点抢到输入框上。
       e.preventDefault();
       const key = btn.getAttribute('data-ib-help');
       if (ibHelpOpenKey === key) ibHelpHide();
@@ -3008,6 +3008,220 @@ function ibHelpWire() {
   window.addEventListener('scroll', () => { if (ibHelpOpenKey) ibHelpHide(); }, true);
   window.addEventListener('resize', () => { if (ibHelpOpenKey) ibHelpHide(); });
 }
+// ---------- “!”说明弹窗（v1.4.78） ----------
+// 全站字段 hint 与卡片级长说明统一收进“!”按钮：点开 openModal 看说明，
+// 不点不显示；文案与知识库同一段，弹窗底挂“去教程页看完整版”。
+// INFO_NOTES 由 ~/workspace/convert-hints-1478.py 从 hint 文案生成
+// （id -> {title, body, tut}；body 是 hint 原文的 HTML，tut 是教程页子选项卡）。
+const INFO_NOTES = {
+  "h1": {"title": "验证码", "body": "验证器里的 6 位数字，备用码也能用", "tut": null},
+  "h2": {"title": "落地 IP 或域名", "body": "必填，如 203.0.113.1", "tut": null},
+  "h3": {"title": "名称 / 备注", "body": "选填，显示名，如 香港-01；空着显示落地地址", "tut": null},
+  "h4": {"title": "原始节点链接", "body": "选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴", "tut": null},
+  "h5": {"title": "节点名称", "body": "选填，生成链接时的备注名；空着用原始链接自己的备注名", "tut": null},
+  "h6": {"title": "预设", "body": "落地机装的节点类型", "tut": null},
+  "h7": {"title": "模式", "body": "任意门：节点域名永远指落地，中转只做端口转发", "tut": null},
+  "h8": {"title": "中转地址", "body": "任意门链接用这个地址生成", "tut": null},
+  "h9": {"title": "自定义端口", "body": "必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443", "tut": null},
+  "h10": {"title": "证书域名", "body": "用于签证书，如 example.com", "tut": null},
+  "h11": {"title": "证书签发方式", "body": "决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致", "tut": null},
+  "h12": {"title": "流量上限（GB）", "body": "0 = 不限", "tut": null},
+  "h13": {"title": "流量倍率", "body": "实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高", "tut": null},
+  "h14": {"title": "限速（Mbps）", "body": "0 = 不限速", "tut": null},
+  "h15": {"title": "节点名称", "body": "必填，最多 64 个字，如 新落地-01", "tut": "nodes"},
+  "h16": {"title": "节点地址", "body": "必填，落地机的 IP 或域名", "tut": "nodes"},
+  "h17": {"title": "一键安装命令", "body": "在新落地机上以 root 跑这一行", "tut": "nodes"},
+  "h18": {"title": "目标节点", "body": "选填，选了自动填落地地址", "tut": "nodes"},
+  "h19": {"title": "监听地址", "body": "必填，中转机上收流量的地址", "tut": "nodes"},
+  "h20": {"title": "落地地址", "body": "不选节点时必填，选了节点可空", "tut": "nodes"},
+  "h21": {"title": "落地端口", "body": "必填，1–65535", "tut": "nodes"},
+  "h22": {"title": "协议", "body": "TCP 或 UDP", "tut": "nodes"},
+  "h23": {"title": "启用", "body": "关掉后中转不再转这条路由", "tut": "nodes"},
+  "h24": {"title": "HY2 域名", "body": "选填；不填只生成 REALITY＋XHTTP 两条", "tut": "nodes"},
+  "h25": {"title": "入站 tag/名称", "body": "必填，节点内唯一，如 ss-8388", "tut": "nodes"},
+  "h26": {"title": "协议", "body": "选一个；默认三件套以外按需添加", "tut": "nodes"},
+  "h27": {"title": "端口", "body": "SS 默认 8388、SOCKS5 默认 1080（留空用默认）；其他协议必填，1–65535；TCP 443 与 UDP 443 各只能一个入站占", "tut": "nodes"},
+  "h28": {"title": "监听地址", "body": "留空 = 0.0.0.0，监听全部网卡；多 IP 机器可填指定 IP", "tut": "nodes"},
+  "h29": {"title": "SNI / 域名", "body": "REALITY、TLS、HY2、TUIC、AnyTLS、Trojan 必填；REALITY 不填用占位值 www.example.com；点下拉选常用大站，选“自定义”可手填", "tut": "nodes"},
+  "h30": {"title": "REALITY 指纹", "body": "点下拉选预设，选“自定义”可手填；只对 REALITY 入站有效", "tut": "nodes"},
+  "h31": {"title": "SS 密码", "body": "留空自动生成：SS 是 16 位随机密码，SS2022 是 base64 密钥", "tut": "nodes"},
+  "h32": {"title": "SOCKS5 密码", "body": "留空自动生成 16 位随机密码", "tut": "nodes"},
+  "h33": {"title": "端口跳跃段", "body": "只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口", "tut": "nodes"},
+  "h34": {"title": "流量倍率", "body": "默认 1，0.1–100", "tut": "nodes"},
+  "h35": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理", "tut": "nodes"},
+  "h36": {"title": "自定义上游地址", "body": "必填，IP 或域名", "tut": "nodes"},
+  "h37": {"title": "自定义上游端口", "body": "必填，1–65535", "tut": "nodes"},
+  "h38": {"title": "自定义上游用户名", "body": "选填，无账号就空着", "tut": "nodes"},
+  "h39": {"title": "自定义上游密码", "body": "选填，无密码就空着", "tut": "nodes"},
+  "h40": {"title": "证书域名", "body": "必填；单个子域名如 hy2ceshi.example.com，或泛域名如 *.example.com；须先 A 记录解析到节点", "tut": "nodes"},
+  "h41": {"title": "DNS 服务商", "body": "写 TXT 记录验证域名归属；手动模式走两步签发", "tut": "nodes"},
+  "h42": {"title": "节点链接", "body": "vless:// / trojan:// / ss:// / vmess:// 开头", "tut": null},
+  "h43": {"title": "落地 IP", "body": "必填", "tut": null},
+  "h44": {"title": "SNI / 域名", "body": "可空，自动推断", "tut": null},
+  "h45": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，<span style=\"white-space:nowrap\">空着用原链接备注名</span>", "tut": null},
+  "h46": {"title": "面板名称", "body": "1–24 个字，默认 CP管理", "tut": "start"},
+  "h47": {"title": "签名", "body": "最多 60 字，留空 = 恢复默认", "tut": "start"},
+  "h48": {"title": "公告内容", "body": "最多 500 字，留空 = 不显示", "tut": "start"},
+  "h49": {"title": "已签名配置全文", "body": "必填：已签名的 client-config.json 全文", "tut": "start"},
+  "h50": {"title": "面板端口", "body": "1–65535，默认 11111", "tut": "start"},
+  "h51": {"title": "中转地址", "body": "IP 或域名，留空 = 清除", "tut": "start"},
+  "h52": {"title": "新密码", "body": "至少 8 位", "tut": "nodes"},
+  "h53": {"title": "验证码", "body": "验证器里显示的 6 位数字", "tut": "nodes"},
+  "h54": {"title": "验证码", "body": "验证器里的 6 位数字，或一个没用过的备用码", "tut": "nodes"},
+  "h55": {"title": "允许的 IP", "body": "每行一个，如 203.0.113.5", "tut": "nodes"},
+  "h56": {"title": "域名", "body": "可空，留空 = 自签证书", "tut": "nodes"},
+  "h57": {"title": "DNS 服务商", "body": "绑域名签真证书时用它写 TXT 记录", "tut": "nodes"},
+  "h58": {"title": "API Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h59": {"title": "AccessKey Secret", "body": "只保存，不回显", "tut": "nodes"},
+  "h60": {"title": "Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h61": {"title": "Secret Access Key", "body": "只保存，不回显", "tut": "nodes"},
+  "h62": {"title": "Personal Access Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h63": {"title": "API Key", "body": "只保存，不回显", "tut": "nodes"},
+  "h64": {"title": "Client IP", "body": "本机公网 IPv4", "tut": "nodes"},
+  "h65": {"title": "Personal Access Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h66": {"title": "Personal Access Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h67": {"title": "API Key", "body": "只保存，不回显", "tut": "nodes"},
+  "h68": {"title": "API Key", "body": "只保存，不回显", "tut": "nodes"},
+  "h69": {"title": "API Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h70": {"title": "API Secret", "body": "只保存，不回显", "tut": "nodes"},
+  "h71": {"title": "Personal Access Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h72": {"title": "API Key", "body": "只保存，不回显", "tut": "nodes"},
+  "h73": {"title": "Token", "body": "只保存，不回显", "tut": "nodes"},
+  "h74": {"title": "API Key", "body": "pk1_ 开头", "tut": "nodes"},
+  "h75": {"title": "Secret", "body": "只保存，不回显；sk1_ 开头", "tut": "nodes"},
+  "h76": {"title": "Auth Password", "body": "只保存，不回显", "tut": "nodes"},
+  "h77": {"title": "Sub-auth user", "body": "可选；子账号才填", "tut": "nodes"},
+  "h78": {"title": "Bot Token", "body": "只保存，不回显", "tut": "monitor"},
+  "h79": {"title": "警告阈值（%）", "body": "默认 85", "tut": "monitor"},
+  "h80": {"title": "严重阈值（%）", "body": "默认 95", "tut": "monitor"},
+  "h81": {"title": "警告阈值（%）", "body": "默认 80", "tut": "monitor"},
+  "h82": {"title": "严重阈值（%）", "body": "默认 90", "tut": "monitor"},
+  "h83": {"title": "警告阈值（%）", "body": "默认 80", "tut": "monitor"},
+  "h84": {"title": "严重阈值（%）", "body": "默认 95", "tut": "monitor"},
+  "h85": {"title": "采样间隔（分钟）", "body": "默认 5，可填 1–60", "tut": "monitor"},
+  "h86": {"title": "探测间隔（分钟）", "body": "默认 5，可填 1–60", "tut": "monitor"},
+  "h87": {"title": "口令", "body": "至少 8 位", "tut": "backup"},
+  "h88": {"title": "旧口令", "body": "换口令时填", "tut": "backup"},
+  "h89": {"title": "端点覆盖", "body": "选填，留空 = https://&lt;账号 ID&gt;.r2.cloudflarestorage.com", "tut": "backup"},
+  "h90": {"title": "端点覆盖", "body": "选填，留空 = https://s3.&lt;区域&gt;.qiniucs.com", "tut": "backup"},
+  "h91": {"title": "全局默认端口段", "body": "填 起始-结束，如 21000-30000；起止 1–65535、起始 &lt; 结束、跨度不超过 10000 个端口", "tut": "traffic"},
+  "h92": {"title": "更新域名", "body": "同步源，留空 = 默认更新域名", "tut": "traffic"},
+  "h93": {"title": "端口", "body": "1–65535", "tut": "relay"},
+  "h94": {"title": "流量上限（GB）", "body": "0 = 不限", "tut": "traffic"},
+  "h95": {"title": "限速（Mbps）", "body": "0 = 不限速", "tut": "traffic"},
+  "h96": {"title": "名称", "body": "可空，默认用地址", "tut": "subscription"},
+  "h97": {"title": "远程面板地址", "body": "必填，如 http://203.0.113.1:11111", "tut": "subscription"},
+  "h98": {"title": "远程管理令牌", "body": "必填，以 rpt_ 开头，不回显", "tut": "subscription"},
+  "h99": {"title": "高位监听端口", "body": "方式 1 需要：把被占端口改到高位端口，如 80→10080、443→10443", "tut": null},
+  "h100": {"title": "上游地址", "body": "选填，IP 或域名", "tut": "nodes"},
+  "h101": {"title": "上游端口", "body": "配了地址时必填，1–65535", "tut": "nodes"},
+  "h102": {"title": "上游用户名", "body": "选填，无账号就空着", "tut": "nodes"},
+  "h103": {"title": "上游密码", "body": "选填，留空＝不改", "tut": "nodes"},
+  "h104": {"title": "节点链接模式", "body": "决定后端订阅里这台节点每条入站出几条链接", "tut": null},
+  "h105": {"title": "入站 tag/名称", "body": "必填，节点内唯一；改名即换 tag", "tut": "nodes"},
+  "h106": {"title": "端口", "body": "必填，1–65535", "tut": "nodes"},
+  "h107": {"title": "监听地址", "body": "0.0.0.0 = 全部网卡", "tut": "nodes"},
+  "h108": {"title": "SNI / 域名", "body": "点下拉选常用大站，选“自定义”可手填", "tut": "nodes"},
+  "h109": {"title": "SS 密码", "body": "留空不改；SS2022 密码须是 base64 定长密钥", "tut": "nodes"},
+  "h110": {"title": "SOCKS5 密码", "body": "留空不改", "tut": "nodes"},
+  "h111": {"title": "VLESS flow", "body": "Vision 入站填 xtls-rprx-vision，空着不填也行", "tut": "nodes"},
+  "h112": {"title": "REALITY 回落目标", "body": "默认跟着 SNI 走（SNI:443），一般不用改", "tut": "nodes"},
+  "h113": {"title": "REALITY serverNames", "body": "默认跟着 SNI 走，一般不用改", "tut": "nodes"},
+  "h114": {"title": "REALITY 指纹", "body": "点下拉选预设，选“自定义”可手填", "tut": "nodes"},
+  "h115": {"title": "流量倍率", "body": "默认 1，0.1–100", "tut": "nodes"},
+  "h116": {"title": "端口跳跃段", "body": "只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口", "tut": "nodes"},
+  "h117": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理", "tut": "nodes"},
+  "h118": {"title": "自定义上游地址", "body": "必填，IP 或域名", "tut": "nodes"},
+  "h119": {"title": "自定义上游端口", "body": "必填，1–65535", "tut": "nodes"},
+  "h120": {"title": "自定义上游用户名", "body": "留空不改（换地址后留空＝无账号）", "tut": "nodes"},
+  "h121": {"title": "自定义上游密码", "body": "已设置，留空不改；换地址后留空＝无密码／选填，无密码就空着", "tut": "nodes"},
+  "h122": {"title": "启用", "body": "关掉后节点 60 秒内下线该入站", "tut": "nodes"},
+  "h123": {"title": "自定义天数", "body": "填了就用自定义（1–3650 天），不填用上面的快捷天数", "tut": "landing"},
+  "h124": {"title": "名称 / 备注", "body": "显示名，空着显示落地地址；改名只改显示，不动转发配置", "tut": "landing"},
+  "h125": {"title": "中转地址", "body": "任意门链接用这个地址生成，空着用当前设置", "tut": "landing"},
+  "h126": {"title": "自定义端口", "body": "逗号分隔，如 443,8388；可写 监听:落地，如 10443:443", "tut": null},
+  "h127": {"title": "证书签发方式", "body": "决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动", "tut": null},
+  "h128": {"title": "流量倍率", "body": "实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高", "tut": null},
+  "h129": {"title": "原始节点链接", "body": "选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算", "tut": null},
+  "h130": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”", "tut": null},
+  "h131": {"title": "原始节点链接", "body": "vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头", "tut": "landing"},
+  "h132": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名", "tut": "landing"},
+  "h133": {"title": "新子域名", "body": "如 node2.example.com", "tut": "landing"},
+  "h134": {"title": "粘贴新节点链接", "body": "落地机跑完命令后生成的那条链接", "tut": "landing"},
+  "h135": {"title": "标题", "body": "必填，1–60 字", "tut": "subscription"},
+  "h136": {"title": "内容", "body": "必填，1–2000 字", "tut": "subscription"},
+  "h137": {"title": "名字", "body": "必填，用来认人", "tut": "subscription"},
+  "h138": {"title": "备注", "body": "选填", "tut": "subscription"},
+  "h139": {"title": "套餐档位", "body": "选填，不选＝用默认档位兜底", "tut": "subscription"},
+  "h140": {"title": "所属分组", "body": "选填", "tut": "subscription"},
+  "h141": {"title": "登录账号", "body": "选填，空着自动生成（格式 u-＋12 位随机字符）；生成后在下面成功区显示，事后在用户列表名字列小字里看", "tut": "subscription"},
+  "h142": {"title": "登录密码", "body": "选填，不填＝不能登录（以后在编辑里设密码）；填了最少 6 位", "tut": "subscription"},
+  "h143": {"title": "链接走直连还是中转", "body": "选填，默认“跟随节点”", "tut": "subscription"},
+  "h144": {"title": "新密码", "body": "必填，最少 6 位", "tut": null},
+  "h145": {"title": "名字", "body": "必填", "tut": "subscription"},
+  "h146": {"title": "关联分组", "body": "选填", "tut": "subscription"},
+  "h147": {"title": "流量上限（GB）", "body": "必填，0 = 不限流", "tut": "subscription"},
+  "h148": {"title": "算法", "body": "必填", "tut": "subscription"},
+  "h149": {"title": "重置", "body": "按月时有效", "tut": "subscription"},
+  "h150": {"title": "几号", "body": "自定义时填 1–31", "tut": "subscription"},
+  "h151": {"title": "到期天数", "body": "必填，0 = 永久", "tut": "subscription"},
+  "h152": {"title": "订阅出哪些节点", "body": "必填", "tut": "subscription"},
+  "h153": {"title": "备注", "body": "选填", "tut": "subscription"},
+  "h154": {"title": "落地 IP 或域名", "body": "必填，如 203.0.113.1", "tut": "subscription"},
+  "h155": {"title": "名称 / 备注", "body": "选填，显示名，如 香港-01；空着显示落地地址", "tut": "landing"},
+  "h156": {"title": "原始节点链接", "body": "选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴", "tut": "subscription"},
+  "h157": {"title": "节点名称", "body": "选填，生成链接时的备注名；空着用原始链接自己的备注名", "tut": "subscription"},
+  "h158": {"title": "预设", "body": "落地机装的节点类型", "tut": "subscription"},
+  "h159": {"title": "自定义端口", "body": "必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443", "tut": "subscription"},
+  "h160": {"title": "模式", "body": "任意门：节点域名永远指落地，中转只做端口转发", "tut": "subscription"},
+  "h161": {"title": "中转地址", "body": "任意门链接用这个地址生成", "tut": "subscription"},
+  "h162": {"title": "证书域名", "body": "用于签证书，如 example.com", "tut": "subscription"},
+  "h163": {"title": "证书签发方式", "body": "决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致", "tut": "subscription"},
+  "h164": {"title": "流量上限（GB）", "body": "0 = 不限", "tut": "subscription"},
+  "h165": {"title": "流量倍率", "body": "实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高", "tut": "subscription"},
+  "h166": {"title": "限速（Mbps）", "body": "0 = 不限速", "tut": "subscription"},
+  "h167": {"title": "新子域名", "body": "如 node2.example.com", "tut": "subscription"},
+  "h168": {"title": "粘贴新节点链接", "body": "落地机跑完命令后生成的那条链接", "tut": "landing"},
+  "h169": {"title": "名称 / 备注", "body": "显示名，空着显示落地地址；改名只改显示，不动转发配置", "tut": "landing"},
+  "h170": {"title": "中转地址", "body": "任意门链接用这个地址生成，空着用当前设置", "tut": "subscription"},
+  "h171": {"title": "自定义端口", "body": "逗号分隔，如 443,8388；可写 监听:落地，如 10443:443", "tut": "subscription"},
+  "h172": {"title": "证书签发方式", "body": "决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动", "tut": "subscription"},
+  "h173": {"title": "流量倍率", "body": "实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高", "tut": "subscription"},
+  "h174": {"title": "原始节点链接", "body": "选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算", "tut": "subscription"},
+  "h175": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”", "tut": "subscription"},
+  "h176": {"title": "自定义天数", "body": "填了就用自定义（1–3650 天），不填用上面的快捷天数", "tut": "subscription"},
+  "h177": {"title": "原始节点链接", "body": "vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头", "tut": "subscription"},
+  "h178": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名", "tut": "subscription"},
+  "h179": {"title": "新令牌", "body": "必填，以 rpt_ 开头，不回显", "tut": "subscription"},
+  "h180": {"title": "名称", "body": "必填，最多 64 个字", "tut": "subscription"},
+  "h181": {"title": "地址", "body": "必填，写到端口为止，如 https://域名:11111", "tut": "subscription"},
+  "h182": {"title": "限流端口与倍率", "body": "开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。本台中转机的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。", "bodyManager": "开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。各中转面板的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。", "tut": "traffic"},
+  "h183": {"title": "远程备份（异地备份）", "body": "每天 03:00 定时备份完（点“立即备份”也一样），加密后各传一份到开启的目的地，多个目的地互为备份；本地备份不动。下面列出的是远程存储里的备份，恢复要输口令。远程只留最近 7 份，传完自动删最旧的。", "tut": "backup"},
+  "h184": {"title": "机器监控告警", "body": "每 5 分钟采样一次磁盘、内存与 CPU，超阈值时总览页标红（严重）/标黄（警告），并走上面配好的 Telegram 提醒；没配 Telegram 就只在面板里标色，不报错。同一指标越过阈值只提醒一次，持续超标每小时最多再提醒一次，回落到阈值以下后恢复，下次再越过重新提醒。", "tut": "monitor"},
+  "h185": {"title": "延迟探测", "body": "后台定时对每个落地做 TCP 连接测延迟：只做 TCP 握手，不发任何应用层数据，不会干扰 TLS / Xray。探测目标是落地地址:落地端口（中转配置里的转发目标），不是中转机本地监听端口，所以能真实反映落地在线与否；任意门模式的落地同样探测。离线时总览卡片标红，并走上面配好的 Telegram 提醒（同一落地离线只提醒一次，持续离线每小时最多一次，恢复后报恢复）；没配 Telegram 就只在面板里标红。延迟只显示毫秒数，不做高低判定，避免误判。", "tut": "monitor"},
+  "h186": {"title": "备份", "body": "每次备份都先存本机；开启的目的地（R2/七牛云/更新服务器）开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。", "tut": "backup"},
+  "h187": {"title": "订阅网关", "body": "订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。", "tut": "gateway"},
+};
+function showInfoNote(id) {
+  const n = INFO_NOTES[id];
+  if (!n) return;
+  const mgr = (typeof managerOnly !== 'undefined' && managerOnly);
+  const body = (mgr && n.bodyManager) ? n.bodyManager : (n.body || '');
+  const tut = n.tut || '';
+  openModal('<h2>' + esc(n.title || '说明') + '</h2>' +
+    '<div>' + body + '</div>' +
+    (tut ? '<p style="margin-top:12px"><a href="#" data-goto-tut="' + esc(tut) + '">去教程页看完整版</a></p>' : ''));
+}
+// “!”按钮与“去教程页看完整版”链接的 document 级委托（弹窗里同样生效；
+// 按钮在 label 里时 preventDefault，免得 label 把焦点抢到输入框上）。
+function infoWire() {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-info]');
+    if (b) { e.preventDefault(); showInfoNote(b.dataset.info); return; }
+    const t = e.target.closest('[data-goto-tut]');
+    if (t) { e.preventDefault(); closeModal(); goto('tutorial'); showTutorialTab(t.dataset.gotoTut); }
+  });
+}
 function initNodes() {
   on('#nodes-create-form', 'submit', async (e) => {
     e.preventDefault();
@@ -3024,7 +3238,8 @@ function initNodes() {
   });
   on('#nodes-once-token-copy', 'click', (e) => copyText($('#nodes-once-token').value, e.target));
   on('#nodes-once-cmd-copy', 'click', (e) => copyText($('#nodes-once-cmd').value, e.target));
-  ibHelpWire(); // v1.4.11：添加入站表单字段帮助（ⓘ 按钮＋提示框，document 级委托，弹窗里同样生效）。
+  ibHelpWire(); // v1.4.11：添加入站表单字段帮助（! 按钮＋提示框，document 级委托，弹窗里同样生效）。
+  infoWire(); // v1.4.78：“!”说明弹窗（document 级委托，弹窗里同样生效）。
   dnsTutorialWire(); // v1.4.17：DNS 凭证「怎么获取？」入口（document 级委托，按钮在各家凭证表单里）。
   // 入站模板弹窗的绑定（v1.4.12）：wireNodeInboundsModal 在每次打开入站模板
   // 弹窗时现场绑（三件套＋“手动添加入站”按钮）；手动添加入站是单独的弹窗
@@ -3390,7 +3605,7 @@ async function deleteLanding(index) {
 async function renewLanding(index) {
   const m = openModal('<h2>续期</h2><p>续期只延长时限；如果是因为流量用完被停用，请另外「续量」。</p>' +
     '<label>快捷天数</label><select id="renew-days"><option value="30">30 天</option><option value="90" selected>90 天</option><option value="180">180 天</option><option value="365">365 天</option></select>' +
-    '<label>自定义天数 <span class="hint">填了就用自定义（1–3650 天），不填用上面的快捷天数</span></label><input id="renew-days-custom" type="number" min="1" max="3650" placeholder="如 45">' +
+    '<label>自定义天数 <button type="button" class="info-btn" data-info="h123" aria-label="查看说明">!</button><span class="hint" hidden>填了就用自定义（1–3650 天），不填用上面的快捷天数</span></label><input id="renew-days-custom" type="number" min="1" max="3650" placeholder="如 45">' +
     '<div class="error-box hidden" id="renew-err" hidden></div>' +
     '<div class="btn-row"><button class="btn" id="renew-ok" type="button">确认续期</button><button class="btn secondary" id="renew-cancel" type="button">取消</button></div>');
   const showErr = (msg) => { const eb = $('#renew-err', m); if (eb) { eb.textContent = msg; eb.classList.remove('hidden'); eb.hidden = false; } toast(msg, 'err'); };
@@ -3418,7 +3633,7 @@ function editLanding(index) {
   const m = openModal('<h2>编辑落地：' + esc(displayNameOf(l)) + '</h2>' +
     '<p class="muted">改地址、端口、模式后会重写转发配置并重启 realm，正在用的节点会瞬断几秒；到期与流量状态会跟着新地址走，不会丢。</p>' +
     '<label>落地 IP 或域名</label><input id="edit-landing" value="' + esc(l.landing) + '">' +
-    '<label>名称 / 备注 <span class="hint">显示名，空着显示落地地址；改名只改显示，不动转发配置</span></label><input id="edit-name" value="' + esc(l.name && l.name !== l.landing ? l.name : '') + '" placeholder="' + esc(l.landing) + '" maxlength="64">' +
+    '<label>名称 / 备注 <button type="button" class="info-btn" data-info="h124" aria-label="查看说明">!</button><span class="hint" hidden>显示名，空着显示落地地址；改名只改显示，不动转发配置</span></label><input id="edit-name" value="' + esc(l.name && l.name !== l.landing ? l.name : '') + '" placeholder="' + esc(l.landing) + '" maxlength="64">' +
     '<label>预设</label><select id="edit-preset">' +
     '<option value="1"' + (l.preset === '1' ? ' selected' : '') + '>预设 1：landing-node（Xray 核心）</option>' +
     '<option value="2"' + (l.preset === '2' ? ' selected' : '') + '>预设 2：landing-node（sing-box 核心）</option>' +
@@ -3426,15 +3641,15 @@ function editLanding(index) {
     '<label>模式</label><select id="edit-mode">' +
     '<option value="standard"' + (l.mode !== 'door' ? ' selected' : '') + '>标准模式</option>' +
     '<option value="door"' + (l.mode === 'door' ? ' selected' : '') + '>任意门模式</option></select>' +
-    '<div id="edit-relay-addr-wrap"' + (l.mode === 'door' ? '' : ' class="hidden"') + '><label>中转地址 <span class="hint">任意门链接用这个地址生成，空着用当前设置</span></label>' +
+    '<div id="edit-relay-addr-wrap"' + (l.mode === 'door' ? '' : ' class="hidden"') + '><label>中转地址 <button type="button" class="info-btn" data-info="h125" aria-label="查看说明">!</button><span class="hint" hidden>任意门链接用这个地址生成，空着用当前设置</span></label>' +
     '<input id="edit-relay-addr" value="' + esc(relayAddr) + '" placeholder="留空 = 自动用中转机公网 IP"></div>' +
     '<div id="edit-sb-mode-wrap"' + (l.preset === '2' ? '' : ' class="hidden"') + '><label>sing-box 模式</label><select id="edit-sb-mode">' +
     '<option value="1"' + (sbMode !== '2' ? ' selected' : '') + '>TLS（443）</option>' +
     '<option value="2"' + (sbMode === '2' ? ' selected' : '') + '>明文（8080）</option></select></div>' +
-    '<div id="edit-custom-ports-wrap"' + (l.preset === '3' ? '' : ' class="hidden"') + '><label>自定义端口 <span class="hint">逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>' +
+    '<div id="edit-custom-ports-wrap"' + (l.preset === '3' ? '' : ' class="hidden"') + '><label>自定义端口 <button type="button" class="info-btn" data-info="h126" aria-label="查看说明">!</button><span class="hint" hidden>逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>' +
     '<input id="edit-custom-ports" value="' + esc(customPorts) + '" placeholder="443,8388"></div>' +
     '<label>证书域名</label><input id="edit-cert-domain" value="' + esc(l.cert_domain || '') + '" placeholder="example.com">' +
-    '<label>证书签发方式 <span class="hint">决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动</span></label><select id="edit-cert-mode">' +
+    '<label>证书签发方式 <button type="button" class="info-btn" data-info="h127" aria-label="查看说明">!</button><span class="hint" hidden>决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动</span></label><select id="edit-cert-mode">' +
     '<option value=""' + (!l.cert_mode ? ' selected' : '') + '>未设置（按旧逻辑判断）</option>' +
     '<option value="http01"' + (l.cert_mode === 'http01' ? ' selected' : '') + '>默认走 80（HTTP-01）</option>' +
     '<option value="dns01"' + (l.cert_mode === 'dns01' ? ' selected' : '') + '>DNS 验证 Cloudflare（DNS-01）</option></select>' +
@@ -3446,11 +3661,11 @@ function editLanding(index) {
     '<div id="edit-duration-custom-wrap" class="hidden"><label>自定义天数</label><input id="edit-duration-custom" type="number" min="1" max="3650" placeholder="如 60"></div>' +
     '<label>流量上限（GB，0 = 不限）</label><input id="edit-traffic" type="number" min="0" step="1" value="' + Math.round((t.limit_bytes || 0) / 1073741824) + '">' +
     '<label>流量上限算法</label><select id="edit-traffic-mode"><option value="total"' + (t.limit_mode !== 'monthly' ? ' selected' : '') + '>总量（整个生命周期）</option><option value="monthly"' + (t.limit_mode === 'monthly' ? ' selected' : '') + '>按月（每月重置）</option></select>' +
-    '<label>流量倍率 <span class="hint">实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="edit-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + (l.traffic_multiplier || 1) + '">' +
+    '<label>流量倍率 <button type="button" class="info-btn" data-info="h128" aria-label="查看说明">!</button><span class="hint" hidden>实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="edit-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + (l.traffic_multiplier || 1) + '">' +
     '<label>限速（Mbps，0 = 不限速）</label><input id="edit-speed" type="number" min="0" step="1" value="' + (l.speed_limit_mbps || 0) + '">' +
     '<label class="checkbox-row"><input type="checkbox" id="edit-want-udp"' + (l.want_udp ? ' checked' : '') + '><span style="font-weight:400">同时转发 UDP（HY2 / TUIC 需要）</span></label>' +
-    '<label>原始节点链接 <span class="hint">选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算</span></label><input id="edit-orig-link" value="' + esc(l.orig_link || '') + '" placeholder="vless://…">' +
-    '<label>节点名称 <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”</span></label><input id="edit-link-name" value="' + esc(l.orig_link_name || '') + '" placeholder="如 香港-01" maxlength="64">' +
+    '<label>原始节点链接 <button type="button" class="info-btn" data-info="h129" aria-label="查看说明">!</button><span class="hint" hidden>选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算</span></label><input id="edit-orig-link" value="' + esc(l.orig_link || '') + '" placeholder="vless://…">' +
+    '<label>节点名称 <button type="button" class="info-btn" data-info="h130" aria-label="查看说明">!</button><span class="hint" hidden>选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”</span></label><input id="edit-link-name" value="' + esc(l.orig_link_name || '') + '" placeholder="如 香港-01" maxlength="64">' +
     '<div class="btn-row"><button class="btn" id="edit-ok" type="button">保存（重启 realm 生效）</button><button class="btn secondary" id="edit-cancel" type="button">取消</button></div>');
   onIn(m, '#edit-cancel', 'click', closeModal);
   const syncEdit = () => {
@@ -3556,8 +3771,8 @@ async function pasteOrigLink(index) {
   const l = landingsCache.find((x) => x.index === index);
   const m = openModal('<h2>补粘贴原始链接' + (l ? '：' + esc(displayNameOf(l)) : '') + '</h2>' +
     '<p class="muted">把落地机上生成的节点链接粘贴进来，面板会算出中转 + 直连链接，卡片上直接显示，历史记录里也会记一笔。原始链接只存在面板自己的状态文件里，不会进日志与审计。</p>' +
-    '<label>原始节点链接 <span class="hint">vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头</span></label><input id="paste-orig-link" placeholder="vless://…">' +
-    '<label>节点名称 <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名</span></label><input id="paste-link-name" placeholder="如 香港-01" maxlength="64">' +
+    '<label>原始节点链接 <button type="button" class="info-btn" data-info="h131" aria-label="查看说明">!</button><span class="hint" hidden>vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头</span></label><input id="paste-orig-link" placeholder="vless://…">' +
+    '<label>节点名称 <button type="button" class="info-btn" data-info="h132" aria-label="查看说明">!</button><span class="hint" hidden>选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名</span></label><input id="paste-link-name" placeholder="如 香港-01" maxlength="64">' +
     '<div class="error-box hidden" id="paste-err" hidden></div>' +
     '<div class="btn-row"><button class="btn" id="paste-ok" type="button">生成中转链接</button><button class="btn secondary" id="paste-cancel" type="button">取消</button></div>');
   const showPasteErr = (msg) => { const eb = $('#paste-err', m); if (eb) { eb.textContent = msg; eb.classList.remove('hidden'); eb.hidden = false; } toast(msg, 'err'); };
@@ -3630,7 +3845,7 @@ async function addNodeWizard(index) {
   const m = openModal('<h2>给落地加节点（第 1 步，共 2 步）</h2>' +
     '<p>面板在中转机上，够不着落地机，所以分两步走：先填新子域名，拿到落地机命令；到落地机跑完命令，再把新链接粘贴回来登记。</p>' +
     '<p class="small">落地：' + esc(l ? displayNameOf(l) : index) + '</p>' +
-    '<label>新子域名 <span class="hint">如 node2.example.com</span></label><input id="wizard-sub" placeholder="node2.example.com">' +
+    '<label>新子域名 <button type="button" class="info-btn" data-info="h133" aria-label="查看说明">!</button><span class="hint" hidden>如 node2.example.com</span></label><input id="wizard-sub" placeholder="node2.example.com">' +
     '<div class="btn-row"><button class="btn" id="wz-next" type="button">生成落地机命令</button><button class="btn secondary" id="wz-cancel" type="button">取消</button></div>');
   onIn(m, '#wz-cancel', 'click', closeModal);
   onIn(m, '#wz-next', 'click', async () => {
@@ -3642,7 +3857,7 @@ async function addNodeWizard(index) {
       const m2 = openModal('<h2>给落地加节点（第 2 步，共 2 步）</h2>' +
         '<p>到落地机上执行下面这条命令，跑完会生成新节点链接：</p>' +
         (cmd ? '<pre class="cmd">' + esc(cmd) + '</pre><div class="btn-row"><button class="btn secondary sm" type="button" data-copy="' + esc(cmd) + '">复制命令</button></div>' : '<p class="muted">后端未返回命令，请联系管理员确认命令模板。</p>') +
-        '<label>粘贴新节点链接 <span class="hint">落地机跑完命令后生成的那条链接</span></label><input id="wz-link" placeholder="vless://…@' + esc(sub) + ':443?…">' +
+        '<label>粘贴新节点链接 <button type="button" class="info-btn" data-info="h134" aria-label="查看说明">!</button><span class="hint" hidden>落地机跑完命令后生成的那条链接</span></label><input id="wz-link" placeholder="vless://…@' + esc(sub) + ':443?…">' +
         '<div class="btn-row"><button class="btn" id="wz-done" type="button">登记并生成 twin</button><button class="btn secondary" id="wz-back" type="button">上一步</button></div>');
       onIn(m2, '#wz-back', 'click', () => addNodeWizard(index));
       onIn(m2, '#wz-done', 'click', async () => {
@@ -3746,8 +3961,8 @@ function initSubwsTabs() {
 // 上次点的记 localStorage。管理面板模式下只显示相关主题：部署与
 // 落地两个选项卡隐藏（data-manager="0"），停在被隐藏的选项卡上时回
 // 快速上手；键盘方向键只在可见的选项卡之间移动。
-const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
-const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];
+const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];
+const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];
 const TUT_TAB_KEY = 'relay-panel-tutorial-tab';
 function tutTabValid(id) { return TUT_TABS.indexOf(id) >= 0; }
 function tutTabVisible(id) { return !managerOnly || TUT_MANAGER_TABS.indexOf(id) >= 0; }
@@ -4775,10 +4990,7 @@ async function loadSettingsPage(opts) {
     // 不准确（本机不是中转机，倍率是流量经过的那台中转面板的），与下面
     // 的倍率说明并排看会打架；两段文案按模式显隐，只换主语、公式与数字
     // 不动（完整面板上“本台中转机”保持原样），与倍率说明块同一做法。
-    const rlf = document.getElementById('rate-limit-formula-full');
-    if (rlf) rlf.classList.toggle('hidden', modeOn);
-    const rlm = document.getElementById('rate-limit-formula-manager');
-    if (rlm) rlm.classList.toggle('hidden', !modeOn);
+    // v1.4.78：限流公式两段常驻 hidden，文案收进“!”（h182，body/bodyManager 按模式取）。
     // v1.4.36：managerOnly 与设置接口下发的保持同步，并应用管理面板模式
     // 下设置页选项卡可见性（藏“域名与反代”，正停在它上面时回基础）。
     managerOnly = modeOn;
@@ -5000,7 +5212,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>AliyunDNSFullAccess（只能管理云解析 DNS，碰不到账号里其他云资源）。</p>' +
     '<p><b>拿到的是什么：</b>AccessKey ID（<code>LTAIxxxx</code> 开头）+ AccessKey Secret；面板里分别填到「AccessKey ID」和「AccessKey Secret」两栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>不要用主账号的 AccessKey，那把钥匙能动账号里的一切。</li><li>Secret 只显示一次，关掉页面就再也看不到；丢了只能删掉旧密钥重新创建。</li><li>授权后等约 1 分钟让权限生效再签发，否则会报无权限。</li><li>域名要先在阿里云云解析 DNS 里添加。</li></ul>',
+    '<ul><li>不要用主账号的 AccessKey，那把钥匙能动账号里的一切。</li><li>Secret 只显示一次，关掉页面就再也看不到；丢了只能删掉旧密钥重新创建。</li><li>授权后等约 1 分钟让权限生效再签发，否则会报无权限。</li><li>域名要先在阿里云云解析 DNS 里添加。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://www.alibabacloud.com/help/en/ram/user-guide/create-an-accesskey-pair" target="_blank" rel="noopener">https://www.alibabacloud.com/help/en/ram/user-guide/create-an-accesskey-pair</a></p>',
   dnspod: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://console.dnspod.cn" target="_blank" rel="noopener">https://console.dnspod.cn</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5008,7 +5222,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>经典版 API Token 不分 scope；注意面板要的是 DNSPod 经典版 Token，不是腾讯云 CAM 的 SecretId / SecretKey。</p>' +
     '<p><b>拿到的是什么：</b>Token ID（一串数字）+ Token；面板里分别填到「Token ID」和「Token」两栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>Token 只显示一次，关掉页面就再也看不到。</li><li>域名必须先在 DNSPod 添加并把 NS 指到 DNSPod，否则 API 写了记录也不生效。</li></ul>',
+    '<ul><li>Token 只显示一次，关掉页面就再也看不到。</li><li>域名必须先在 DNSPod 添加并把 NS 指到 DNSPod，否则 API 写了记录也不生效。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://docs.dnspod.com/" target="_blank" rel="noopener">https://docs.dnspod.com/</a></p>',
   route53: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://console.aws.amazon.com/iam/" target="_blank" rel="noopener">https://console.aws.amazon.com/iam/</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5016,7 +5232,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>AmazonRoute53FullAccess（只管 Route 53）。</p>' +
     '<p><b>拿到的是什么：</b>AccessKey ID（<code>AKIAxxxx</code> 开头）+ Secret Access Key；面板里分别填到「AccessKey ID」和「Secret Access Key」两栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>不要用根账号的访问密钥。</li><li>Secret 只显示一次，关掉对话框就再也看不到；丢了只能删掉重建。</li><li>域名要先在 Route 53 建一个公有 Hosted Zone，并把域名 NS 改成 Route 53 给的 4 个 NS。</li><li>一个用户最多 2 个访问密钥，满了要先删旧的才能建新的。</li></ul>',
+    '<ul><li>不要用根账号的访问密钥。</li><li>Secret 只显示一次，关掉对话框就再也看不到；丢了只能删掉重建。</li><li>域名要先在 Route 53 建一个公有 Hosted Zone，并把域名 NS 改成 Route 53 给的 4 个 NS。</li><li>一个用户最多 2 个访问密钥，满了要先删旧的才能建新的。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access-key-self-managed.html" target="_blank" rel="noopener">https://docs.aws.amazon.com/IAM/latest/UserGuide/access-key-self-managed.html</a></p>',
   godaddy: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://developer.godaddy.com/keys" target="_blank" rel="noopener">https://developer.godaddy.com/keys</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5044,7 +5262,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>domain 的 Read + Write（读和改域名记录）；想省事也可直接选 Full Access，但权限更大。</p>' +
     '<p><b>拿到的是什么：</b>Personal Access Token，以 <code>dop_v1_xxxx</code> 开头；面板里填到「Personal Access Token」那一栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>令牌只显示一次，关掉页面就再也看不到。</li><li>域名要先在 DigitalOcean 的 Networking → Domains 里添加。</li><li>选 Full Access 的令牌能动账号里一切资源，优先用自定义 scope。</li></ul>',
+    '<ul><li>令牌只显示一次，关掉页面就再也看不到。</li><li>域名要先在 DigitalOcean 的 Networking → Domains 里添加。</li><li>选 Full Access 的令牌能动账号里一切资源，优先用自定义 scope。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://docs.digitalocean.com/reference/api/create-personal-access-token/" target="_blank" rel="noopener">https://docs.digitalocean.com/reference/api/create-personal-access-token/</a></p>',
   linode: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://cloud.linode.com/profile/tokens" target="_blank" rel="noopener">https://cloud.linode.com/profile/tokens</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5062,7 +5282,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>无 scope；每账号一把，可用 IP 允许列表限制来源。</p>' +
     '<p><b>拿到的是什么：</b>API Key；面板里填到「API Key」那一栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>Key 只显示一次，关掉页面就再也看不到。</li><li>域名要先在 Vultr 的 DNS 里添加。</li><li>开了 Access Control 又没加面板服务器 IP，调用会直接被拒绝。</li></ul>',
+    '<ul><li>Key 只显示一次，关掉页面就再也看不到。</li><li>域名要先在 Vultr 的 DNS 里添加。</li><li>开了 Access Control 又没加面板服务器 IP，调用会直接被拒绝。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://docs.vultr.com/" target="_blank" rel="noopener">https://docs.vultr.com/</a></p>',
   bunny: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://dash.bunny.net/account/api-key" target="_blank" rel="noopener">https://dash.bunny.net/account/api-key</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5074,7 +5296,7 @@ const DNS_TUTORIALS = {
     '<p><b>相关链接：</b></p>' +
     '<p><a href="https://bunny.net/docs/api-reference/authentication" target="_blank" rel="noopener">https://bunny.net/docs/api-reference/authentication</a></p>',
   hetzner: '<p><b>去哪里：</b></p>' +
-    '<p><a href="https://console.hetzner.cloud" target="_blank" rel="noopener">https://console.hetzner.cloud</a></p>' +
+    '<p><a href="https://console.hetzner.com" target="_blank" rel="noopener">https://console.hetzner.com</a></p>' +
     '<p><b>步骤：</b></p>' +
     '<ol><li>登录 Hetzner Cloud Console。</li><li>选你的项目（没有先建一个；令牌只属于这一个项目）。</li><li>左侧点 Security，上方点 API Tokens。</li><li>点 Generate API Token。</li><li>填描述（如 <code>acme-dns</code>），权限选 Read &amp; Write。</li><li>点生成，立刻复制令牌，只显示一次。</li></ol>' +
     '<p><b>要开什么权限：</b>Read &amp; Write（项目级）。</p>' +
@@ -5100,7 +5322,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>Manage domain name technical configurations（建议同时勾 See and renew domain names，方便核对域名）。</p>' +
     '<p><b>拿到的是什么：</b>Personal Access Token；面板里填到「Personal Access Token」那一栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>令牌有有效期（最长 1 年），到期前须重新生成并换进面板，Gandi 不会提醒。</li><li>不要用旧的 API Key（已废弃、不能限范围）。</li><li>域名必须用 LiveDNS 域名服务器（NS 是 <code>ns-*.gandi.net</code>）；经典 DNS（<code>*.dns.gandi.net</code>）不兼容，须先迁到 LiveDNS。</li></ul>',
+    '<ul><li>令牌有有效期（最长 1 年），到期前须重新生成并换进面板，Gandi 不会提醒。</li><li>不要用旧的 API Key（已废弃、不能限范围）。</li><li>域名必须用 LiveDNS 域名服务器（NS 是 <code>ns-*.gandi.net</code>）；经典 DNS（<code>*.dns.gandi.net</code>）不兼容，须先迁到 LiveDNS。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://docs.gandi.net/en/managing_an_organization/organizations/personal_access_token.html" target="_blank" rel="noopener">https://docs.gandi.net/en/managing_an_organization/organizations/personal_access_token.html</a></p>',
   namesilo: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://www.namesilo.com/account/api-manager" target="_blank" rel="noopener">https://www.namesilo.com/account/api-manager</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5108,7 +5332,9 @@ const DNS_TUTORIALS = {
     '<p><b>要开什么权限：</b>无 scope 可选。</p>' +
     '<p><b>拿到的是什么：</b>API Key；面板里填到「API Key」那一栏。</p>' +
     '<p><b>注意：</b></p>' +
-    '<ul><li>域名要先在 NameSilo 注册。</li><li>API Key 会放在请求地址的查询串里传输，不要把它贴到群里或公开日志里。</li></ul>',
+    '<ul><li>域名要先在 NameSilo 注册。</li><li>API Key 会放在请求地址的查询串里传输，不要把它贴到群里或公开日志里。</li></ul>' +
+    '<p><b>相关链接：</b></p>' +
+    '<p><a href="https://www.namesilo.com/blog/en/api/how-to-set-up-the-namesilo-reseller-api-in-2026" target="_blank" rel="noopener">https://www.namesilo.com/blog/en/api/how-to-set-up-the-namesilo-reseller-api-in-2026</a></p>',
   desec: '<p><b>去哪里：</b></p>' +
     '<p><a href="https://desec.io" target="_blank" rel="noopener">https://desec.io</a></p>' +
     '<p><b>步骤：</b></p>' +
@@ -5540,8 +5766,7 @@ function initSettings() {
   on('#sub-user-copy-plain', 'click', (e) => { copyText(subLinkWithMode($('#sub-user-url-value').textContent, 'plain'), e.target); });
   on('#sub-user-qr', 'click', async () => { await showSubQrModal('user'); });
   document.querySelectorAll('[data-gateway-type]').forEach((b) => b.addEventListener('click', async () => { await loadGatewayCode(b.dataset.gatewayType); }));
-  on('#gateway-copy', 'click', (e) => { copyText($('#gateway-code').textContent, e.target); });
-  on('#gateway-check', 'click', async () => { await checkGateway(); });
+  // v1.4.78：复制/检测按钮只在网关弹窗里存在，打开弹窗后现场绑（见 loadGatewayCode）。
   on('#update-check', 'click', async () => {
     try {
       const r = await api('/api/v1/update/check');
@@ -5667,7 +5892,7 @@ function initSettings() {
     catch (err) { toast('测试失败：' + err.message, 'err'); }
   });
   on('#rb-up-keygen', 'click', async () => {
-    const ok = await confirmModal('生成密钥对', '<p>面板会生成一对新的 Ed25519 密钥，私钥只存本机、绝不传出去。重新生成会让旧公钥同时失效，须把新公钥重新加到更新服务器 backup 用户的 authorized_keys，再点“测试上传”。确定生成吗？</p>', '生成密钥对', true);
+    const ok = await confirmModal('生成密钥对', '<p>面板会生成一对新的 Ed25519 密钥，私钥只存本机、绝不传出去。重新生成会让旧公钥同时失效，须把新公钥重新加到更新服务器 panel-backup 用户的 authorized_keys，再点“测试上传”。确定生成吗？</p>', '生成密钥对', true);
     if (!ok) return;
     try {
       const r = await apiPost('/api/v1/settings/remote-backup/update-server/keygen', {});
@@ -5886,7 +6111,7 @@ function renderUpdateServerKey(pub, fingerprint) {
   const w = $('#rb-up-key');
   if (!w) return;
   if (!pub) { w.textContent = '还没生成密钥对，先点“生成密钥对”。'; return; }
-  w.innerHTML = '公钥（加到更新服务器 backup 用户的 authorized_keys）：<br><code>' + esc(pub) + '</code> <button class="btn secondary sm" type="button" id="rb-up-copy-key">复制公钥</button>' +
+  w.innerHTML = '公钥（加到更新服务器 panel-backup 用户的 authorized_keys）：<br><code>' + esc(pub) + '</code> <button class="btn secondary sm" type="button" id="rb-up-copy-key">复制公钥</button>' +
     (fingerprint ? '<br>服务器主机密钥指纹：' + esc(fingerprint) : '<br>服务器主机密钥：还没确认，点“测试上传”后记录。');
   on('#rb-up-copy-key', 'click', async () => {
     try { await navigator.clipboard.writeText(pub); toast('公钥已复制', 'ok'); }
@@ -6672,8 +6897,8 @@ function openAnnouncementModal(a) {
   const m = openModal('<h2>' + esc(isEdit ? '编辑公告' : '新建公告') + '</h2>' +
     '<p class="muted small">发到客户端首页公告栏：置顶的排在前面，其余按创建时间倒序。</p>' +
     '<div class="form-grid">' +
-    '<div class="full"><label for="announcement-title">标题 <span class="hint">必填，1–60 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-title" aria-label="标题填写说明" aria-expanded="false">ⓘ</button></label><input id="announcement-title" type="text" value="' + esc(p.title || '') + '" placeholder="如 维护通知" maxlength="60"></div>' +
-    '<div class="full"><label for="announcement-body">内容 <span class="hint">必填，1–2000 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-body" aria-label="内容填写说明" aria-expanded="false">ⓘ</button></label><textarea id="announcement-body" rows="5" maxlength="2000" placeholder="多行纯文本，如维护时间、影响范围">' + esc(p.body || '') + '</textarea></div>' +
+    '<div class="full"><label for="announcement-title">标题 <button type="button" class="info-btn" data-info="h135" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–60 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-title" aria-label="标题填写说明" aria-expanded="false">!</button></label><input id="announcement-title" type="text" value="' + esc(p.title || '') + '" placeholder="如 维护通知" maxlength="60"></div>' +
+    '<div class="full"><label for="announcement-body">内容 <button type="button" class="info-btn" data-info="h136" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–2000 字</span><button type="button" class="ib-help-btn" data-ib-help="announcement-body" aria-label="内容填写说明" aria-expanded="false">!</button></label><textarea id="announcement-body" rows="5" maxlength="2000" placeholder="多行纯文本，如维护时间、影响范围">' + esc(p.body || '') + '</textarea></div>' +
     '<div class="full"><label class="check-inline"><input id="announcement-pinned" type="checkbox"' + (p.pinned ? ' checked' : '') + '> 置顶（置顶的公告排在前面）</label></div>' +
     '</div>' +
     '<div class="error-box" data-ann-error hidden></div>' +
@@ -7368,13 +7593,13 @@ async function openSubUserModal() {
   const m = openModal('<h2>新建订阅用户</h2>' +
     '<p class="muted small">每人一条独立链接；登录后按档位拿节点、看流量与到期。选档位后流量、到期、分组按档位默认值填好，可再改。</p>' +
     '<div class="form-grid">' +
-    '<div><label for="new-user-name">名字 <span class="hint">必填，用来认人</span></label><input id="new-user-name" type="text" placeholder="例如：张三的手机" maxlength="64"></div>' +
-    '<div><label for="new-user-note">备注 <span class="hint">选填</span></label><input id="new-user-note" type="text" placeholder="选填，例如：备用机"></div>' +
-    '<div><label for="new-user-plan">套餐档位 <span class="hint">选填，不选＝用默认档位兜底</span><button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">ⓘ</button></label><select id="new-user-plan" data-uf-plan><option value="">不选（用默认档位）</option>' + planSelectOptions('') + '</select><div class="small muted" data-uf-plan-hint></div></div>' +
-    '<div><label for="new-user-group">所属分组 <span class="hint">选填</span></label><select id="new-user-group" data-uf-group><option value="">不分组</option>' + (subGroupsCache || []).map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select><div class="small muted" data-uf-group-hint></div><div class="small muted">进了组，订阅按组的落地出内容；自己的勾选保留着，出组后恢复。</div></div>' +
-    '<div><label for="new-user-username">登录账号 <span class="hint">选填，空着自动生成（格式 u-＋12 位随机字符）；生成后在下面成功区显示，事后在用户列表名字列小字里看</span><button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">ⓘ</button></label><input id="new-user-username" type="text" placeholder="留空自动生成" maxlength="64"></div>' +
-    '<div><label for="new-user-password">登录密码 <span class="hint">选填，不填＝不能登录（以后在编辑里设密码）；填了最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="new-user-password" type="password" autocomplete="new-password" placeholder="留空 = 不能登录" maxlength="64"></div>' +
-    '<div><label for="new-user-link-mode">链接走直连还是中转 <span class="hint">选填，默认“跟随节点”</span><button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">ⓘ</button></label><select id="new-user-link-mode" data-uf-link-mode>' + subLinkModeOptions('') + '</select><div class="small muted">订阅级设置优先于节点级：显式选了就按这个订阅的来，覆盖节点上的模式；选“跟随节点”时按节点模式出，和以前一样。</div></div>' +
+    '<div><label for="new-user-name">名字 <button type="button" class="info-btn" data-info="h137" aria-label="查看说明">!</button><span class="hint" hidden>必填，用来认人</span></label><input id="new-user-name" type="text" placeholder="例如：张三的手机" maxlength="64"></div>' +
+    '<div><label for="new-user-note">备注 <button type="button" class="info-btn" data-info="h138" aria-label="查看说明">!</button><span class="hint" hidden>选填</span></label><input id="new-user-note" type="text" placeholder="选填，例如：备用机"></div>' +
+    '<div><label for="new-user-plan">套餐档位 <button type="button" class="info-btn" data-info="h139" aria-label="查看说明">!</button><span class="hint" hidden>选填，不选＝用默认档位兜底</span><button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">!</button></label><select id="new-user-plan" data-uf-plan><option value="">不选（用默认档位）</option>' + planSelectOptions('') + '</select><div class="small muted" data-uf-plan-hint></div></div>' +
+    '<div><label for="new-user-group">所属分组 <button type="button" class="info-btn" data-info="h140" aria-label="查看说明">!</button><span class="hint" hidden>选填</span></label><select id="new-user-group" data-uf-group><option value="">不分组</option>' + (subGroupsCache || []).map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select><div class="small muted" data-uf-group-hint></div><div class="small muted">进了组，订阅按组的落地出内容；自己的勾选保留着，出组后恢复。</div></div>' +
+    '<div><label for="new-user-username">登录账号 <button type="button" class="info-btn" data-info="h141" aria-label="查看说明">!</button><span class="hint" hidden>选填，空着自动生成（格式 u-＋12 位随机字符）；生成后在下面成功区显示，事后在用户列表名字列小字里看</span><button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">!</button></label><input id="new-user-username" type="text" placeholder="留空自动生成" maxlength="64"></div>' +
+    '<div><label for="new-user-password">登录密码 <button type="button" class="info-btn" data-info="h142" aria-label="查看说明">!</button><span class="hint" hidden>选填，不填＝不能登录（以后在编辑里设密码）；填了最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">!</button></label><input id="new-user-password" type="password" autocomplete="new-password" placeholder="留空 = 不能登录" maxlength="64"></div>' +
+    '<div><label for="new-user-link-mode">链接走直连还是中转 <button type="button" class="info-btn" data-info="h143" aria-label="查看说明">!</button><span class="hint" hidden>选填，默认“跟随节点”</span><button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">!</button></label><select id="new-user-link-mode" data-uf-link-mode>' + subLinkModeOptions('') + '</select><div class="small muted">订阅级设置优先于节点级：显式选了就按这个订阅的来，覆盖节点上的模式；选“跟随节点”时按节点模式出，和以前一样。</div></div>' +
     '</div>' +
     '<div style="margin-top:12px">' + subModeSelectHTML('sub-new-mode', '') + '</div>' +
     '<div class="form-row"><label class="small">到期时间：<input type="date" data-uf-expiry disabled></label>' +
@@ -7382,7 +7607,7 @@ async function openSubUserModal() {
     '<span class="small muted">勾永久 = 永不过期；填日期 = 当天 23:59:59 到期，到期后这条订阅打不开。</span></div>' +
     trafficLimitHTML({}) +
     '<p class="small muted">开了限流才给这个人建独立转发（独立端口 → 同一落地），不开限流的继续走共享端口；超量时 80% 发 Telegram 提醒、100% 自动停用，续量或等下个周期恢复。统计是上行 + 下行合计、按 L3 字节计（含包头，比客户端显示的多几个百分点），分钟级采样、超一点正常，配额留点余量。</p>' +
-    '<div style="margin-top:12px"><label class="small">后端指派：<select data-uf-backend-scope style="width:220px"><option value="group" selected>跟档位分组走</option><option value="all">全部——所有后端节点，全部入站</option><option value="node">指定节点——保存后去“发到节点”里勾</option><option value="inbound">指定入站——保存后去“发到节点”里勾</option></select> <button type="button" class="ib-help-btn" data-ib-help="user-backend" aria-label="后端指派填写说明" aria-expanded="false">ⓘ</button></label>' +
+    '<div style="margin-top:12px"><label class="small">后端指派：<select data-uf-backend-scope style="width:220px"><option value="group" selected>跟档位分组走</option><option value="all">全部——所有后端节点，全部入站</option><option value="node">指定节点——保存后去“发到节点”里勾</option><option value="inbound">指定入站——保存后去“发到节点”里勾</option></select> <button type="button" class="ib-help-btn" data-ib-help="user-backend" aria-label="后端指派填写说明" aria-expanded="false">!</button></label>' +
     '<span class="small muted">与“发到节点”弹窗的四级口径一致。</span></div>' +
     '<div class="error-box" data-user-error hidden></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn" type="button" data-uf-save>新建</button>' +
@@ -7451,7 +7676,7 @@ async function openSubUserModal() {
 async function openSubResetPasswordModal(u) {
   const m = openModal('<h2>重置密码：' + esc(u.name || u.id) + '</h2>' +
     '<p class="muted small">重置后该用户已登录的客户端会话将被吊销，须用新密码重新登录；订阅链接不变，其他人照常。</p>' +
-    '<div><label for="reset-pw">新密码 <span class="hint">必填，最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label><input id="reset-pw" type="password" autocomplete="new-password" data-reset-pw placeholder="最少 6 位" maxlength="64"></div>' +
+    '<div><label for="reset-pw">新密码 <button type="button" class="info-btn" data-info="h144" aria-label="查看说明">!</button><span class="hint" hidden>必填，最少 6 位</span><button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">!</button></label><input id="reset-pw" type="password" autocomplete="new-password" data-reset-pw placeholder="最少 6 位" maxlength="64"></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn danger" type="button" data-reset-save>重置密码</button>' +
     '<button class="btn secondary" type="button" data-reset-cancel>取消</button></div>');
   if (!m) return;
@@ -7555,16 +7780,16 @@ function openSubPlanModal(plan) {
   const m = openModal('<h2>' + esc(isEdit ? '编辑档位' : '新建档位') + '</h2>' +
     '<p class="muted small">档位是一套默认值：建用户时选档位，流量、到期与分组按这里填好，可再改。</p>' +
     '<div class="form-grid">' +
-    '<div><label for="plan-name">名字 <span class="hint">必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-name" aria-label="名字填写说明" aria-expanded="false">ⓘ</button></label><input id="plan-name" type="text" value="' + esc(p.name || '') + '" placeholder="如 默认、V1" maxlength="64"></div>' +
-    '<div><label for="plan-group">关联分组 <span class="hint">选填</span><button type="button" class="ib-help-btn" data-ib-help="plan-group" aria-label="关联分组填写说明" aria-expanded="false">ⓘ</button></label><select id="plan-group"><option value="">不关联</option>' + (subGroupsCache || []).map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select></div>' +
-    '<div><label for="plan-traffic-gb">流量上限（GB） <span class="hint">必填，0 = 不限流</span><button type="button" class="ib-help-btn" data-ib-help="plan-traffic" aria-label="流量上限填写说明" aria-expanded="false">ⓘ</button></label><input id="plan-traffic-gb" type="number" min="0" step="0.01" value="' + esc(mbToGbDisplay(p.traffic_limit_mb)) + '"></div>' +
+    '<div><label for="plan-name">名字 <button type="button" class="info-btn" data-info="h145" aria-label="查看说明">!</button><span class="hint" hidden>必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-name" aria-label="名字填写说明" aria-expanded="false">!</button></label><input id="plan-name" type="text" value="' + esc(p.name || '') + '" placeholder="如 默认、V1" maxlength="64"></div>' +
+    '<div><label for="plan-group">关联分组 <button type="button" class="info-btn" data-info="h146" aria-label="查看说明">!</button><span class="hint" hidden>选填</span><button type="button" class="ib-help-btn" data-ib-help="plan-group" aria-label="关联分组填写说明" aria-expanded="false">!</button></label><select id="plan-group"><option value="">不关联</option>' + (subGroupsCache || []).map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select></div>' +
+    '<div><label for="plan-traffic-gb">流量上限（GB） <button type="button" class="info-btn" data-info="h147" aria-label="查看说明">!</button><span class="hint" hidden>必填，0 = 不限流</span><button type="button" class="ib-help-btn" data-ib-help="plan-traffic" aria-label="流量上限填写说明" aria-expanded="false">!</button></label><input id="plan-traffic-gb" type="number" min="0" step="0.01" value="' + esc(mbToGbDisplay(p.traffic_limit_mb)) + '"></div>' +
     '<p class="small muted" data-plan-tl-note hidden>不限流时不用填算法、重置与几号。</p>' +
-    '<div><label for="plan-traffic-mode">算法 <span class="hint">必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-traffic-mode" aria-label="算法填写说明" aria-expanded="false">ⓘ</button></label><select id="plan-traffic-mode"><option value="total">累计（整个生命周期）</option><option value="monthly">按月（每月重置）</option></select></div>' +
-    '<div><label for="plan-reset">重置 <span class="hint">按月时有效</span><button type="button" class="ib-help-btn" data-ib-help="plan-reset" aria-label="重置填写说明" aria-expanded="false">ⓘ</button></label><select id="plan-reset"><option value="monthly">每月 1 号</option><option value="anniversary">跟随生成日</option><option value="custom">自定义每月几号</option></select></div>' +
-    '<div><label for="plan-reset-day">几号 <span class="hint">自定义时填 1–31</span></label><input id="plan-reset-day" type="number" min="1" max="31" value="' + esc(String(p.reset_day || 1)) + '"></div>' +
-    '<div><label for="plan-expires">到期天数 <span class="hint">必填，0 = 永久</span><button type="button" class="ib-help-btn" data-ib-help="plan-expires" aria-label="到期天数填写说明" aria-expanded="false">ⓘ</button></label><input id="plan-expires" type="number" min="0" step="1" value="' + esc(String(p.expires_days == null ? 0 : p.expires_days)) + '"><div class="small muted" data-plan-expires-example></div></div>' +
-    '<div><label for="plan-mode">订阅出哪些节点 <span class="hint">必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-content" aria-label="订阅出哪些节点填写说明" aria-expanded="false">ⓘ</button></label><select id="plan-mode"><option value="both">全部</option><option value="relay">仅中转</option><option value="direct">仅直连</option></select></div>' +
-    '<div class="full"><label for="plan-note">备注 <span class="hint">选填</span><button type="button" class="ib-help-btn" data-ib-help="plan-note" aria-label="备注填写说明" aria-expanded="false">ⓘ</button></label><input id="plan-note" type="text" value="' + esc(p.note || '') + '" placeholder="选填，如价格、适用人群"></div>' +
+    '<div><label for="plan-traffic-mode">算法 <button type="button" class="info-btn" data-info="h148" aria-label="查看说明">!</button><span class="hint" hidden>必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-traffic-mode" aria-label="算法填写说明" aria-expanded="false">!</button></label><select id="plan-traffic-mode"><option value="total">累计（整个生命周期）</option><option value="monthly">按月（每月重置）</option></select></div>' +
+    '<div><label for="plan-reset">重置 <button type="button" class="info-btn" data-info="h149" aria-label="查看说明">!</button><span class="hint" hidden>按月时有效</span><button type="button" class="ib-help-btn" data-ib-help="plan-reset" aria-label="重置填写说明" aria-expanded="false">!</button></label><select id="plan-reset"><option value="monthly">每月 1 号</option><option value="anniversary">跟随生成日</option><option value="custom">自定义每月几号</option></select></div>' +
+    '<div><label for="plan-reset-day">几号 <button type="button" class="info-btn" data-info="h150" aria-label="查看说明">!</button><span class="hint" hidden>自定义时填 1–31</span></label><input id="plan-reset-day" type="number" min="1" max="31" value="' + esc(String(p.reset_day || 1)) + '"></div>' +
+    '<div><label for="plan-expires">到期天数 <button type="button" class="info-btn" data-info="h151" aria-label="查看说明">!</button><span class="hint" hidden>必填，0 = 永久</span><button type="button" class="ib-help-btn" data-ib-help="plan-expires" aria-label="到期天数填写说明" aria-expanded="false">!</button></label><input id="plan-expires" type="number" min="0" step="1" value="' + esc(String(p.expires_days == null ? 0 : p.expires_days)) + '"><div class="small muted" data-plan-expires-example></div></div>' +
+    '<div><label for="plan-mode">订阅出哪些节点 <button type="button" class="info-btn" data-info="h152" aria-label="查看说明">!</button><span class="hint" hidden>必填</span><button type="button" class="ib-help-btn" data-ib-help="plan-content" aria-label="订阅出哪些节点填写说明" aria-expanded="false">!</button></label><select id="plan-mode"><option value="both">全部</option><option value="relay">仅中转</option><option value="direct">仅直连</option></select></div>' +
+    '<div class="full"><label for="plan-note">备注 <button type="button" class="info-btn" data-info="h153" aria-label="查看说明">!</button><span class="hint" hidden>选填</span><button type="button" class="ib-help-btn" data-ib-help="plan-note" aria-label="备注填写说明" aria-expanded="false">!</button></label><input id="plan-note" type="text" value="' + esc(p.note || '') + '" placeholder="选填，如价格、适用人群"></div>' +
     '</div>' +
     '<div class="error-box" data-plan-error hidden></div>' +
     '<div class="btn-row" style="margin-top:12px"><button class="btn" type="button" data-plan-save>保存</button>' +
@@ -8132,13 +8357,13 @@ async function openSubEditModal(opts) {
     (isIndMerged ? '' :
     '<div style="margin-top:12px"><label class="small">所属分组：<select data-edit-group style="width:160px"><option value="">不分组</option></select></label>' +
     '<span class="muted small">进了组，订阅按组的落地出内容；自己的勾选保留着，出组后恢复。</span><span class="small muted" data-uf-group-hint></span></div>') +
-    '<div style="margin-top:12px"><label class="small">套餐档位：<select data-uf-plan style="width:160px">' + planSelectOptions(opts.plan_id || defaultPlanId()) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">ⓘ</button></label>' +
+    '<div style="margin-top:12px"><label class="small">套餐档位：<select data-uf-plan style="width:160px">' + planSelectOptions(opts.plan_id || defaultPlanId()) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-plan" aria-label="套餐档位填写说明" aria-expanded="false">!</button></label>' +
       '<span class="small muted" data-uf-plan-hint></span></div>' +
-      '<div class="form-row" style="margin-top:8px"><label class="small">登录账号：<input type="text" data-uf-username style="width:180px" value="' + esc(opts.username || '') + '" placeholder="留空 = 保持不变"> <button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">ⓘ</button></label>' +
-      '<label class="small">登录密码：<input type="password" autocomplete="new-password" data-uf-password style="width:180px" placeholder="留空 = 不改"> <button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">ⓘ</button></label></div>' +
-      '<div style="margin-top:8px"><label class="small">后端指派：<select data-uf-backend-scope style="width:220px"><option value="group"' + (bs === 'group' ? ' selected' : '') + '>跟档位分组走</option><option value="all"' + (bs === 'all' ? ' selected' : '') + '>全部——所有后端节点，全部入站</option><option value="node"' + (bs === 'node' ? ' selected' : '') + '>指定节点——保存后去“发到节点”里勾</option><option value="inbound"' + (bs === 'inbound' ? ' selected' : '') + '>指定入站——保存后去“发到节点”里勾</option></select> <button type="button" class="ib-help-btn" data-ib-help="user-backend" aria-label="后端指派填写说明" aria-expanded="false">ⓘ</button></label>' +
+      '<div class="form-row" style="margin-top:8px"><label class="small">登录账号：<input type="text" data-uf-username style="width:180px" value="' + esc(opts.username || '') + '" placeholder="留空 = 保持不变"> <button type="button" class="ib-help-btn" data-ib-help="user-username" aria-label="登录账号填写说明" aria-expanded="false">!</button></label>' +
+      '<label class="small">登录密码：<input type="password" autocomplete="new-password" data-uf-password style="width:180px" placeholder="留空 = 不改"> <button type="button" class="ib-help-btn" data-ib-help="user-password" aria-label="登录密码填写说明" aria-expanded="false">!</button></label></div>' +
+      '<div style="margin-top:8px"><label class="small">后端指派：<select data-uf-backend-scope style="width:220px"><option value="group"' + (bs === 'group' ? ' selected' : '') + '>跟档位分组走</option><option value="all"' + (bs === 'all' ? ' selected' : '') + '>全部——所有后端节点，全部入站</option><option value="node"' + (bs === 'node' ? ' selected' : '') + '>指定节点——保存后去“发到节点”里勾</option><option value="inbound"' + (bs === 'inbound' ? ' selected' : '') + '>指定入站——保存后去“发到节点”里勾</option></select> <button type="button" class="ib-help-btn" data-ib-help="user-backend" aria-label="后端指派填写说明" aria-expanded="false">!</button></label>' +
       '<span class="small muted">与“发到节点”弹窗的四级口径一致；选“指定节点/入站”时，保存后去“发到节点”里勾选具体节点/入站。</span></div>' +
-      '<div style="margin-top:8px"><label class="small">链接走直连还是中转：<select data-uf-link-mode style="width:180px">' + subLinkModeOptions(opts.link_mode) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">ⓘ</button></label>' +
+      '<div style="margin-top:8px"><label class="small">链接走直连还是中转：<select data-uf-link-mode style="width:180px">' + subLinkModeOptions(opts.link_mode) + '</select> <button type="button" class="ib-help-btn" data-ib-help="user-link-mode" aria-label="链接走直连还是中转填写说明" aria-expanded="false">!</button></label>' +
       '<span class="small muted">订阅级设置优先于节点级：显式选了就按这个订阅的来，覆盖节点上的模式；选“跟随节点”时按节点模式出，和以前一样；选回“跟随节点”会把订阅级设置清掉。</span></div>' +
     '<div data-edit-tree style="margin-top:12px">加载中…</div>' +
     '<p class="muted small hidden" data-edit-group-note hidden></p>' +
@@ -8288,6 +8513,11 @@ async function loadEditForwards(m, opts) {
 // 部署方式三档：worker（Cloudflare Worker）/ caddy（Caddy 一键容器）/
 // install（脚本直装）。点哪档就向后端要哪档的代码（值已按面板当前值填好）。
 let gatewayType = '';
+// v1.4.78：生成的代码不再铺在页面上，改走 openModal 宽弹窗显示
+// （复制／下载／检测按钮、检测结果、部署步骤都在弹窗里；关掉回原页面，
+// 表单值不动）。#gateway-auto-check 最近检查状态行留在页面上，不动。
+const GATEWAY_TYPE_TITLE = { worker: 'Worker', caddy: 'Caddy 一键容器', install: '脚本直装' };
+const GATEWAY_STEPS_HTML = '<p class="small">Worker 部署步骤：<a href="https://dash.cloudflare.com/workers" target="_blank" rel="noopener">Cloudflare 后台 → Workers</a> → 找到绑订阅对外域名那个 → Edit code → 粘贴代码 → Save and deploy（用 wrangler 的话下好 worker.js 与 wrangler.toml 放同一目录再 <a href="https://developers.cloudflare.com/workers/wrangler/install-and-update/" target="_blank" rel="noopener">wrangler deploy</a>）。Caddy 容器：下面把 docker-compose.yml 与 Caddyfile 两个文件下好、放同一目录，命令在那个目录里执行，docker compose up -d。脚本直装：下好 install.sh，用 root 跑 sudo bash install.sh。部署后订阅链接不变，令牌和参数都不变。</p>';
 async function loadGatewayCode(type) {
   gatewayType = type;
   document.querySelectorAll('[data-gateway-type]').forEach((b) => {
@@ -8295,34 +8525,37 @@ async function loadGatewayCode(type) {
     b.classList.toggle('btn', on);
     b.classList.toggle('secondary', !on);
   });
-  const box = $('#gateway-code-box'), pre = $('#gateway-code');
-  if (!box || !pre) return;
+  let r;
   try {
-    const r = await api('/api/v1/settings/gateway/code?type=' + encodeURIComponent(type));
-    pre.textContent = r.content || '';
-    // 每个部署文件一个下载按钮（用已取到的内容生成 Blob 下，不用新接口）：
-    // Worker 是 worker.js＋wrangler.toml，Caddy 是 docker-compose.yml 与
-    // Caddyfile 两个，脚本直装是 install.sh 一个。
-    const dlBox = $('#gateway-downloads');
-    if (dlBox) {
-      dlBox.innerHTML = '';
-      (r.files || []).forEach((f) => {
-        if (!f || !f.name) return;
-        const b = document.createElement('button');
-        b.className = 'btn secondary sm'; b.type = 'button';
-        b.textContent = '下载 ' + f.name;
-        b.setAttribute('data-gateway-download', f.name);
-        b.addEventListener('click', () => downloadTextFile(f.name, f.content || ''));
-        dlBox.appendChild(b);
-      });
-    }
-    const noteEl = $('#gateway-code-note');
-    if (noteEl) {
-      if (r.note) { noteEl.textContent = r.note; noteEl.classList.remove('hidden'); noteEl.hidden = false; }
-      else { noteEl.textContent = ''; noteEl.classList.add('hidden'); noteEl.hidden = true; }
-    }
-    box.classList.remove('hidden'); box.hidden = false;
-  } catch (err) { toast('生成失败：' + err.message, 'err'); }
+    r = await api('/api/v1/settings/gateway/code?type=' + encodeURIComponent(type));
+  } catch (err) { toast('生成失败：' + err.message, 'err'); return; }
+  const title = (GATEWAY_TYPE_TITLE[type] || type) + ' 生成代码';
+  const m = openModal('<h2>' + esc(title) + '</h2>' +
+    (r.note ? '<div class="warn-box">' + esc(r.note) + '</div>' : '') +
+    '<pre id="gateway-code" class="mono" style="white-space:pre-wrap;word-break:break-all">' + esc(r.content || '') + '</pre>' +
+    '<div class="btn-row"><button class="btn secondary sm" id="gateway-copy" type="button">复制代码</button>' +
+    '<button class="btn secondary sm" id="gateway-check" type="button">检测网关</button></div>' +
+    '<div class="btn-row" id="gateway-downloads" style="margin-top:8px"></div>' +
+    '<div id="gateway-check-results" style="margin-top:8px"></div>' +
+    GATEWAY_STEPS_HTML, true);
+  if (!m) return;
+  // 每个部署文件一个下载按钮（用已取到的内容生成 Blob 下，不用新接口）：
+  // Worker 是 worker.js＋wrangler.toml，Caddy 是 docker-compose.yml 与
+  // Caddyfile 两个，脚本直装是 install.sh 一个。
+  const dlBox = $('#gateway-downloads', m);
+  if (dlBox) {
+    (r.files || []).forEach((f) => {
+      if (!f || !f.name) return;
+      const b = document.createElement('button');
+      b.className = 'btn secondary sm'; b.type = 'button';
+      b.textContent = '下载 ' + f.name;
+      b.setAttribute('data-gateway-download', f.name);
+      b.addEventListener('click', () => downloadTextFile(f.name, f.content || ''));
+      dlBox.appendChild(b);
+    });
+  }
+  onIn(m, '#gateway-copy', 'click', (e) => { copyText($('#gateway-code', m).textContent, e.target); });
+  onIn(m, '#gateway-check', 'click', async () => { await checkGateway(); });
 }
 // 检测项中文名（v1.3.50 手动检测与 v1.4.74 自动检查最近一次结果共用）。
 function gatewayCheckLabel(name) { return { 'public-info': '公告', 'client-config': '远程配置', 'subscription': '订阅拉取' }[name] || name; }
@@ -9431,24 +9664,24 @@ function centralAddLanding(id) {
   const rm = centralRemotes.find((x) => x.id === id);
   const m = openModal('<h2>给 ' + esc(rm ? rm.name : '') + ' 加落地</h2>' +
     '<p class="muted">提交后主面板会先校验，再用令牌调远程面板加落地；远程面板跑安装脚本要一会儿，请耐心等。字段与本地加落地一致。</p>' +
-    '<label>落地 IP 或域名 <span class="hint">必填，如 203.0.113.1</span></label><input id="central-add-landing" placeholder="203.0.113.1">' +
-    '<label>名称 / 备注 <span class="hint">选填，显示名，如 香港-01；空着显示落地地址</span></label><input id="central-add-name" placeholder="如 香港-01" maxlength="64">' +
-    '<label>原始节点链接 <span class="hint">选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴</span></label><input id="central-add-orig-link" placeholder="vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls&sni=example.com#示例">' +
-    '<label>节点名称 <span class="hint">选填，生成链接时的备注名；空着用原始链接自己的备注名</span></label><input id="central-add-link-name" placeholder="如 香港-01" maxlength="64">' +
-    '<label>预设 <span class="hint">落地机装的节点类型</span></label><select id="central-add-preset"><option value="1">预设 1：landing-node（Xray 核心）</option><option value="2">预设 2：landing-node（sing-box 核心）</option><option value="3">预设 3：自定义端口</option></select>' +
+    '<label>落地 IP 或域名 <button type="button" class="info-btn" data-info="h154" aria-label="查看说明">!</button><span class="hint" hidden>必填，如 203.0.113.1</span></label><input id="central-add-landing" placeholder="203.0.113.1">' +
+    '<label>名称 / 备注 <button type="button" class="info-btn" data-info="h155" aria-label="查看说明">!</button><span class="hint" hidden>选填，显示名，如 香港-01；空着显示落地地址</span></label><input id="central-add-name" placeholder="如 香港-01" maxlength="64">' +
+    '<label>原始节点链接 <button type="button" class="info-btn" data-info="h156" aria-label="查看说明">!</button><span class="hint" hidden>选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴</span></label><input id="central-add-orig-link" placeholder="vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls&sni=example.com#示例">' +
+    '<label>节点名称 <button type="button" class="info-btn" data-info="h157" aria-label="查看说明">!</button><span class="hint" hidden>选填，生成链接时的备注名；空着用原始链接自己的备注名</span></label><input id="central-add-link-name" placeholder="如 香港-01" maxlength="64">' +
+    '<label>预设 <button type="button" class="info-btn" data-info="h158" aria-label="查看说明">!</button><span class="hint" hidden>落地机装的节点类型</span></label><select id="central-add-preset"><option value="1">预设 1：landing-node（Xray 核心）</option><option value="2">预设 2：landing-node（sing-box 核心）</option><option value="3">预设 3：自定义端口</option></select>' +
     '<div id="central-add-sb-wrap" class="hidden"><label>sing-box 模式</label><select id="central-add-sb-mode"><option value="1">TLS（443）</option><option value="2">明文（8080）</option></select></div>' +
-    '<div id="central-add-custom-wrap" class="hidden"><label>自定义端口 <span class="hint">必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label><input id="central-add-custom" placeholder="443,8388"></div>' +
-    '<label>模式 <span class="hint">任意门：节点域名永远指落地，中转只做端口转发</span></label><select id="central-add-mode"><option value="standard" selected>标准模式</option><option value="door">任意门模式</option></select>' +
-    '<div id="central-add-relay-wrap" class="hidden"><label>中转地址 <span class="hint">任意门链接用这个地址生成</span></label><input id="central-add-relay-addr" placeholder="留空 = 自动用中转机公网 IP"></div>' +
-    '<label>证书域名 <span class="hint">用于签证书，如 example.com</span></label><input id="central-add-cert" placeholder="example.com">' +
-    '<label>证书签发方式 <span class="hint">决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致</span></label><select id="central-add-cert-mode"><option value="http01" selected>默认走 80（HTTP-01）</option><option value="dns01">DNS 验证 Cloudflare（DNS-01）</option></select>' +
+    '<div id="central-add-custom-wrap" class="hidden"><label>自定义端口 <button type="button" class="info-btn" data-info="h159" aria-label="查看说明">!</button><span class="hint" hidden>必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label><input id="central-add-custom" placeholder="443,8388"></div>' +
+    '<label>模式 <button type="button" class="info-btn" data-info="h160" aria-label="查看说明">!</button><span class="hint" hidden>任意门：节点域名永远指落地，中转只做端口转发</span></label><select id="central-add-mode"><option value="standard" selected>标准模式</option><option value="door">任意门模式</option></select>' +
+    '<div id="central-add-relay-wrap" class="hidden"><label>中转地址 <button type="button" class="info-btn" data-info="h161" aria-label="查看说明">!</button><span class="hint" hidden>任意门链接用这个地址生成</span></label><input id="central-add-relay-addr" placeholder="留空 = 自动用中转机公网 IP"></div>' +
+    '<label>证书域名 <button type="button" class="info-btn" data-info="h162" aria-label="查看说明">!</button><span class="hint" hidden>用于签证书，如 example.com</span></label><input id="central-add-cert" placeholder="example.com">' +
+    '<label>证书签发方式 <button type="button" class="info-btn" data-info="h163" aria-label="查看说明">!</button><span class="hint" hidden>决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致</span></label><select id="central-add-cert-mode"><option value="http01" selected>默认走 80（HTTP-01）</option><option value="dns01">DNS 验证 Cloudflare（DNS-01）</option></select>' +
     '<p class="small">默认走 80：落地机装节点时用 80 端口验证域名签证书，最常用、不用多配；代价是 80 必须直通落地，改了监听端口或域名指着中转时，续签要手动把域名改回指向落地。DNS 验证：落地机用 Cloudflare 令牌在 DNS 里加验证记录签证书，续签全自动，域名指哪都行、不用 80；前提是装节点时选了 DNS 验证并配好令牌，没配令牌的落地别选这个。</p>' +
     '<label>节点时长</label><select id="central-add-duration"><option value="0">永久（默认）</option><option value="30">30 天</option><option value="90">90 天</option><option value="180">180 天</option><option value="365">365 天</option><option value="custom">自定义天数</option></select>' +
     '<div id="central-add-duration-wrap" class="hidden"><label>自定义天数</label><input id="central-add-duration-custom" type="number" min="1" max="3650" placeholder="如 60"></div>' +
-    '<label>流量上限（GB）<span class="hint">0 = 不限</span></label><input id="central-add-traffic" type="number" min="0" step="1" placeholder="0">' +
+    '<label>流量上限（GB）<button type="button" class="info-btn" data-info="h164" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限</span></label><input id="central-add-traffic" type="number" min="0" step="1" placeholder="0">' +
     '<label>流量上限算法</label><select id="central-add-traffic-mode"><option value="total">总量（整个生命周期）</option><option value="monthly">按月（每月重置）</option></select>' +
-    '<label>流量倍率 <span class="hint">实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="central-add-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" placeholder="1">' +
-    '<label>限速（Mbps）<span class="hint">0 = 不限速</span></label><input id="central-add-speed" type="number" min="0" step="1" placeholder="0">' +
+    '<label>流量倍率 <button type="button" class="info-btn" data-info="h165" aria-label="查看说明">!</button><span class="hint" hidden>实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="central-add-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" placeholder="1">' +
+    '<label>限速（Mbps）<button type="button" class="info-btn" data-info="h166" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限速</span></label><input id="central-add-speed" type="number" min="0" step="1" placeholder="0">' +
     '<div class="checkbox-row"><input type="checkbox" id="central-add-want-udp"><label for="central-add-want-udp" style="margin:0;font-weight:400">同时转发 UDP（HY2 / TUIC 需要）</label></div>' +
     '<div class="error-box hidden" id="central-add-err" hidden></div>' +
     '<div class="btn-row"><button class="btn" id="central-add-ok" type="button">提交并添加落地</button><button class="btn secondary" id="central-add-cancel" type="button">取消</button></div>');
@@ -9571,7 +9804,7 @@ async function centralAddNodeWizard(remoteId, index, label) {
   const m = openModal('<h2>给远程落地加节点（第 1 步，共 2 步）</h2>' +
     '<p>面板在中转机上，够不着落地机，所以分两步走：先填新子域名，拿到落地机命令；到落地机跑完命令，再把新链接粘贴回来登记。</p>' +
     '<p class="small">远程落地：' + esc(label || index) + '</p>' +
-    '<label>新子域名 <span class="hint">如 node2.example.com</span></label><input id="central-wizard-sub" placeholder="node2.example.com">' +
+    '<label>新子域名 <button type="button" class="info-btn" data-info="h167" aria-label="查看说明">!</button><span class="hint" hidden>如 node2.example.com</span></label><input id="central-wizard-sub" placeholder="node2.example.com">' +
     '<div class="btn-row"><button class="btn" id="central-wz-next" type="button">生成落地机命令</button><button class="btn secondary" id="central-wz-cancel" type="button">取消</button></div>');
   onIn(m, '#central-wz-cancel', 'click', closeModal);
   onIn(m, '#central-wz-next', 'click', async () => {
@@ -9584,7 +9817,7 @@ async function centralAddNodeWizard(remoteId, index, label) {
       const m2 = openModal('<h2>给远程落地加节点（第 2 步，共 2 步）</h2>' +
         '<p>到落地机上执行下面这条命令，跑完会生成新节点链接：</p>' +
         (cmd ? '<pre class="cmd">' + esc(cmd) + '</pre><div class="btn-row"><button class="btn secondary sm" type="button" data-copy="' + esc(cmd) + '">复制命令</button></div>' : '<p class="muted">后端未返回命令，请联系管理员确认命令模板。</p>') +
-        '<label>粘贴新节点链接 <span class="hint">落地机跑完命令后生成的那条链接</span></label><input id="central-wz-link" placeholder="vless://…@' + esc(sub) + ':443?…">' +
+        '<label>粘贴新节点链接 <button type="button" class="info-btn" data-info="h168" aria-label="查看说明">!</button><span class="hint" hidden>落地机跑完命令后生成的那条链接</span></label><input id="central-wz-link" placeholder="vless://…@' + esc(sub) + ':443?…">' +
         '<div class="btn-row"><button class="btn" id="central-wz-done" type="button">登记并生成 twin</button><button class="btn secondary" id="central-wz-back" type="button">上一步</button></div>');
       onIn(m2, '#central-wz-back', 'click', () => centralAddNodeWizard(remoteId, index, label));
       onIn(m2, '#central-wz-done', 'click', async () => {
@@ -9625,7 +9858,7 @@ function centralEditLanding(remoteId, index, l) {
   const m = openModal('<h2>编辑远程落地：' + esc(centralLandingTitle(l)) + '</h2>' +
     '<p class="muted">改地址、端口、模式后会重写远程转发配置并重启远程 realm，正在用的节点会瞬断几秒；到期与流量状态会跟着新地址走，不会丢。</p>' +
     '<label>落地 IP 或域名</label><input id="central-edit-landing" value="' + esc(l.landing) + '">' +
-    '<label>名称 / 备注 <span class="hint">显示名，空着显示落地地址；改名只改显示，不动转发配置</span></label><input id="central-edit-name" value="' + esc(l.name && l.name !== l.landing ? l.name : '') + '" placeholder="' + esc(l.landing) + '" maxlength="64">' +
+    '<label>名称 / 备注 <button type="button" class="info-btn" data-info="h169" aria-label="查看说明">!</button><span class="hint" hidden>显示名，空着显示落地地址；改名只改显示，不动转发配置</span></label><input id="central-edit-name" value="' + esc(l.name && l.name !== l.landing ? l.name : '') + '" placeholder="' + esc(l.landing) + '" maxlength="64">' +
     '<label>预设</label><select id="central-edit-preset">' +
     '<option value="1"' + (l.preset === '1' ? ' selected' : '') + '>预设 1：landing-node（Xray 核心）</option>' +
     '<option value="2"' + (l.preset === '2' ? ' selected' : '') + '>预设 2：landing-node（sing-box 核心）</option>' +
@@ -9633,15 +9866,15 @@ function centralEditLanding(remoteId, index, l) {
     '<label>模式</label><select id="central-edit-mode">' +
     '<option value="standard"' + (l.mode !== 'door' ? ' selected' : '') + '>标准模式</option>' +
     '<option value="door"' + (l.mode === 'door' ? ' selected' : '') + '>任意门模式</option></select>' +
-    '<div id="central-edit-relay-addr-wrap"' + (l.mode === 'door' ? '' : ' class="hidden"') + '><label>中转地址 <span class="hint">任意门链接用这个地址生成，空着用当前设置</span></label>' +
+    '<div id="central-edit-relay-addr-wrap"' + (l.mode === 'door' ? '' : ' class="hidden"') + '><label>中转地址 <button type="button" class="info-btn" data-info="h170" aria-label="查看说明">!</button><span class="hint" hidden>任意门链接用这个地址生成，空着用当前设置</span></label>' +
     '<input id="central-edit-relay-addr" value="' + esc(relayAddr) + '" placeholder="留空 = 自动用中转机公网 IP"></div>' +
     '<div id="central-edit-sb-mode-wrap"' + (l.preset === '2' ? '' : ' class="hidden"') + '><label>sing-box 模式</label><select id="central-edit-sb-mode">' +
     '<option value="1"' + (sbMode !== '2' ? ' selected' : '') + '>TLS（443）</option>' +
     '<option value="2"' + (sbMode === '2' ? ' selected' : '') + '>明文（8080）</option></select></div>' +
-    '<div id="central-edit-custom-ports-wrap"' + (l.preset === '3' ? '' : ' class="hidden"') + '><label>自定义端口 <span class="hint">逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>' +
+    '<div id="central-edit-custom-ports-wrap"' + (l.preset === '3' ? '' : ' class="hidden"') + '><label>自定义端口 <button type="button" class="info-btn" data-info="h171" aria-label="查看说明">!</button><span class="hint" hidden>逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>' +
     '<input id="central-edit-custom-ports" value="' + esc(customPorts) + '" placeholder="443,8388"></div>' +
     '<label>证书域名</label><input id="central-edit-cert-domain" value="' + esc(l.cert_domain || '') + '" placeholder="example.com">' +
-    '<label>证书签发方式 <span class="hint">决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动</span></label><select id="central-edit-cert-mode">' +
+    '<label>证书签发方式 <button type="button" class="info-btn" data-info="h172" aria-label="查看说明">!</button><span class="hint" hidden>决定续签方式怎么判；DNS 验证的落地续签不走 80，判自动</span></label><select id="central-edit-cert-mode">' +
     '<option value=""' + (!l.cert_mode ? ' selected' : '') + '>未设置（按旧逻辑判断）</option>' +
     '<option value="http01"' + (l.cert_mode === 'http01' ? ' selected' : '') + '>默认走 80（HTTP-01）</option>' +
     '<option value="dns01"' + (l.cert_mode === 'dns01' ? ' selected' : '') + '>DNS 验证 Cloudflare（DNS-01）</option></select>' +
@@ -9654,11 +9887,11 @@ function centralEditLanding(remoteId, index, l) {
     '<div id="central-edit-duration-custom-wrap" class="hidden"><label>自定义天数</label><input id="central-edit-duration-custom" type="number" min="1" max="3650" placeholder="如 60"></div>' +
     '<label>流量上限（GB，0 = 不限）</label><input id="central-edit-traffic" type="number" min="0" step="1" value="' + Math.round((t.limit_bytes || 0) / 1073741824) + '">' +
     '<label>流量上限算法</label><select id="central-edit-traffic-mode"><option value="total"' + (t.limit_mode !== 'monthly' ? ' selected' : '') + '>总量（整个生命周期）</option><option value="monthly"' + (t.limit_mode === 'monthly' ? ' selected' : '') + '>按月（每月重置）</option></select>' +
-    '<label>流量倍率 <span class="hint">实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="central-edit-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + (l.traffic_multiplier || 1) + '">' +
+    '<label>流量倍率 <button type="button" class="info-btn" data-info="h173" aria-label="查看说明">!</button><span class="hint" hidden>实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label><input id="central-edit-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + (l.traffic_multiplier || 1) + '">' +
     '<label>限速（Mbps，0 = 不限速）</label><input id="central-edit-speed" type="number" min="0" step="1" value="' + (l.speed_limit_mbps || 0) + '">' +
     '<label class="checkbox-row"><input type="checkbox" id="central-edit-want-udp"' + (l.want_udp ? ' checked' : '') + '><span style="font-weight:400">同时转发 UDP（HY2 / TUIC 需要）</span></label>' +
-    '<label>原始节点链接 <span class="hint">选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算</span></label><input id="central-edit-orig-link" value="' + esc(l.orig_link || '') + '" placeholder="vless://…">' +
-    '<label>节点名称 <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”</span></label><input id="central-edit-link-name" value="' + esc(l.orig_link_name || '') + '" placeholder="如 香港-01" maxlength="64">' +
+    '<label>原始节点链接 <button type="button" class="info-btn" data-info="h174" aria-label="查看说明">!</button><span class="hint" hidden>选填；有它卡片上才出中转链接，改地址/端口后链接自动跟着重算</span></label><input id="central-edit-orig-link" value="' + esc(l.orig_link || '') + '" placeholder="vless://…">' +
+    '<label>节点名称 <button type="button" class="info-btn" data-info="h175" aria-label="查看说明">!</button><span class="hint" hidden>选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”</span></label><input id="central-edit-link-name" value="' + esc(l.orig_link_name || '') + '" placeholder="如 香港-01" maxlength="64">' +
     '<div class="btn-row"><button class="btn" id="central-edit-ok" type="button">保存（重启远程 realm 生效）</button><button class="btn secondary" id="central-edit-cancel" type="button">取消</button></div>');
   onIn(m, '#central-edit-cancel', 'click', closeModal);
   const syncEdit = () => {
@@ -9765,7 +9998,7 @@ function buildCentralEditPayload(m) {
 async function centralRenewLanding(remoteId, index) {
   const m = openModal('<h2>远程续期</h2><p>续期只延长时限；如果是因为流量用完被停用，请另外「续量」。</p>' +
     '<label>快捷天数</label><select id="central-renew-days"><option value="30">30 天</option><option value="90" selected>90 天</option><option value="180">180 天</option><option value="365">365 天</option></select>' +
-    '<label>自定义天数 <span class="hint">填了就用自定义（1–3650 天），不填用上面的快捷天数</span></label><input id="central-renew-days-custom" type="number" min="1" max="3650" placeholder="如 45">' +
+    '<label>自定义天数 <button type="button" class="info-btn" data-info="h176" aria-label="查看说明">!</button><span class="hint" hidden>填了就用自定义（1–3650 天），不填用上面的快捷天数</span></label><input id="central-renew-days-custom" type="number" min="1" max="3650" placeholder="如 45">' +
     '<div class="error-box hidden" id="central-renew-err" hidden></div>' +
     '<div class="btn-row"><button class="btn" id="central-renew-ok" type="button">确认续期</button><button class="btn secondary" id="central-renew-cancel" type="button">取消</button></div>');
   const showCentralRenewErr = (msg) => { const eb = $('#central-renew-err', m); if (eb) { eb.textContent = msg; eb.classList.remove('hidden'); eb.hidden = false; } toast(msg, 'err'); };
@@ -9844,8 +10077,8 @@ async function centralDeleteSubnode(remoteId, index, domain) {
 async function centralPasteOrigLink(remoteId, index, l) {
   const m = openModal('<h2>给远程落地补粘贴原始链接' + (l ? '：' + esc(centralLandingTitle(l)) : '') + '</h2>' +
     '<p class="muted">把落地机上生成的节点链接粘贴进来，远程面板会算出中转 + 直连链接，卡片上直接显示，历史记录里也会记一笔。原始链接只存在远程面板自己的状态文件里，不会进日志与审计。</p>' +
-    '<label>原始节点链接 <span class="hint">vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头</span></label><input id="central-paste-orig-link" placeholder="vless://…">' +
-    '<label>节点名称 <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名</span></label><input id="central-paste-link-name" placeholder="如 香港-01" maxlength="64">' +
+    '<label>原始节点链接 <button type="button" class="info-btn" data-info="h177" aria-label="查看说明">!</button><span class="hint" hidden>vless:// / trojan:// / ss:// / vmess:// / anytls:// 开头</span></label><input id="central-paste-orig-link" placeholder="vless://…">' +
+    '<label>节点名称 <button type="button" class="info-btn" data-info="h178" aria-label="查看说明">!</button><span class="hint" hidden>选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，空着用原链接备注名</span></label><input id="central-paste-link-name" placeholder="如 香港-01" maxlength="64">' +
     '<div class="error-box hidden" id="central-paste-err" hidden></div>' +
     '<div class="btn-row"><button class="btn" id="central-paste-ok" type="button">生成中转链接</button><button class="btn secondary" id="central-paste-cancel" type="button">取消</button></div>');
   const showCentralPasteErr = (msg) => { const eb = $('#central-paste-err', m); if (eb) { eb.textContent = msg; eb.classList.remove('hidden'); eb.hidden = false; } toast(msg, 'err'); };
@@ -9966,7 +10199,7 @@ async function centralChangeToken(id) {
   const m = openModal('<h2>更换令牌</h2>' +
     '<p class="muted">远程面板 <b>' + esc(rm.name || rm.base_url) + '</b>（<span class="mono">' + esc(rm.base_url) + '</span>）</p>' +
     '<p class="muted">当前令牌：已设置（原文不显示）。先到被管面板的设置页生成新令牌，填进来；提交后会拿新令牌当场连一次远程面板，验过才保存，验不过原令牌不动。</p>' +
-    '<label>新令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token-new" type="password" placeholder="rpt_…" autocomplete="new-password">' +
+    '<label>新令牌 <button type="button" class="info-btn" data-info="h179" aria-label="查看说明">!</button><span class="hint" hidden>必填，以 rpt_ 开头，不回显</span></label><input id="central-token-new" type="password" placeholder="rpt_…" autocomplete="new-password">' +
     '<div class="error-box hidden" id="central-token-err"></div>' +
     '<div class="btn-row"><button class="btn" id="central-token-save" type="button">保存新令牌</button><button class="btn secondary" id="central-token-cancel" type="button">取消</button></div>');
   if (!m) return;
@@ -9995,8 +10228,8 @@ async function centralEditRemote(id) {
   if (!rm) { toast('找不到这台远程面板', 'err'); return; }
   const m = openModal('<h2>编辑远程面板</h2>' +
     '<p class="muted">只改名字与地址，令牌不变。保存后会拿存的令牌当场连一次新地址，验过才保存，验不过原值不动。订阅链接本身不受影响，客户端不用重新导入。</p>' +
-    '<label>名称 <span class="hint">必填，最多 64 个字</span></label><input id="central-edit-name" type="text" value="' + esc(rm.name || '') + '" maxlength="64">' +
-    '<label>地址 <span class="hint">必填，写到端口为止，如 https://域名:11111</span></label><input id="central-edit-url" type="text" value="' + esc(rm.base_url || '') + '">' +
+    '<label>名称 <button type="button" class="info-btn" data-info="h180" aria-label="查看说明">!</button><span class="hint" hidden>必填，最多 64 个字</span></label><input id="central-edit-name" type="text" value="' + esc(rm.name || '') + '" maxlength="64">' +
+    '<label>地址 <button type="button" class="info-btn" data-info="h181" aria-label="查看说明">!</button><span class="hint" hidden>必填，写到端口为止，如 https://域名:11111</span></label><input id="central-edit-url" type="text" value="' + esc(rm.base_url || '') + '">' +
     '<div class="error-box hidden" id="central-edit-err"></div>' +
     '<div class="btn-row"><button class="btn" id="central-edit-save" type="button">保存</button><button class="btn secondary" id="central-edit-cancel" type="button">取消</button></div>');
   if (!m) return;

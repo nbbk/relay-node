@@ -36,7 +36,7 @@
       <label for="login-pass">密码</label>
       <input id="login-pass" name="password" type="password" autocomplete="current-password" placeholder="安装时设置的密码" required>
       <div id="login-totp-row" class="hidden" hidden>
-        <label for="login-totp">验证码 <span class="hint">验证器里的 6 位数字，备用码也能用</span></label>
+        <label for="login-totp">验证码 <button type="button" class="info-btn" data-info="h1" aria-label="查看说明">!</button><span class="hint" hidden>验证器里的 6 位数字，备用码也能用</span></label>
         <input id="login-totp" name="totp" type="text" maxlength="10" autocomplete="one-time-code" placeholder="6 位验证码">
       </div>
       <div class="btn-row"><button class="btn block" type="submit" id="login-btn">登录</button></div>
@@ -99,38 +99,38 @@
             </div>
             <div class="add-panel" role="tabpanel" id="add-panel-basic" aria-labelledby="add-tab-basic">
             <div class="form-grid">
-              <div><label for="add-landing">落地 IP 或域名 <span class="hint">必填，如 203.0.113.1</span></label>
+              <div><label for="add-landing">落地 IP 或域名 <button type="button" class="info-btn" data-info="h2" aria-label="查看说明">!</button><span class="hint" hidden>必填，如 203.0.113.1</span></label>
                 <input id="add-landing" placeholder="203.0.113.1" required></div>
-              <div><label for="add-name">名称 / 备注 <span class="hint">选填，显示名，如 香港-01；空着显示落地地址</span></label>
+              <div><label for="add-name">名称 / 备注 <button type="button" class="info-btn" data-info="h3" aria-label="查看说明">!</button><span class="hint" hidden>选填，显示名，如 香港-01；空着显示落地地址</span></label>
                 <input id="add-name" placeholder="如 香港-01" maxlength="64"></div>
-              <div class="full"><label for="add-orig-link">原始节点链接 <span class="hint">选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴</span></label>
+              <div class="full"><label for="add-orig-link">原始节点链接 <button type="button" class="info-btn" data-info="h4" aria-label="查看说明">!</button><span class="hint" hidden>选填，落地机上生成的节点链接（vless:// 等开头）；填了卡片上直接出中转链接与二维码，不填以后也能在管理里补粘贴</span></label>
                 <input id="add-orig-link" placeholder="vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls&amp;sni=example.com#示例"></div>
-              <div><label for="add-link-name">节点名称 <span class="hint">选填，生成链接时的备注名；空着用原始链接自己的备注名</span></label>
+              <div><label for="add-link-name">节点名称 <button type="button" class="info-btn" data-info="h5" aria-label="查看说明">!</button><span class="hint" hidden>选填，生成链接时的备注名；空着用原始链接自己的备注名</span></label>
                 <input id="add-link-name" placeholder="如 香港-01" maxlength="64"></div>
-              <div><label for="add-preset">预设 <span class="hint">落地机装的节点类型</span></label>
+              <div><label for="add-preset">预设 <button type="button" class="info-btn" data-info="h6" aria-label="查看说明">!</button><span class="hint" hidden>落地机装的节点类型</span></label>
                 <select id="add-preset">
                   <option value="1">预设 1：landing-node（Xray 核心）</option>
                   <option value="2">预设 2：landing-node（sing-box 核心）</option>
                   <option value="3">预设 3：自定义端口</option>
                 </select></div>
-              <div><label for="add-mode">模式 <span class="hint">任意门：节点域名永远指落地，中转只做端口转发</span></label>
+              <div><label for="add-mode">模式 <button type="button" class="info-btn" data-info="h7" aria-label="查看说明">!</button><span class="hint" hidden>任意门：节点域名永远指落地，中转只做端口转发</span></label>
                 <select id="add-mode">
                   <option value="standard" selected>标准模式</option>
                   <option value="door">任意门模式</option>
                 </select></div>
-              <div id="add-relay-addr-wrap" class="hidden"><label for="add-relay-addr">中转地址 <span class="hint">任意门链接用这个地址生成</span></label>
+              <div id="add-relay-addr-wrap" class="hidden"><label for="add-relay-addr">中转地址 <button type="button" class="info-btn" data-info="h8" aria-label="查看说明">!</button><span class="hint" hidden>任意门链接用这个地址生成</span></label>
                 <input id="add-relay-addr" placeholder="留空 = 自动用中转机公网 IP"></div>
               <div id="sb-mode-wrap" class="hidden"><label for="add-sb-mode">sing-box 模式</label>
                 <select id="add-sb-mode"><option value="1">TLS（443）</option><option value="2">明文（8080）</option></select></div>
-              <div id="custom-ports-wrap" class="hidden"><label for="add-custom-ports">自定义端口 <span class="hint">必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>
+              <div id="custom-ports-wrap" class="hidden"><label for="add-custom-ports">自定义端口 <button type="button" class="info-btn" data-info="h9" aria-label="查看说明">!</button><span class="hint" hidden>必填，逗号分隔，如 443,8388；可写 监听:落地，如 10443:443</span></label>
                 <input id="add-custom-ports" placeholder="443,8388"></div>
             </div>
             </div>
             <div class="add-panel hidden" role="tabpanel" id="add-panel-cert" aria-labelledby="add-tab-cert" hidden>
             <div class="form-grid">
-              <div><label for="add-cert-domain">证书域名 <span class="hint">用于签证书，如 example.com</span></label>
+              <div><label for="add-cert-domain">证书域名 <button type="button" class="info-btn" data-info="h10" aria-label="查看说明">!</button><span class="hint" hidden>用于签证书，如 example.com</span></label>
                 <input id="add-cert-domain" placeholder="example.com"></div>
-              <div><label for="add-cert-mode">证书签发方式 <span class="hint">决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致</span></label>
+              <div><label for="add-cert-mode">证书签发方式 <button type="button" class="info-btn" data-info="h11" aria-label="查看说明">!</button><span class="hint" hidden>决定证书怎么签、怎么续签；要和落地机装节点时选的方式一致</span></label>
                 <select id="add-cert-mode">
                   <option value="http01" selected>默认走 80（HTTP-01）</option>
                   <option value="dns01">DNS 验证 Cloudflare（DNS-01）</option>
@@ -147,13 +147,13 @@
                 </select></div>
               <div id="duration-custom-wrap" class="hidden"><label for="add-duration-custom">自定义天数</label>
                 <input id="add-duration-custom" type="number" min="1" max="3650" placeholder="如 60"></div>
-              <div><label for="add-traffic">流量上限（GB）<span class="hint">0 = 不限</span></label>
+              <div><label for="add-traffic">流量上限（GB）<button type="button" class="info-btn" data-info="h12" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限</span></label>
                 <input id="add-traffic" type="number" min="0" step="1" placeholder="0"></div>
               <div><label for="add-traffic-mode">流量上限算法</label>
                 <select id="add-traffic-mode"><option value="total">总量（整个生命周期）</option><option value="monthly">按月（每月重置）</option></select></div>
-              <div><label for="add-traffic-multiplier">流量倍率 <span class="hint">实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label>
+              <div><label for="add-traffic-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h13" aria-label="查看说明">!</button><span class="hint" hidden>实际流量 × 倍率计入订阅用量，默认 1；贵的线路调高</span></label>
                 <input id="add-traffic-multiplier" type="number" min="0.1" max="100" step="0.1" placeholder="1"></div>
-              <div><label for="add-speed">限速（Mbps）<span class="hint">0 = 不限速</span></label>
+              <div><label for="add-speed">限速（Mbps）<button type="button" class="info-btn" data-info="h14" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限速</span></label>
                 <input id="add-speed" type="number" min="0" step="1" placeholder="0"></div>
               <div class="checkbox-row"><input type="checkbox" id="add-want-udp"><label for="add-want-udp" style="margin:0;font-weight:400">同时转发 UDP（HY2 / TUIC 需要）</label></div>
             </div>
@@ -199,15 +199,15 @@
           <h2>入网新节点</h2>
           <form id="nodes-create-form">
             <div class="form-grid">
-              <div><label for="nodes-name">节点名称 <span class="hint">必填，最多 64 个字，如 新落地-01</span></label><input id="nodes-name" placeholder="新落地-01" maxlength="64" required></div>
-              <div><label for="nodes-address">节点地址 <span class="hint">必填，落地机的 IP 或域名</span></label><input id="nodes-address" placeholder="203.0.113.1" required></div>
+              <div><label for="nodes-name">节点名称 <button type="button" class="info-btn" data-info="h15" aria-label="查看说明">!</button><span class="hint" hidden>必填，最多 64 个字，如 新落地-01</span></label><input id="nodes-name" placeholder="新落地-01" maxlength="64" required></div>
+              <div><label for="nodes-address">节点地址 <button type="button" class="info-btn" data-info="h16" aria-label="查看说明">!</button><span class="hint" hidden>必填，落地机的 IP 或域名</span></label><input id="nodes-address" placeholder="203.0.113.1" required></div>
             </div>
             <div class="btn-row"><button class="btn" type="submit">生成入网令牌</button></div>
           </form>
           <div id="nodes-once" class="hidden" hidden>
             <div class="warn-box">入网令牌只显示一次，30 分钟过期，刷新页面后不再显示；请现在就复制安装命令去新落地机上跑。</div>
             <div><label for="nodes-once-token">入网令牌</label><input id="nodes-once-token" readonly><div class="btn-row"><button class="btn secondary sm" type="button" id="nodes-once-token-copy">复制令牌</button></div></div>
-            <div><label for="nodes-once-cmd">一键安装命令 <span class="hint">在新落地机上以 root 跑这一行</span></label><input id="nodes-once-cmd" readonly><div class="btn-row"><button class="btn secondary sm" type="button" id="nodes-once-cmd-copy">复制安装命令</button></div></div>
+            <div><label for="nodes-once-cmd">一键安装命令 <button type="button" class="info-btn" data-info="h17" aria-label="查看说明">!</button><span class="hint" hidden>在新落地机上以 root 跑这一行</span></label><input id="nodes-once-cmd" readonly><div class="btn-row"><button class="btn secondary sm" type="button" id="nodes-once-cmd-copy">复制安装命令</button></div></div>
           </div>
         <h2 style="margin-top:20px">节点列表</h2>
         <div class="list-toolbar nodes-toolbar"><input id="nodes-search" class="list-search" type="search" placeholder="搜索节点：名称、地址…" aria-label="搜索节点"><label for="nodes-page-size">每页 <select id="nodes-page-size"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select> 条</label><button class="btn secondary sm" type="button" id="nodes-view-toggle" aria-pressed="false">列表视图</button></div>
@@ -225,19 +225,19 @@
           <div id="nodes-relay-routes"></div>
           </div>
         <!-- 添加／编辑中转路由（v1.4.18）：单独弹窗，表单与入站添加弹窗同款
-             （label＋hint＋ⓘ 帮助，见 app.js IB_HELP 的 route-* 条目）；
+             （label＋hint＋! 帮助，见 app.js IB_HELP 的 route-* 条目）；
              监听地址是路由的键，编辑时不可改（改监听请删了重建）。 -->
         <template id="nodes-relay-route-template">
           <h2 id="nodes-relay-route-title">添加中转路由</h2>
           <div id="nodes-relay-error" class="error-box hidden" hidden></div>
           <form id="nodes-relay-form">
             <div class="form-grid">
-              <div><label for="nodes-relay-node">目标节点 <span class="hint">选填，选了自动填落地地址</span><button type="button" class="ib-help-btn" data-ib-help="route-node" aria-label="目标节点填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-relay-node"></select></div>
-              <div><label for="nodes-relay-listen">监听地址 <span class="hint">必填，中转机上收流量的地址</span><button type="button" class="ib-help-btn" data-ib-help="route-listen" aria-label="监听地址填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-relay-listen" placeholder="0.0.0.0:30004" required></div>
-              <div><label for="nodes-relay-remote-addr">落地地址 <span class="hint">不选节点时必填，选了节点可空</span><button type="button" class="ib-help-btn" data-ib-help="route-remote-addr" aria-label="落地地址填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-relay-remote-addr" placeholder="留空用节点地址"></div>
-              <div><label for="nodes-relay-remote-port">落地端口 <span class="hint">必填，1–65535</span><button type="button" class="ib-help-btn" data-ib-help="route-remote-port" aria-label="落地端口填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-relay-remote-port" type="number" min="1" max="65535" placeholder="443" required></div>
-              <div><label for="nodes-relay-proto">协议 <span class="hint">TCP 或 UDP</span><button type="button" class="ib-help-btn" data-ib-help="route-proto" aria-label="协议填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-relay-proto"><option value="tcp" selected>TCP</option><option value="udp">UDP（HY2／TUIC 用）</option></select></div>
-              <div><label for="nodes-relay-enabled">启用 <span class="hint">关掉后中转不再转这条路由</span><button type="button" class="ib-help-btn" data-ib-help="route-enabled" aria-label="启用填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-relay-enabled"><option value="true" selected>启用</option><option value="false">停用</option></select></div>
+              <div><label for="nodes-relay-node">目标节点 <button type="button" class="info-btn" data-info="h18" aria-label="查看说明">!</button><span class="hint" hidden>选填，选了自动填落地地址</span><button type="button" class="ib-help-btn" data-ib-help="route-node" aria-label="目标节点填写说明" aria-expanded="false">!</button></label><select id="nodes-relay-node"></select></div>
+              <div><label for="nodes-relay-listen">监听地址 <button type="button" class="info-btn" data-info="h19" aria-label="查看说明">!</button><span class="hint" hidden>必填，中转机上收流量的地址</span><button type="button" class="ib-help-btn" data-ib-help="route-listen" aria-label="监听地址填写说明" aria-expanded="false">!</button></label><input id="nodes-relay-listen" placeholder="0.0.0.0:30004" required></div>
+              <div><label for="nodes-relay-remote-addr">落地地址 <button type="button" class="info-btn" data-info="h20" aria-label="查看说明">!</button><span class="hint" hidden>不选节点时必填，选了节点可空</span><button type="button" class="ib-help-btn" data-ib-help="route-remote-addr" aria-label="落地地址填写说明" aria-expanded="false">!</button></label><input id="nodes-relay-remote-addr" placeholder="留空用节点地址"></div>
+              <div><label for="nodes-relay-remote-port">落地端口 <button type="button" class="info-btn" data-info="h21" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–65535</span><button type="button" class="ib-help-btn" data-ib-help="route-remote-port" aria-label="落地端口填写说明" aria-expanded="false">!</button></label><input id="nodes-relay-remote-port" type="number" min="1" max="65535" placeholder="443" required></div>
+              <div><label for="nodes-relay-proto">协议 <button type="button" class="info-btn" data-info="h22" aria-label="查看说明">!</button><span class="hint" hidden>TCP 或 UDP</span><button type="button" class="ib-help-btn" data-ib-help="route-proto" aria-label="协议填写说明" aria-expanded="false">!</button></label><select id="nodes-relay-proto"><option value="tcp" selected>TCP</option><option value="udp">UDP（HY2／TUIC 用）</option></select></div>
+              <div><label for="nodes-relay-enabled">启用 <button type="button" class="info-btn" data-info="h23" aria-label="查看说明">!</button><span class="hint" hidden>关掉后中转不再转这条路由</span><button type="button" class="ib-help-btn" data-ib-help="route-enabled" aria-label="启用填写说明" aria-expanded="false">!</button></label><select id="nodes-relay-enabled"><option value="true" selected>启用</option><option value="false">停用</option></select></div>
             </div>
             <p class="muted small" id="nodes-relay-listen-note" hidden>监听地址是路由的键，不可改；改监听请删了这条重建。</p>
             <div class="btn-row"><button class="btn" type="submit" id="nodes-relay-submit">保存</button><button class="btn secondary" type="button" id="nodes-relay-cancel">取消</button></div>
@@ -252,7 +252,7 @@
           <h2 id="nodes-inbounds-title">入站模板</h2>
           <p class="muted" id="nodes-443-owner"></p>
           <div class="form-grid">
-            <div><label for="nodes-trio-domain">HY2 域名 <span class="hint">选填；不填只生成 REALITY＋XHTTP 两条</span></label><input id="nodes-trio-domain" placeholder="example.com"></div>
+            <div><label for="nodes-trio-domain">HY2 域名 <button type="button" class="info-btn" data-info="h24" aria-label="查看说明">!</button><span class="hint" hidden>选填；不填只生成 REALITY＋XHTTP 两条</span></label><input id="nodes-trio-domain" placeholder="example.com"></div>
           </div>
           <div class="btn-row"><button class="btn" type="button" id="nodes-trio-btn">一键生成默认三件套</button><button class="btn secondary" type="button" id="nodes-ib-add-open">手动添加入站</button></div>
           <div id="nodes-inbounds-error" class="error-box hidden" hidden></div>
@@ -260,7 +260,7 @@
           <div id="nodes-inbounds-list"></div>
         </template>
         <!-- 手动添加入站（v1.4.13）：从入站模板弹窗里拆出来的单独弹窗，
-             表单与 1.4.11 的 10 字段添加表单完全一致（10 个带 ⓘ 帮助的字段、
+             表单与 1.4.11 的 10 字段添加表单完全一致（10 个带 ! 帮助的字段、
              协议联动、证书提示栏），点模板弹窗里的“手动添加入站”时克隆一份
              放进统一弹窗（见 app.js openNodeIbAddModal）；两个 template 里的
              字段 id 可以相同——template 内容是 inert 的，同一时间只有一个弹窗
@@ -271,8 +271,8 @@
           <h3 style="margin-top:16px">添加入站</h3>
           <form id="nodes-inbound-add-form">
             <div class="form-grid">
-              <div><label for="nodes-ib-tag">入站 tag/名称 <span class="hint">必填，节点内唯一，如 ss-8388</span><button type="button" class="ib-help-btn" data-ib-help="tag" aria-label="入站 tag/名称填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-tag" placeholder="ss-8388" maxlength="64" required></div>
-              <div><label for="nodes-ib-protocol">协议 <span class="hint">选一个；默认三件套以外按需添加</span><button type="button" class="ib-help-btn" data-ib-help="protocol" aria-label="协议填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-protocol">
+              <div><label for="nodes-ib-tag">入站 tag/名称 <button type="button" class="info-btn" data-info="h25" aria-label="查看说明">!</button><span class="hint" hidden>必填，节点内唯一，如 ss-8388</span><button type="button" class="ib-help-btn" data-ib-help="tag" aria-label="入站 tag/名称填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-tag" placeholder="ss-8388" maxlength="64" required></div>
+              <div><label for="nodes-ib-protocol">协议 <button type="button" class="info-btn" data-info="h26" aria-label="查看说明">!</button><span class="hint" hidden>选一个；默认三件套以外按需添加</span><button type="button" class="ib-help-btn" data-ib-help="protocol" aria-label="协议填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-protocol">
                 <option value="vless-reality" selected>VLESS＋REALITY＋Vision（TCP）</option>
                 <option value="vless-xhttp">VLESS＋REALITY＋XHTTP（TCP）</option>
                 <option value="vless-tls">VLESS＋TLS＋Vision（TCP）</option>
@@ -284,11 +284,11 @@
                 <option value="ss2022">Shadowsocks 2022</option>
                 <option value="socks">SOCKS5</option>
               </select></div>
-              <div><label for="nodes-ib-port">端口 <span class="hint">SS 默认 8388、SOCKS5 默认 1080（留空用默认）；其他协议必填，1–65535；TCP 443 与 UDP 443 各只能一个入站占</span><button type="button" class="ib-help-btn" data-ib-help="port" aria-label="端口填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-port" type="number" min="1" max="65535" placeholder="8443"></div>
-              <div><label for="nodes-ib-listen">监听地址 <span class="hint">留空 = 0.0.0.0，监听全部网卡；多 IP 机器可填指定 IP</span><button type="button" class="ib-help-btn" data-ib-help="listen" aria-label="监听地址填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-listen" placeholder="0.0.0.0"></div>
-              <div><label for="nodes-ib-sni">SNI / 域名 <span class="hint">REALITY、TLS、HY2、TUIC、AnyTLS、Trojan 必填；REALITY 不填用占位值 www.example.com；点下拉选常用大站，选“自定义”可手填</span><button type="button" class="ib-help-btn" data-ib-help="sni" aria-label="SNI / 域名填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-sni"><option value="">（留空）</option><option value="www.microsoft.com">www.microsoft.com</option><option value="www.apple.com">www.apple.com</option><option value="www.amazon.com">www.amazon.com</option><option value="www.cloudflare.com">www.cloudflare.com</option><option value="www.bing.com">www.bing.com</option><option value="__custom">自定义…</option></select><input id="nodes-ib-sni-custom" placeholder="手填 SNI / 域名，如 example.com" style="display:none;margin-top:6px"></div>
-              <div id="nodes-ib-reality-fp-wrap"><label for="nodes-ib-reality-fingerprint">REALITY 指纹 <span class="hint">点下拉选预设，选“自定义”可手填；只对 REALITY 入站有效</span><button type="button" class="ib-help-btn" data-ib-help="reality-fingerprint" aria-label="REALITY 指纹填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-reality-fingerprint"><option value="">（留空）</option><option value="chrome" selected>chrome</option><option value="firefox">firefox</option><option value="safari">safari</option><option value="ios">ios</option><option value="android">android</option><option value="edge">edge</option><option value="qq">qq</option><option value="random">random</option><option value="__custom">自定义…</option></select><input id="nodes-ib-reality-fingerprint-custom" placeholder="手填指纹，如 chrome" style="display:none;margin-top:6px"></div>
-              <div id="nodes-ib-ss-method-wrap"><label for="nodes-ib-ss-method">SS 加密方法<button type="button" class="ib-help-btn" data-ib-help="ss-method" aria-label="SS 加密方法填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-ss-method">
+              <div><label for="nodes-ib-port">端口 <button type="button" class="info-btn" data-info="h27" aria-label="查看说明">!</button><span class="hint" hidden>SS 默认 8388、SOCKS5 默认 1080（留空用默认）；其他协议必填，1–65535；TCP 443 与 UDP 443 各只能一个入站占</span><button type="button" class="ib-help-btn" data-ib-help="port" aria-label="端口填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-port" type="number" min="1" max="65535" placeholder="8443"></div>
+              <div><label for="nodes-ib-listen">监听地址 <button type="button" class="info-btn" data-info="h28" aria-label="查看说明">!</button><span class="hint" hidden>留空 = 0.0.0.0，监听全部网卡；多 IP 机器可填指定 IP</span><button type="button" class="ib-help-btn" data-ib-help="listen" aria-label="监听地址填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-listen" placeholder="0.0.0.0"></div>
+              <div><label for="nodes-ib-sni">SNI / 域名 <button type="button" class="info-btn" data-info="h29" aria-label="查看说明">!</button><span class="hint" hidden>REALITY、TLS、HY2、TUIC、AnyTLS、Trojan 必填；REALITY 不填用占位值 www.example.com；点下拉选常用大站，选“自定义”可手填</span><button type="button" class="ib-help-btn" data-ib-help="sni" aria-label="SNI / 域名填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-sni"><option value="">（留空）</option><option value="www.microsoft.com">www.microsoft.com</option><option value="www.apple.com">www.apple.com</option><option value="www.amazon.com">www.amazon.com</option><option value="www.cloudflare.com">www.cloudflare.com</option><option value="www.bing.com">www.bing.com</option><option value="__custom">自定义…</option></select><input id="nodes-ib-sni-custom" placeholder="手填 SNI / 域名，如 example.com" style="display:none;margin-top:6px"></div>
+              <div id="nodes-ib-reality-fp-wrap"><label for="nodes-ib-reality-fingerprint">REALITY 指纹 <button type="button" class="info-btn" data-info="h30" aria-label="查看说明">!</button><span class="hint" hidden>点下拉选预设，选“自定义”可手填；只对 REALITY 入站有效</span><button type="button" class="ib-help-btn" data-ib-help="reality-fingerprint" aria-label="REALITY 指纹填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-reality-fingerprint"><option value="">（留空）</option><option value="chrome" selected>chrome</option><option value="firefox">firefox</option><option value="safari">safari</option><option value="ios">ios</option><option value="android">android</option><option value="edge">edge</option><option value="qq">qq</option><option value="random">random</option><option value="__custom">自定义…</option></select><input id="nodes-ib-reality-fingerprint-custom" placeholder="手填指纹，如 chrome" style="display:none;margin-top:6px"></div>
+              <div id="nodes-ib-ss-method-wrap"><label for="nodes-ib-ss-method">SS 加密方法<button type="button" class="ib-help-btn" data-ib-help="ss-method" aria-label="SS 加密方法填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-ss-method">
                 <option value="aes-256-gcm" selected>aes-256-gcm</option>
                 <option value="aes-128-gcm">aes-128-gcm</option>
                 <option value="chacha20-poly1305">chacha20-poly1305</option>
@@ -296,17 +296,17 @@
                 <option value="2022-blake3-aes-256-gcm">2022-blake3-aes-256-gcm</option>
                 <option value="2022-blake3-chacha20-poly1305">2022-blake3-chacha20-poly1305</option>
               </select></div>
-              <div id="nodes-ib-ss-pw-wrap"><label for="nodes-ib-ss-password">SS 密码 <span class="hint">留空自动生成：SS 是 16 位随机密码，SS2022 是 base64 密钥</span><button type="button" class="ib-help-btn" data-ib-help="ss-password" aria-label="SS 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-ss-password" placeholder="留空自动生成"></div>
-              <div id="nodes-ib-socks-user-wrap"><label for="nodes-ib-socks-username">SOCKS5 用户名<button type="button" class="ib-help-btn" data-ib-help="socks-username" aria-label="SOCKS5 用户名填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-username" placeholder="如 user1"></div>
-              <div id="nodes-ib-socks-pw-wrap"><label for="nodes-ib-socks-password">SOCKS5 密码 <span class="hint">留空自动生成 16 位随机密码</span><button type="button" class="ib-help-btn" data-ib-help="socks-password" aria-label="SOCKS5 密码填写说明" aria-expanded="false">ⓘ</button></label><input id="nodes-ib-socks-password" placeholder="留空自动生成"></div>
-              <div id="nodes-ib-hop-ports-wrap" style="display:none"><label for="nodes-ib-hop-ports">端口跳跃段 <span class="hint">只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-hop-ports" placeholder="21000-30000" maxlength="13"></div>
-              <div><label for="nodes-ib-multiplier">流量倍率 <span class="hint">默认 1，0.1–100</span></label><input id="nodes-ib-multiplier" type="number" min="0.1" max="100" step="0.1" value="1"></div>
-              <div><label for="nodes-ib-upstream-mode">SOCKS5上游出口 <span class="hint">跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">ⓘ</button></label><select id="nodes-ib-upstream-mode"><option value="follow" selected>跟随节点（默认）</option><option value="custom">自定义上游</option><option value="direct">直连</option></select></div>
+              <div id="nodes-ib-ss-pw-wrap"><label for="nodes-ib-ss-password">SS 密码 <button type="button" class="info-btn" data-info="h31" aria-label="查看说明">!</button><span class="hint" hidden>留空自动生成：SS 是 16 位随机密码，SS2022 是 base64 密钥</span><button type="button" class="ib-help-btn" data-ib-help="ss-password" aria-label="SS 密码填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-ss-password" placeholder="留空自动生成"></div>
+              <div id="nodes-ib-socks-user-wrap"><label for="nodes-ib-socks-username">SOCKS5 用户名<button type="button" class="ib-help-btn" data-ib-help="socks-username" aria-label="SOCKS5 用户名填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-socks-username" placeholder="如 user1"></div>
+              <div id="nodes-ib-socks-pw-wrap"><label for="nodes-ib-socks-password">SOCKS5 密码 <button type="button" class="info-btn" data-info="h32" aria-label="查看说明">!</button><span class="hint" hidden>留空自动生成 16 位随机密码</span><button type="button" class="ib-help-btn" data-ib-help="socks-password" aria-label="SOCKS5 密码填写说明" aria-expanded="false">!</button></label><input id="nodes-ib-socks-password" placeholder="留空自动生成"></div>
+              <div id="nodes-ib-hop-ports-wrap" style="display:none"><label for="nodes-ib-hop-ports">端口跳跃段 <button type="button" class="info-btn" data-info="h33" aria-label="查看说明">!</button><span class="hint" hidden>只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-hop-ports" placeholder="21000-30000" maxlength="13"></div>
+              <div><label for="nodes-ib-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h34" aria-label="查看说明">!</button><span class="hint" hidden>默认 1，0.1–100</span></label><input id="nodes-ib-multiplier" type="number" min="0.1" max="100" step="0.1" value="1"></div>
+              <div><label for="nodes-ib-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h35" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-upstream-mode"><option value="follow" selected>跟随节点（默认）</option><option value="custom">自定义上游</option><option value="direct">直连</option></select></div>
               <div id="nodes-ib-upstream-custom-wrap" style="grid-column:1/-1;display:none"><div class="form-grid">
-              <div><label for="nodes-ib-upstream-host">自定义上游地址 <span class="hint">必填，IP 或域名</span></label><input id="nodes-ib-upstream-host" placeholder="如 203.0.113.10"></div>
-              <div><label for="nodes-ib-upstream-port">自定义上游端口 <span class="hint">必填，1–65535</span></label><input id="nodes-ib-upstream-port" type="number" min="1" max="65535" placeholder="1080"></div>
-              <div><label for="nodes-ib-upstream-user">自定义上游用户名 <span class="hint">选填，无账号就空着</span></label><input id="nodes-ib-upstream-user" placeholder="无账号就空着"></div>
-              <div><label for="nodes-ib-upstream-pass">自定义上游密码 <span class="hint">选填，无密码就空着</span></label><input id="nodes-ib-upstream-pass" type="password" autocomplete="new-password" placeholder="无密码就空着"></div>
+              <div><label for="nodes-ib-upstream-host">自定义上游地址 <button type="button" class="info-btn" data-info="h36" aria-label="查看说明">!</button><span class="hint" hidden>必填，IP 或域名</span></label><input id="nodes-ib-upstream-host" placeholder="如 203.0.113.10"></div>
+              <div><label for="nodes-ib-upstream-port">自定义上游端口 <button type="button" class="info-btn" data-info="h37" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–65535</span></label><input id="nodes-ib-upstream-port" type="number" min="1" max="65535" placeholder="1080"></div>
+              <div><label for="nodes-ib-upstream-user">自定义上游用户名 <button type="button" class="info-btn" data-info="h38" aria-label="查看说明">!</button><span class="hint" hidden>选填，无账号就空着</span></label><input id="nodes-ib-upstream-user" placeholder="无账号就空着"></div>
+              <div><label for="nodes-ib-upstream-pass">自定义上游密码 <button type="button" class="info-btn" data-info="h39" aria-label="查看说明">!</button><span class="hint" hidden>选填，无密码就空着</span></label><input id="nodes-ib-upstream-pass" type="password" autocomplete="new-password" placeholder="无密码就空着"></div>
               </div></div>
             </div>
             <p class="muted" id="nodes-ib-cert-hint"></p>
@@ -319,8 +319,8 @@
           <p class="muted">旧落地证书与续签引导在「落地证书」页。</p>
           <form id="node-cert-issue-form">
             <div class="form-grid">
-              <div><label for="node-cert-domain">证书域名 <span class="hint">必填；单个子域名如 hy2ceshi.example.com，或泛域名如 *.example.com；须先 A 记录解析到节点</span><button type="button" class="ib-help-btn" data-ib-help="cert-domain" aria-label="证书域名填写说明" aria-expanded="false">ⓘ</button></label><input id="node-cert-domain" placeholder="example.com" required></div>
-              <div><label for="node-cert-provider">DNS 服务商 <span class="hint">写 TXT 记录验证域名归属；手动模式走两步签发</span><button type="button" class="ib-help-btn" data-ib-help="cert-provider" aria-label="DNS 服务商填写说明" aria-expanded="false">ⓘ</button></label><select id="node-cert-provider">
+              <div><label for="node-cert-domain">证书域名 <button type="button" class="info-btn" data-info="h40" aria-label="查看说明">!</button><span class="hint" hidden>必填；单个子域名如 hy2ceshi.example.com，或泛域名如 *.example.com；须先 A 记录解析到节点</span><button type="button" class="ib-help-btn" data-ib-help="cert-domain" aria-label="证书域名填写说明" aria-expanded="false">!</button></label><input id="node-cert-domain" placeholder="example.com" required></div>
+              <div><label for="node-cert-provider">DNS 服务商 <button type="button" class="info-btn" data-info="h41" aria-label="查看说明">!</button><span class="hint" hidden>写 TXT 记录验证域名归属；手动模式走两步签发</span><button type="button" class="ib-help-btn" data-ib-help="cert-provider" aria-label="DNS 服务商填写说明" aria-expanded="false">!</button></label><select id="node-cert-provider">
                 <option value="cloudflare" selected>Cloudflare</option>
                 <option value="aliyun">阿里云 DNS</option>
                 <option value="dnspod">腾讯云 DNSPod</option>
@@ -383,12 +383,12 @@
             <h2>粘贴原链接，生成节点链接</h2>
             <p class="muted">把落地机上生成的节点链接粘贴进来，面板按下面选的生成方式算出链接及二维码。</p>
             <form id="twin-form">
-              <label for="twin-link">节点链接 <span class="hint">vless:// / trojan:// / ss:// / vmess:// 开头</span></label>
+              <label for="twin-link">节点链接 <button type="button" class="info-btn" data-info="h42" aria-label="查看说明">!</button><span class="hint" hidden>vless:// / trojan:// / ss:// / vmess:// 开头</span></label>
               <input id="twin-link" placeholder="vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls&amp;sni=example.com#示例" required>
               <div class="form-grid">
-                <div><label for="twin-landing">落地 IP <span class="hint">必填</span></label><input id="twin-landing" placeholder="203.0.113.1" required></div>
-                <div><label for="twin-sni">SNI / 域名 <span class="hint">可空，自动推断</span></label><input id="twin-sni" placeholder="example.com"></div>
-                <div><label for="twin-name"><span style="white-space:nowrap">节点名称</span> <span class="hint">选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，<span style="white-space:nowrap">空着用原链接备注名</span></span></label><input id="twin-name" placeholder="如 香港-01" maxlength="64"></div>
+                <div><label for="twin-landing">落地 IP <button type="button" class="info-btn" data-info="h43" aria-label="查看说明">!</button><span class="hint" hidden>必填</span></label><input id="twin-landing" placeholder="203.0.113.1" required></div>
+                <div><label for="twin-sni">SNI / 域名 <button type="button" class="info-btn" data-info="h44" aria-label="查看说明">!</button><span class="hint" hidden>可空，自动推断</span></label><input id="twin-sni" placeholder="example.com"></div>
+                <div><label for="twin-name"><span style="white-space:nowrap">节点名称</span> <button type="button" class="info-btn" data-info="h45" aria-label="查看说明">!</button><span class="hint" hidden>选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，<span style="white-space:nowrap">空着用原链接备注名</span></span></label><input id="twin-name" placeholder="如 香港-01" maxlength="64"></div>
               </div>
               <div class="setting-row">
                 <label class="small" for="twin-mode">生成方式：</label>
@@ -501,7 +501,7 @@
             <h2>面板名称</h2>
             <p class="muted">登录页标题、品牌和订阅导入客户端后那个配置的名字都用它。改名后页面会刷新一次。</p>
             <form id="panel-name-form">
-              <label for="panel-name">面板名称 <span class="hint">1–24 个字，默认 CP管理</span></label>
+              <label for="panel-name">面板名称 <button type="button" class="info-btn" data-info="h46" aria-label="查看说明">!</button><span class="hint" hidden>1–24 个字，默认 CP管理</span></label>
               <input id="panel-name" maxlength="24" placeholder="CP管理" required>
               <div class="btn-row"><button class="btn" type="submit">保存名称</button></div>
             </form>
@@ -510,7 +510,7 @@
               <div class="card">
             <h2>登录页签名</h2>
             <p class="muted">登录页面板名称下面的那行小字。设置了就显示签名，留空就恢复默认“面板名 · 请登录”。</p>
-            <label for="login-signature">签名 <span class="hint">最多 60 字，留空 = 恢复默认</span></label>
+            <label for="login-signature">签名 <button type="button" class="info-btn" data-info="h47" aria-label="查看说明">!</button><span class="hint" hidden>最多 60 字，留空 = 恢复默认</span></label>
             <input id="login-signature" maxlength="60" placeholder="留空 = 面板名 · 请登录">
             <div class="btn-row"><button class="btn" id="login-signature-save" type="button">保存签名</button></div>
             <div id="login-signature-status" class="small muted"></div>
@@ -525,7 +525,7 @@
               <div class="card">
             <h2>登录页公告</h2>
             <p class="muted">显示在登录页登录按钮下方，可写多行纯文本（例如维护时间、联系方式）；留空不填就不显示。只按纯文本显示，不解析 HTML。</p>
-            <label for="login-notice-text">公告内容 <span class="hint">最多 500 字，留空 = 不显示</span></label>
+            <label for="login-notice-text">公告内容 <button type="button" class="info-btn" data-info="h48" aria-label="查看说明">!</button><span class="hint" hidden>最多 500 字，留空 = 不显示</span></label>
             <textarea id="login-notice-text" rows="3" maxlength="500" placeholder="留空 = 登录页不显示公告"></textarea>
             <div class="btn-row"><button class="btn" id="login-notice-save" type="button">保存公告</button></div>
             <div id="login-notice-status" class="small muted"></div>
@@ -539,7 +539,7 @@
               <div class="card">
             <h2>客户端远程配置</h2>
             <p class="muted">发给客户端的远程配置：把客户端仓根目录 client-config.json 里已签名的全文粘贴进来，面板原样下发给客户端，不改内容、不验签。未发布时客户端走 Worker/Raw 备用地址。</p>
-            <label for="client-config-text">已签名配置全文 <span class="hint">必填：已签名的 client-config.json 全文</span><button type="button" class="ib-help-btn" data-ib-help="client-config-text" aria-label="客户端远程配置填写说明" aria-expanded="false">ⓘ</button></label>
+            <label for="client-config-text">已签名配置全文 <button type="button" class="info-btn" data-info="h49" aria-label="查看说明">!</button><span class="hint" hidden>必填：已签名的 client-config.json 全文</span><button type="button" class="ib-help-btn" data-ib-help="client-config-text" aria-label="客户端远程配置填写说明" aria-expanded="false">!</button></label>
             <textarea id="client-config-text" rows="8" placeholder="粘贴已签名的 client-config.json 全文（以 {&quot;config_version&quot;: …} 开头）"></textarea>
             <div class="btn-row"><button class="btn" id="client-config-save" type="button">保存并发布</button><button class="btn secondary" id="client-config-clear" type="button">撤下（清空）</button></div>
             <div id="client-config-status" class="small muted">未发布</div>
@@ -549,7 +549,7 @@
             <h2>面板端口</h2>
             <p class="muted">改端口后面板会重启自身，请用新端口重新打开（原页面会断开）。</p>
             <form id="port-form">
-              <label for="panel-port">面板端口 <span class="hint">1–65535，默认 11111</span></label>
+              <label for="panel-port">面板端口 <button type="button" class="info-btn" data-info="h50" aria-label="查看说明">!</button><span class="hint" hidden>1–65535，默认 11111</span></label>
               <input id="panel-port" type="number" min="1" max="65535" placeholder="11111" required>
               <div class="btn-row"><button class="btn" type="submit">保存并重启面板</button></div>
             </form>
@@ -558,7 +558,7 @@
             <h2>任意门地址</h2>
             <p class="muted">任意门链接用这个地址生成；改完历史记录里的任意门链接自动跟着改；留空清除则下次加任意门落地时自动探测。</p>
             <form id="door-form">
-              <label for="door-addr">中转地址 <span class="hint">IP 或域名，留空 = 清除</span></label>
+              <label for="door-addr">中转地址 <button type="button" class="info-btn" data-info="h51" aria-label="查看说明">!</button><span class="hint" hidden>IP 或域名，留空 = 清除</span></label>
               <input id="door-addr" placeholder="如 203.0.113.9 或 relay.example.com">
               <div class="small" id="door-status"></div>
               <div class="btn-row"><button class="btn" type="submit">保存任意门地址</button></div>
@@ -572,7 +572,7 @@
             <h2>修改密码</h2>
             <form id="pw-form">
               <label for="pw-old">当前密码</label><input id="pw-old" type="password" required autocomplete="current-password">
-              <label for="pw-new">新密码 <span class="hint">至少 8 位</span></label><input id="pw-new" type="password" required autocomplete="new-password">
+              <label for="pw-new">新密码 <button type="button" class="info-btn" data-info="h52" aria-label="查看说明">!</button><span class="hint" hidden>至少 8 位</span></label><input id="pw-new" type="password" required autocomplete="new-password">
               <label for="pw-new2">确认新密码</label><input id="pw-new2" type="password" required autocomplete="new-password">
               <div class="btn-row"><button class="btn" type="submit">修改密码</button></div>
             </form>
@@ -592,7 +592,7 @@
               <p class="small">密钥：<span class="mono" id="totp-secret"></span> <button class="btn secondary" id="totp-copy-secret" type="button">复制密钥</button></p>
               <p class="small muted">服务器当前时间：<span id="totp-server-time"></span>，请核对手机时间是否一致（差太多验证码会对不上）。Google Authenticator 可进“设置 → 时间校正 → 立即同步”校准手机时间；密钥只认最新一次生成的，重复点“开启”会作废之前扫的。</p>
               <form id="totp-confirm-form">
-                <label for="totp-confirm-code">验证码 <span class="hint">验证器里显示的 6 位数字</span></label>
+                <label for="totp-confirm-code">验证码 <button type="button" class="info-btn" data-info="h53" aria-label="查看说明">!</button><span class="hint" hidden>验证器里显示的 6 位数字</span></label>
                 <input id="totp-confirm-code" maxlength="6" inputmode="numeric" placeholder="123456" required>
                 <div class="btn-row"><button class="btn" type="submit">确认开启</button></div>
               </form>
@@ -605,7 +605,7 @@
             <div id="totp-disable-area" class="hidden" hidden>
               <form id="totp-disable-form">
                 <label for="totp-disable-pass">当前密码</label><input id="totp-disable-pass" type="password" required autocomplete="current-password">
-                <label for="totp-disable-code">验证码 <span class="hint">验证器里的 6 位数字，或一个没用过的备用码</span></label>
+                <label for="totp-disable-code">验证码 <button type="button" class="info-btn" data-info="h54" aria-label="查看说明">!</button><span class="hint" hidden>验证器里的 6 位数字，或一个没用过的备用码</span></label>
                 <input id="totp-disable-code" maxlength="10" required>
                 <div class="btn-row"><button class="btn danger" type="submit">关闭二次验证</button></div>
               </form>
@@ -617,7 +617,7 @@
             <h2>IP 白名单</h2>
             <p class="muted">只允许这些 IP 访问面板。留空 = 不限制。白名单外的 IP 访问任何接口都会返回 403。</p>
             <form id="whitelist-form">
-              <label for="whitelist-input">允许的 IP <span class="hint">每行一个，如 203.0.113.5</span></label>
+              <label for="whitelist-input">允许的 IP <button type="button" class="info-btn" data-info="h55" aria-label="查看说明">!</button><span class="hint" hidden>每行一个，如 203.0.113.5</span></label>
               <textarea id="whitelist-input" rows="4" placeholder="203.0.113.5"></textarea>
               <div class="btn-row"><button class="btn" type="submit">保存白名单</button></div>
             </form>
@@ -626,9 +626,9 @@
             <h2>HTTPS</h2>
             <p class="muted">无域名时生成自签证书（浏览器首次会提示一次，点继续访问即可）；绑域名后自动申请真证书（DNS 验证，不占 80 端口）。</p>
             <form id="https-form">
-              <label for="https-domain">域名 <span class="hint">可空，留空 = 自签证书</span></label>
+              <label for="https-domain">域名 <button type="button" class="info-btn" data-info="h56" aria-label="查看说明">!</button><span class="hint" hidden>可空，留空 = 自签证书</span></label>
               <input id="https-domain" placeholder="example.com">
-              <label for="dns-provider">DNS 服务商 <span class="hint">绑域名签真证书时用它写 TXT 记录</span></label>
+              <label for="dns-provider">DNS 服务商 <button type="button" class="info-btn" data-info="h57" aria-label="查看说明">!</button><span class="hint" hidden>绑域名签真证书时用它写 TXT 记录</span></label>
               <select id="dns-provider">
                 <option value="cloudflare">Cloudflare（默认）</option>
                 <option value="aliyun">阿里云 DNS</option>
@@ -652,128 +652,128 @@
             </form>
             <div id="dns-forms">
               <form id="dns-form-cloudflare" class="dns-form">
-                <label for="dns-cf-token">API Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-cf-token">API Token <button type="button" class="info-btn" data-info="h58" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-cf-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">在 Cloudflare 后台开 Zone:DNS:Edit 权限的 Token（cfut_ 开头）。详见仓库里的 CLOUDFLARE_TOKEN.md。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Cloudflare 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="cloudflare">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Cloudflare 凭证</button><button type="button" class="info-btn" data-dns-tutorial="cloudflare" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-aliyun" class="dns-form hidden" hidden>
                 <label for="dns-aliyun-id">AccessKey ID</label>
                 <input id="dns-aliyun-id" placeholder="LTAI…" autocomplete="off">
-                <label for="dns-aliyun-secret">AccessKey Secret <span class="hint">只保存，不回显</span></label>
+                <label for="dns-aliyun-secret">AccessKey Secret <button type="button" class="info-btn" data-info="h59" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-aliyun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">阿里云控制台 → AccessKey 管理。域名要先在阿里云 DNS 解析控制台添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存阿里云凭证</button><button class="btn secondary" type="button" data-dns-tutorial="aliyun">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存阿里云凭证</button><button type="button" class="info-btn" data-dns-tutorial="aliyun" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-dnspod" class="dns-form hidden" hidden>
                 <label for="dns-dnspod-id">Token ID</label>
                 <input id="dns-dnspod-id" placeholder="数字 ID" autocomplete="off">
-                <label for="dns-dnspod-token">Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-dnspod-token">Token <button type="button" class="info-btn" data-info="h60" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-dnspod-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">DNSPod 控制台 → 我的账号 → API Token（经典版）。域名要先在 DNSPod 添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 DNSPod 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="dnspod">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 DNSPod 凭证</button><button type="button" class="info-btn" data-dns-tutorial="dnspod" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-route53" class="dns-form hidden" hidden>
                 <label for="dns-route53-id">AccessKey ID</label>
                 <input id="dns-route53-id" placeholder="AKIA…" autocomplete="off">
-                <label for="dns-route53-secret">Secret Access Key <span class="hint">只保存，不回显</span></label>
+                <label for="dns-route53-secret">Secret Access Key <button type="button" class="info-btn" data-info="h61" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-route53-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">AWS 控制台 → IAM 建用户拿 AccessKey（建议只给 Route53 相关权限）。域名要先在 Route 53 建公有 Hosted Zone。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Route 53 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="route53">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Route 53 凭证</button><button type="button" class="info-btn" data-dns-tutorial="route53" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-godaddy" class="dns-form hidden" hidden>
-                <label for="dns-godaddy-pat">Personal Access Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-godaddy-pat">Personal Access Token <button type="button" class="info-btn" data-info="h62" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-godaddy-pat" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">GoDaddy 开发者后台开 PAT，权限要含 domains.domain:read 与 domains.dns:update。域名要在 GoDaddy 的 DNS 托管。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 GoDaddy 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="godaddy">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 GoDaddy 凭证</button><button type="button" class="info-btn" data-dns-tutorial="godaddy" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-namecheap" class="dns-form hidden" hidden>
                 <label for="dns-namecheap-user">API User</label>
                 <input id="dns-namecheap-user" placeholder="用户名" autocomplete="off">
-                <label for="dns-namecheap-key">API Key <span class="hint">只保存，不回显</span></label>
+                <label for="dns-namecheap-key">API Key <button type="button" class="info-btn" data-info="h63" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-namecheap-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
-                <label for="dns-namecheap-ip">Client IP <span class="hint">本机公网 IPv4</span></label>
+                <label for="dns-namecheap-ip">Client IP <button type="button" class="info-btn" data-info="h64" aria-label="查看说明">!</button><span class="hint" hidden>本机公网 IPv4</span></label>
                 <input id="dns-namecheap-ip" placeholder="203.0.113.1" autocomplete="off">
                 <p class="muted">Namecheap 后台 → Profile → Tools → Business & Dev Tools → Namecheap API Access：开 API、拿 Key、把本机公网 IPv4 加进白名单（不加白名单 API 直接拒绝）。只支持 BasicDNS 的域名。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Namecheap 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="namecheap">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Namecheap 凭证</button><button type="button" class="info-btn" data-dns-tutorial="namecheap" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-digitalocean" class="dns-form hidden" hidden>
-                <label for="dns-do-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-do-token">Personal Access Token <button type="button" class="info-btn" data-info="h65" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-do-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">DigitalOcean 控制台 → Account → API 生成（dop_v1_ 开头），权限要含 domain 读写。域名要先在 DigitalOcean 添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 DigitalOcean 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="digitalocean">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 DigitalOcean 凭证</button><button type="button" class="info-btn" data-dns-tutorial="digitalocean" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-linode" class="dns-form hidden" hidden>
-                <label for="dns-linode-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-linode-token">Personal Access Token <button type="button" class="info-btn" data-info="h66" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-linode-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Linode Cloud Manager 生成，scope 要含 domains:read_write。域名要先在 Linode 添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Linode 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="linode">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Linode 凭证</button><button type="button" class="info-btn" data-dns-tutorial="linode" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-vultr" class="dns-form hidden" hidden>
-                <label for="dns-vultr-key">API Key <span class="hint">只保存，不回显</span></label>
+                <label for="dns-vultr-key">API Key <button type="button" class="info-btn" data-info="h67" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-vultr-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Vultr 控制台 API 页生成，每账号一把（无 scope，可用 IP ACL 限制）。域名要先在 Vultr 添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Vultr 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="vultr">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Vultr 凭证</button><button type="button" class="info-btn" data-dns-tutorial="vultr" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-bunny" class="dns-form hidden" hidden>
-                <label for="dns-bunny-key">API Key <span class="hint">只保存，不回显</span></label>
+                <label for="dns-bunny-key">API Key <button type="button" class="info-btn" data-info="h68" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-bunny-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Bunny 控制台 → Account → API Key 生成，每账号一把。域名要先在 Bunny 添加 DNS Zone。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Bunny DNS 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="bunny">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Bunny DNS 凭证</button><button type="button" class="info-btn" data-dns-tutorial="bunny" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-hetzner" class="dns-form hidden" hidden>
-                <label for="dns-hetzner-token">API Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-hetzner-token">API Token <button type="button" class="info-btn" data-info="h69" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-hetzner-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Hetzner Cloud 项目的 API Token（Hetzner Console 生成；旧 DNS Console 的令牌在新 API 上不可用）。域名要先在 Hetzner Console 添加。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Hetzner 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="hetzner">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Hetzner 凭证</button><button type="button" class="info-btn" data-dns-tutorial="hetzner" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-spaceship" class="dns-form hidden" hidden>
                 <label for="dns-spaceship-key">API Key</label>
                 <input id="dns-spaceship-key" placeholder="API Key" autocomplete="off">
-                <label for="dns-spaceship-secret">API Secret <span class="hint">只保存，不回显</span></label>
+                <label for="dns-spaceship-secret">API Secret <button type="button" class="info-btn" data-info="h70" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-spaceship-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Spaceship → API Manager 开，权限勾 dnsrecords:read 与 dnsrecords:write。域名要先在 Spaceship 注册且用它的 DNS。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Spaceship 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="spaceship">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Spaceship 凭证</button><button type="button" class="info-btn" data-dns-tutorial="spaceship" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-gandi" class="dns-form hidden" hidden>
-                <label for="dns-gandi-token">Personal Access Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-gandi-token">Personal Access Token <button type="button" class="info-btn" data-info="h71" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-gandi-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Gandi 组织 → Sharing 生成，有效期 7 天–1 年（到期须轮换），须勾“Manage domain name technical configurations”。域名必须用 LiveDNS 域名服务器。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Gandi 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="gandi">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Gandi 凭证</button><button type="button" class="info-btn" data-dns-tutorial="gandi" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-namesilo" class="dns-form hidden" hidden>
-                <label for="dns-namesilo-key">API Key <span class="hint">只保存，不回显</span></label>
+                <label for="dns-namesilo-key">API Key <button type="button" class="info-btn" data-info="h72" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-namesilo-key" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">NameSilo → account/api-manager 生成。域名要先在 NameSilo 注册。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 NameSilo 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="namesilo">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 NameSilo 凭证</button><button type="button" class="info-btn" data-dns-tutorial="namesilo" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-desec" class="dns-form hidden" hidden>
-                <label for="dns-desec-token">Token <span class="hint">只保存，不回显</span></label>
+                <label for="dns-desec-token">Token <button type="button" class="info-btn" data-info="h73" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-desec-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">deSEC 的 Token Management 可建带策略的 token，建议限到 _acme-challenge*。deSEC 限速很紧（2/秒），面板遇 429 会自动退避重试。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 deSEC 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="desec">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 deSEC 凭证</button><button type="button" class="info-btn" data-dns-tutorial="desec" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-porkbun" class="dns-form hidden" hidden>
-                <label for="dns-porkbun-key">API Key <span class="hint">pk1_ 开头</span></label>
+                <label for="dns-porkbun-key">API Key <button type="button" class="info-btn" data-info="h74" aria-label="查看说明">!</button><span class="hint" hidden>pk1_ 开头</span></label>
                 <input id="dns-porkbun-key" placeholder="pk1_…" autocomplete="off">
-                <label for="dns-porkbun-secret">Secret <span class="hint">只保存，不回显；sk1_ 开头</span></label>
+                <label for="dns-porkbun-secret">Secret <button type="button" class="info-btn" data-info="h75" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显；sk1_ 开头</span></label>
                 <input id="dns-porkbun-secret" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
                 <p class="muted">Porkbun → Account → API Access 生成。每个域名须先在后台打开 API Access，否则报 API_ACCESS_DISABLED。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 Porkbun 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="porkbun">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 Porkbun 凭证</button><button type="button" class="info-btn" data-dns-tutorial="porkbun" aria-label="怎么获取？">!</button></div>
               </form>
               <form id="dns-form-cloudns" class="dns-form hidden" hidden>
                 <label for="dns-cloudns-id">Auth ID</label>
                 <input id="dns-cloudns-id" placeholder="主账号的 auth-id" autocomplete="off">
-                <label for="dns-cloudns-password">Auth Password <span class="hint">只保存，不回显</span></label>
+                <label for="dns-cloudns-password">Auth Password <button type="button" class="info-btn" data-info="h76" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
                 <input id="dns-cloudns-password" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
-                <label for="dns-cloudns-subuser">Sub-auth user <span class="hint">可选；子账号才填</span></label>
+                <label for="dns-cloudns-subuser">Sub-auth user <button type="button" class="info-btn" data-info="h77" aria-label="查看说明">!</button><span class="hint" hidden>可选；子账号才填</span></label>
                 <input id="dns-cloudns-subuser" placeholder="留空 = 主账号" autocomplete="off">
                 <p class="muted">CloudNS 控制台生成。子账号填 Sub-auth user（用子账号方式认证）。账号可能有 IP 白名单，面板服务器 IP 变化会断。</p>
-                <div class="btn-row"><button class="btn" type="submit">保存 CloudNS 凭证</button><button class="btn secondary" type="button" data-dns-tutorial="cloudns">怎么获取？</button></div>
+                <div class="btn-row"><button class="btn" type="submit">保存 CloudNS 凭证</button><button type="button" class="info-btn" data-dns-tutorial="cloudns" aria-label="怎么获取？">!</button></div>
               </form>
               <div id="dns-form-manual" class="dns-form hidden" hidden>
                 <p class="muted">手动模式不用填凭证：点“开启 HTTPS”后，面板先下单并在下方给出 TXT 记录名与值，你去任意 DNS 后台加上，再点“已添加，继续验证”。订单 1 小时内有效，面板重启后仍可继续；不自动续签，到期前手动重新签发。</p>
-                <div class="btn-row"><button class="btn secondary" type="button" data-dns-tutorial="manual">怎么获取？</button></div>
+                <div class="btn-row"><button type="button" class="info-btn" data-dns-tutorial="manual" aria-label="怎么获取？">!</button></div>
               </div>
             </div>
             <div id="dns-cred-status" class="small"></div>
@@ -834,49 +834,49 @@
             <p class="muted">证书快到期、中转挂了、落地到期或流量用完、登录异常时自动发消息。需要 Bot Token 和 Chat ID。登录告警的开关在下面的“登录安全”卡片里。</p>
             <form id="tg-form">
               <div class="checkbox-row"><input type="checkbox" id="tg-enabled"><label for="tg-enabled" style="margin:0;font-weight:400">启用 Telegram 提醒</label></div>
-              <label for="tg-token">Bot Token <span class="hint">只保存，不回显</span></label>
+              <label for="tg-token">Bot Token <button type="button" class="info-btn" data-info="h78" aria-label="查看说明">!</button><span class="hint" hidden>只保存，不回显</span></label>
               <input id="tg-token" type="password" placeholder="留空 = 保持原值" autocomplete="new-password">
               <label for="tg-chat">Chat ID</label><input id="tg-chat" placeholder="如 123456789">
               <div class="btn-row"><button class="btn" type="submit">保存</button><button class="btn secondary" id="tg-test" type="button">发送测试消息</button></div>
             </form>
           </div>
               <div class="card" id="card-monitor">
-            <h2>机器监控告警</h2>
-            <p class="muted">每 5 分钟采样一次磁盘、内存与 CPU，超阈值时总览页标红（严重）/标黄（警告），并走上面配好的 Telegram 提醒；没配 Telegram 就只在面板里标色，不报错。同一指标越过阈值只提醒一次，持续超标每小时最多再提醒一次，回落到阈值以下后恢复，下次再越过重新提醒。</p>
+            <h2>机器监控告警 <button type="button" class="info-btn" data-info="h184" aria-label="查看说明">!</button></h2>
+            <p class="muted" hidden>每 5 分钟采样一次磁盘、内存与 CPU，超阈值时总览页标红（严重）/标黄（警告），并走上面配好的 Telegram 提醒；没配 Telegram 就只在面板里标色，不报错。同一指标越过阈值只提醒一次，持续超标每小时最多再提醒一次，回落到阈值以下后恢复，下次再越过重新提醒。</p>
             <form id="monitor-form">
               <p class="muted">磁盘阈值（根分区使用率）：</p>
               <div class="form-grid">
-                <div><label for="mon-disk-warn">警告阈值（%） <span class="hint">默认 85</span></label>
+                <div><label for="mon-disk-warn">警告阈值（%） <button type="button" class="info-btn" data-info="h79" aria-label="查看说明">!</button><span class="hint" hidden>默认 85</span></label>
                   <input id="mon-disk-warn" type="number" min="1" max="99" placeholder="85"></div>
-                <div><label for="mon-disk-crit">严重阈值（%） <span class="hint">默认 95</span></label>
+                <div><label for="mon-disk-crit">严重阈值（%） <button type="button" class="info-btn" data-info="h80" aria-label="查看说明">!</button><span class="hint" hidden>默认 95</span></label>
                   <input id="mon-disk-crit" type="number" min="1" max="99" placeholder="95"></div>
               </div>
               <p class="muted">内存阈值（已用 / 总量）：</p>
               <div class="form-grid">
-                <div><label for="mon-mem-warn">警告阈值（%） <span class="hint">默认 80</span></label>
+                <div><label for="mon-mem-warn">警告阈值（%） <button type="button" class="info-btn" data-info="h81" aria-label="查看说明">!</button><span class="hint" hidden>默认 80</span></label>
                   <input id="mon-mem-warn" type="number" min="1" max="99" placeholder="80"></div>
-                <div><label for="mon-mem-crit">严重阈值（%） <span class="hint">默认 90</span></label>
+                <div><label for="mon-mem-crit">严重阈值（%） <button type="button" class="info-btn" data-info="h82" aria-label="查看说明">!</button><span class="hint" hidden>默认 90</span></label>
                   <input id="mon-mem-crit" type="number" min="1" max="99" placeholder="90"></div>
               </div>
               <p class="muted">CPU 阈值（1 分钟平均负载 ÷ 核心数，换算成百分比）：</p>
               <div class="form-grid">
-                <div><label for="mon-cpu-warn">警告阈值（%） <span class="hint">默认 80</span></label>
+                <div><label for="mon-cpu-warn">警告阈值（%） <button type="button" class="info-btn" data-info="h83" aria-label="查看说明">!</button><span class="hint" hidden>默认 80</span></label>
                   <input id="mon-cpu-warn" type="number" min="1" max="99" placeholder="80"></div>
-                <div><label for="mon-cpu-crit">严重阈值（%） <span class="hint">默认 95</span></label>
+                <div><label for="mon-cpu-crit">严重阈值（%） <button type="button" class="info-btn" data-info="h84" aria-label="查看说明">!</button><span class="hint" hidden>默认 95</span></label>
                   <input id="mon-cpu-crit" type="number" min="1" max="99" placeholder="95"></div>
               </div>
               <p class="muted">采样间隔：</p>
-              <div><label for="mon-interval">采样间隔（分钟） <span class="hint">默认 5，可填 1–60</span></label>
+              <div><label for="mon-interval">采样间隔（分钟） <button type="button" class="info-btn" data-info="h85" aria-label="查看说明">!</button><span class="hint" hidden>默认 5，可填 1–60</span></label>
                 <input id="mon-interval" type="number" min="1" max="60" placeholder="5"></div>
               <div class="btn-row"><button class="btn" type="submit">保存监控设置</button></div>
             </form>
           </div>
               <div class="card" id="card-latency">
-            <h2>延迟探测</h2>
-            <p class="muted">后台定时对每个落地做 TCP 连接测延迟：只做 TCP 握手，不发任何应用层数据，不会干扰 TLS / Xray。探测目标是落地地址:落地端口（中转配置里的转发目标），不是中转机本地监听端口，所以能真实反映落地在线与否；任意门模式的落地同样探测。离线时总览卡片标红，并走上面配好的 Telegram 提醒（同一落地离线只提醒一次，持续离线每小时最多一次，恢复后报恢复）；没配 Telegram 就只在面板里标红。延迟只显示毫秒数，不做高低判定，避免误判。</p>
+            <h2>延迟探测 <button type="button" class="info-btn" data-info="h185" aria-label="查看说明">!</button></h2>
+            <p class="muted" hidden>后台定时对每个落地做 TCP 连接测延迟：只做 TCP 握手，不发任何应用层数据，不会干扰 TLS / Xray。探测目标是落地地址:落地端口（中转配置里的转发目标），不是中转机本地监听端口，所以能真实反映落地在线与否；任意门模式的落地同样探测。离线时总览卡片标红，并走上面配好的 Telegram 提醒（同一落地离线只提醒一次，持续离线每小时最多一次，恢复后报恢复）；没配 Telegram 就只在面板里标红。延迟只显示毫秒数，不做高低判定，避免误判。</p>
             <form id="latency-form">
               <div class="checkbox-row"><input type="checkbox" id="lat-enabled"><label for="lat-enabled" style="margin:0;font-weight:400">启用延迟探测</label></div>
-              <div><label for="lat-interval">探测间隔（分钟） <span class="hint">默认 5，可填 1–60</span></label>
+              <div><label for="lat-interval">探测间隔（分钟） <button type="button" class="info-btn" data-info="h86" aria-label="查看说明">!</button><span class="hint" hidden>默认 5，可填 1–60</span></label>
                 <input id="lat-interval" type="number" min="1" max="60" placeholder="5"></div>
               <div class="small">超时固定 3 秒，不可改；结果存在面板自己的 latency.json 里，重启面板不丢。</div>
               <div class="btn-row"><button class="btn" type="submit">保存探测设置</button></div>
@@ -887,7 +887,7 @@
           <div class="settings-panel hidden" role="tabpanel" id="settings-panel-backup" aria-labelledby="settings-tab-backup" hidden>
             <div class="grid cols-2">
               <div class="card">
-            <p class="muted">每次备份都先存本机；开启的目的地（R2/七牛云/更新服务器）开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。</p>
+            <button type="button" class="info-btn" data-info="h186" aria-label="查看说明">!</button><p class="muted" hidden>每次备份都先存本机；开启的目的地（R2/七牛云/更新服务器）开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。</p>
             <div class="btn-row" style="margin-top:0"><button class="btn" id="bk-now" type="button">立即备份</button></div>
             <h2 style="margin-top:20px">自动定时备份</h2>
             <div class="btn-row bk-auto-row" style="margin-top:0;flex-wrap:wrap">
@@ -901,8 +901,8 @@
             <div id="sched-backup-list" style="margin-top:12px"></div>
           </div>
               <div class="card">
-            <h2>远程备份（异地备份）</h2>
-            <p class="muted">每天 03:00 定时备份完（点“立即备份”也一样），加密后各传一份到开启的目的地，多个目的地互为备份；本地备份不动。下面列出的是远程存储里的备份，恢复要输口令。远程只留最近 7 份，传完自动删最旧的。</p>
+            <h2>远程备份（异地备份） <button type="button" class="info-btn" data-info="h183" aria-label="查看说明">!</button></h2>
+            <p class="muted" hidden>每天 03:00 定时备份完（点“立即备份”也一样），加密后各传一份到开启的目的地，多个目的地互为备份；本地备份不动。下面列出的是远程存储里的备份，恢复要输口令。远程只留最近 7 份，传完自动删最旧的。</p>
             <div class="rb-tabs" role="tablist">
               <button type="button" class="rb-tab" role="tab" id="rb-tab-passphrase" aria-controls="rb-panel-passphrase" aria-selected="false" data-rb-tab="passphrase">口令设置</button>
               <button type="button" class="rb-tab" role="tab" id="rb-tab-r2" aria-controls="rb-panel-r2" aria-selected="false" data-rb-tab="r2">R2</button>
@@ -913,8 +913,8 @@
             <h3 style="margin-top:12px">口令</h3>
             <p class="small">口令只存本机（只存派生出的密钥，口令本身不存）；新机器恢复时要你自己输入，忘了就解不开远程备份。换口令后，之前传上去的备份仍用旧口令加密，恢复它们时请输旧口令。</p>
             <div class="form-grid">
-              <div><label for="rb-passphrase">口令 <span class="hint">至少 8 位</span></label><input id="rb-passphrase" type="password" autocomplete="new-password" placeholder="新口令"></div>
-              <div><label for="rb-old-passphrase">旧口令 <span class="hint">换口令时填</span></label><input id="rb-old-passphrase" type="password" autocomplete="new-password" placeholder="已设过口令时填旧口令"></div>
+              <div><label for="rb-passphrase">口令 <button type="button" class="info-btn" data-info="h87" aria-label="查看说明">!</button><span class="hint" hidden>至少 8 位</span></label><input id="rb-passphrase" type="password" autocomplete="new-password" placeholder="新口令"></div>
+              <div><label for="rb-old-passphrase">旧口令 <button type="button" class="info-btn" data-info="h88" aria-label="查看说明">!</button><span class="hint" hidden>换口令时填</span></label><input id="rb-old-passphrase" type="password" autocomplete="new-password" placeholder="已设过口令时填旧口令"></div>
             </div>
             <div class="btn-row"><button class="btn" id="rb-pass-set" type="button">设置口令</button>
             <button class="btn secondary" id="rb-pass-clear" type="button">清除口令</button></div>
@@ -929,7 +929,7 @@
               <div><label for="rb-r2-access">Access Key ID</label><input id="rb-r2-access" type="text" autocomplete="off" placeholder="R2 API 令牌的 Access Key ID"></div>
               <div><label for="rb-r2-secret">Secret Access Key</label><input id="rb-r2-secret" type="password" autocomplete="new-password" placeholder="已设置时留空 = 不变"></div>
             </div>
-            <label for="rb-r2-endpoint">端点覆盖 <span class="hint">选填，留空 = https://&lt;账号 ID&gt;.r2.cloudflarestorage.com</span></label>
+            <label for="rb-r2-endpoint">端点覆盖 <button type="button" class="info-btn" data-info="h89" aria-label="查看说明">!</button><span class="hint" hidden>选填，留空 = https://&lt;账号 ID&gt;.r2.cloudflarestorage.com</span></label>
             <input id="rb-r2-endpoint" type="text" autocomplete="off" placeholder="留空用默认端点">
             <div class="btn-row"><button class="btn secondary" id="rb-r2-test" type="button">测试上传</button></div>
             <div id="rb-r2-status" class="small muted" style="margin-top:8px"></div>
@@ -952,7 +952,7 @@
               <div><label for="rb-qn-access">AccessKey</label><input id="rb-qn-access" type="text" autocomplete="off" placeholder="七牛密钥管理里的 AccessKey"></div>
               <div><label for="rb-qn-secret">SecretKey</label><input id="rb-qn-secret" type="password" autocomplete="new-password" placeholder="已设置时留空 = 不变"></div>
             </div>
-            <label for="rb-qn-endpoint">端点覆盖 <span class="hint">选填，留空 = https://s3.&lt;区域&gt;.qiniucs.com</span></label>
+            <label for="rb-qn-endpoint">端点覆盖 <button type="button" class="info-btn" data-info="h90" aria-label="查看说明">!</button><span class="hint" hidden>选填，留空 = https://s3.&lt;区域&gt;.qiniucs.com</span></label>
             <input id="rb-qn-endpoint" type="text" autocomplete="off" placeholder="留空用默认端点">
             <div class="btn-row"><button class="btn secondary" id="rb-qn-test" type="button">测试上传</button></div>
             <div id="rb-qn-status" class="small muted" style="margin-top:8px"></div>
@@ -960,7 +960,7 @@
             </div>
             <div class="rb-panel hidden" role="tabpanel" id="rb-panel-update" aria-labelledby="rb-tab-update" hidden>
             <h3 style="margin-top:16px">更新服务器（SFTP）</h3>
-            <p class="small">加密备份经 SFTP 传到更新服务器（复用它自己的 sshd，不新起服务）。面板生成一对 Ed25519 密钥，私钥只存本机、绝不传出去；公钥要加到更新服务器 backup 用户的 authorized_keys 里。第一次点“测试上传”时记下服务器主机密钥，以后每次连接都校验它。</p>
+            <p class="small">加密备份经 SFTP 传到更新服务器（复用它自己的 sshd，不新起服务）。面板生成一对 Ed25519 密钥，私钥只存本机、绝不传出去；公钥要加到更新服务器 panel-backup 用户的 authorized_keys 里。第一次点“测试上传”时记下服务器主机密钥，以后每次连接都校验它。</p>
             <label class="small check-inline"><input id="rb-up-enabled" type="checkbox"> 启用更新服务器上传</label>
             <div class="form-grid">
               <div><label for="rb-up-host">地址</label><input id="rb-up-host" type="text" autocomplete="off" placeholder="如 update.example.com"></div>
@@ -1006,7 +1006,7 @@
           <h3>端口跳跃</h3>
           <p class="muted">HY2/TUIC 客户端连不上 443 时，随机挑段内一个 UDP 端口重连；服务端 agent 按该段建 DNAT 规则，443 仍是主力、跳跃段只做备用。改完随配置文档下发，各节点 60 秒内拉到后生效，不用重启 agent；入站已单独填段的不受影响（入站表单里单独改）。</p>
           <div class="form-grid">
-            <div><label for="hp-range">全局默认端口段 <span class="hint">填 起始-结束，如 21000-30000；起止 1–65535、起始 &lt; 结束、跨度不超过 10000 个端口</span></label><input id="hp-range" placeholder="21000-30000" maxlength="13"></div>
+            <div><label for="hp-range">全局默认端口段 <button type="button" class="info-btn" data-info="h91" aria-label="查看说明">!</button><span class="hint" hidden>填 起始-结束，如 21000-30000；起止 1–65535、起始 &lt; 结束、跨度不超过 10000 个端口</span></label><input id="hp-range" placeholder="21000-30000" maxlength="13"></div>
           </div>
           <div class="btn-row"><button class="btn" id="hp-save">保存</button></div>
           <p class="muted" id="hp-status"></p>
@@ -1046,7 +1046,7 @@
               <div><label for="up-oss-access">AccessKey ID</label><input id="up-oss-access" type="text" autocomplete="off" placeholder="阿里云 RAM 用户的 AccessKey ID"></div>
               <div><label for="up-oss-secret">AccessKey Secret</label><input id="up-oss-secret" type="password" autocomplete="new-password" placeholder="已设置时留空 = 不变"></div>
             </div>
-            <label for="up-oss-source">更新域名 <span class="hint">同步源，留空 = 默认更新域名</span></label>
+            <label for="up-oss-source">更新域名 <button type="button" class="info-btn" data-info="h92" aria-label="查看说明">!</button><span class="hint" hidden>同步源，留空 = 默认更新域名</span></label>
             <input id="up-oss-source" type="text" autocomplete="off" placeholder="https://update.example.com">
             <div class="btn-row"><button class="btn" id="up-oss-save" type="button">保存 OSS 设置</button>
             <button class="btn secondary" id="up-oss-sync" type="button">同步到 OSS</button></div>
@@ -1064,9 +1064,9 @@
             <div id="import-result" style="margin-top:10px"></div>
           </div>
               <div class="card" id="card-rate-limit-ports">
-            <h2>限流端口与倍率</h2>
-            <p class="muted" id="rate-limit-formula-full">开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。本台中转机的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。</p>
-            <p class="muted hidden" id="rate-limit-formula-manager">开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。各中转面板的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。</p>
+            <h2>限流端口与倍率 <button type="button" class="info-btn" data-info="h182" aria-label="查看说明">!</button></h2>
+            <p class="muted" id="rate-limit-formula-full" hidden>开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。本台中转机的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。</p>
+            <p class="muted hidden" id="rate-limit-formula-manager" hidden>开了限流的订阅，每人每台中转机上占一个独立监听端口（从这个段里分配）。默认 30000–39999。各中转面板的流量倍率与单落地的倍率相乘：实际流量 × 落地倍率 × 中转倍率计入订阅用量（userinfo 与 80%/100% 限流都按折算后的用量算）。默认 1。</p>
             <h3 class="small" style="margin-top:12px">每用户端口段</h3>
             <div class="setting-row">
               <label class="small" for="user-port-start">起始端口：</label>
@@ -1112,7 +1112,7 @@
           <div class="card">
             <h2>开放指定端口</h2>
             <form id="fw-one-form">
-              <label for="fw-port">端口 <span class="hint">1–65535</span></label><input id="fw-port" type="number" min="1" max="65535" placeholder="8443" required>
+              <label for="fw-port">端口 <button type="button" class="info-btn" data-info="h93" aria-label="查看说明">!</button><span class="hint" hidden>1–65535</span></label><input id="fw-port" type="number" min="1" max="65535" placeholder="8443" required>
               <label for="fw-proto">协议</label><select id="fw-proto"><option value="tcp">TCP</option><option value="udp">UDP</option></select>
               <div class="btn-row"><button class="btn" type="submit">放行该端口</button></div>
             </form>
@@ -1168,9 +1168,9 @@
           <p class="muted">总量与按月是两种算法；与到期时间是“或”的关系，哪个先到节点就停用。续期只延长时限、续量只补流量。</p>
           <form id="traffic-limit-form">
             <div class="form-grid">
-              <div><label for="limit-bytes-gb">流量上限（GB）<span class="hint">0 = 不限</span></label><input id="limit-bytes-gb" type="number" min="0" step="1" placeholder="0"></div>
+              <div><label for="limit-bytes-gb">流量上限（GB）<button type="button" class="info-btn" data-info="h94" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限</span></label><input id="limit-bytes-gb" type="number" min="0" step="1" placeholder="0"></div>
               <div><label for="limit-mode">算法</label><select id="limit-mode"><option value="total">总量</option><option value="monthly">按月</option></select></div>
-              <div><label for="limit-speed">限速（Mbps）<span class="hint">0 = 不限速</span></label><input id="limit-speed" type="number" min="0" step="1" placeholder="0"></div>
+              <div><label for="limit-speed">限速（Mbps）<button type="button" class="info-btn" data-info="h95" aria-label="查看说明">!</button><span class="hint" hidden>0 = 不限速</span></label><input id="limit-speed" type="number" min="0" step="1" placeholder="0"></div>
             </div>
             <p class="small muted" id="traffic-limit-note" hidden>不限流时不用填算法。</p>
             <div class="btn-row">
@@ -1201,9 +1201,9 @@
             <p class="muted">先到被管面板的设置页“远程管理令牌”卡片里生成令牌，再把地址和令牌填进来。令牌只保存在主面板的配置文件里（600 权限），不会显示出来。登记时会当场连一次，连不上、令牌不对或远程面板版本太旧（低于 1.2.0）都会直接拒绝并写清原因。</p>
             <form id="central-add-form">
               <div class="form-grid">
-                <div><label for="central-name">名称 <span class="hint">可空，默认用地址</span></label><input id="central-name" placeholder="如 香港中转 2 号"></div>
-                <div><label for="central-url">远程面板地址 <span class="hint">必填，如 http://203.0.113.1:11111</span></label><input id="central-url" placeholder="http://203.0.113.1:11111" autocomplete="off" required></div>
-                <div><label for="central-token">远程管理令牌 <span class="hint">必填，以 rpt_ 开头，不回显</span></label><input id="central-token" type="password" placeholder="rpt_…" autocomplete="new-password" required></div>
+                <div><label for="central-name">名称 <button type="button" class="info-btn" data-info="h96" aria-label="查看说明">!</button><span class="hint" hidden>可空，默认用地址</span></label><input id="central-name" placeholder="如 香港中转 2 号"></div>
+                <div><label for="central-url">远程面板地址 <button type="button" class="info-btn" data-info="h97" aria-label="查看说明">!</button><span class="hint" hidden>必填，如 http://203.0.113.1:11111</span></label><input id="central-url" placeholder="http://203.0.113.1:11111" autocomplete="off" required></div>
+                <div><label for="central-token">远程管理令牌 <button type="button" class="info-btn" data-info="h98" aria-label="查看说明">!</button><span class="hint" hidden>必填，以 rpt_ 开头，不回显</span></label><input id="central-token" type="password" placeholder="rpt_…" autocomplete="new-password" required></div>
               </div>
               <div class="btn-row"><button class="btn" type="submit">登记远程面板</button></div>
             </form>
@@ -1296,8 +1296,8 @@
             <details class="small muted"><summary>订阅路径详细说明</summary>想让订阅链接更不像机场，就改成别的单段路径（例如 x9f2，链接变成 https://域名/x9f2/&lt;令牌&gt;）。Worker 反代代码也要按新路径重新生成、重新部署。路径只允许字母开头、字母数字与 - _、1–32 个字符；api 与 logo 是保留段，不能用。留空保存 = 恢复默认 sub。</details>
           </div>
               <div class="card">
-            <h2>订阅网关</h2>
-            <p class="muted">订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。</p>
+            <h2>订阅网关 <button type="button" class="info-btn" data-info="h187" aria-label="查看说明">!</button></h2>
+            <p class="muted" hidden>订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。</p>
             <p class="small">当前订阅对外域名：<b class="mono" id="gateway-domain-now">未配置</b></p>
             <div class="btn-row" role="group" aria-label="部署方式">
               <button class="btn secondary sm" type="button" data-gateway-type="worker">Worker</button>
@@ -1305,18 +1305,7 @@
               <button class="btn secondary sm" type="button" data-gateway-type="install">脚本直装</button>
             </div>
             <div id="gateway-auto-check" class="small" style="margin-top:8px"></div>
-            <p class="small muted">静态托管只放 client-config.json（GitHub Pages 或任意静态空间），订阅和公告仍要走上面的反代，不单独生成代码。生成的代码里不含令牌与密钥，可放心复制。</p>
-            <div id="gateway-code-box" class="hidden" style="margin-top:10px">
-              <div id="gateway-code-note" class="warn-box hidden"></div>
-              <pre id="gateway-code" class="mono" style="white-space:pre-wrap;word-break:break-all"></pre>
-              <div class="btn-row">
-                <button class="btn secondary sm" id="gateway-copy" type="button">复制代码</button>
-                <button class="btn secondary sm" id="gateway-check" type="button">检测网关</button>
-              </div>
-              <div class="btn-row" id="gateway-downloads" style="margin-top:8px"></div>
-              <div id="gateway-check-results" style="margin-top:8px"></div>
-              <p class="small">Worker 部署步骤：Cloudflare 后台 → Workers → 找到绑订阅对外域名那个 → Edit code → 粘贴代码 → Save and deploy（用 wrangler 的话下好 worker.js 与 wrangler.toml 放同一目录再 wrangler deploy）。Caddy 容器：下面把 docker-compose.yml 与 Caddyfile 两个文件下好、放同一目录，命令在那个目录里执行，docker compose up -d。脚本直装：下好 install.sh，用 root 跑 sudo bash install.sh。部署后订阅链接不变，令牌和参数都不变。</p>
-            </div>
+            <p class="small muted">静态托管只放 client-config.json（<a href="https://docs.github.com/en/pages" target="_blank" rel="noopener">GitHub Pages</a> 或任意静态空间），订阅和公告仍要走上面的反代，不单独生成代码。生成的代码里不含令牌与密钥，可放心复制。</p>
           </div>
             </div>
           </div>
@@ -1338,80 +1327,217 @@
             <button type="button" class="sub-tab" role="tab" id="tut-tab-traffic" aria-controls="tut-panel-traffic" aria-selected="false" data-tut-tab="traffic">流量与限流</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-backup" aria-controls="tut-panel-backup" aria-selected="false" data-tut-tab="backup">备份恢复</button>
             <button type="button" class="sub-tab" role="tab" id="tut-tab-troubleshoot" aria-controls="tut-panel-troubleshoot" aria-selected="false" data-tut-tab="troubleshoot">排查</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-client" aria-controls="tut-panel-client" aria-selected="false" data-tut-tab="client">客户端使用</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-monitor" aria-controls="tut-panel-monitor" aria-selected="false" data-tut-tab="monitor">监控告警</button>
+            <button type="button" class="sub-tab" role="tab" id="tut-tab-gateway" aria-controls="tut-panel-gateway" aria-selected="false" data-tut-tab="gateway">订阅网关</button>
           </div>
           <div class="sub-panel" role="tabpanel" id="tut-panel-start" aria-labelledby="tut-tab-start">
+            <h3>新手必看</h3>
             <p><b>面板是干什么的：</b>一个网页面板，管两样东西——中转（realm 纯转发，把客户端流量从中转机转给落地机）与后端节点（自研 agent ＋ Xray／sing-box，协议在节点机上终止）。面板只改配置、不碰流量；面板挂了也不影响转发。</p>
+            <p><b>为什么先看这页：</b>面板里的页面很多，但日常只走一条主线：装好面板与节点 → 建档位、分组、用户 → 发订阅链接给客户端。先把这条主线走通，其他页面都是在这条主线上的修补。</p>
             <p><b>三步上手：</b>①装好面板与中转（或只装面板再加第一个落地）；②加节点——落地走“添加落地”，后端节点走“节点”页的入网命令；③建订阅——订阅页按“建档位 → 建分组 → 建用户”三步，拿用户的订阅链接导入客户端就能用。</p>
-            <p><b>升级顺序：</b>先升远程／中转面板，再升管理面板；面板里“设置 → 系统 → 检查更新”点更新，热更新只重启面板、不碰转发。</p>
-            <p><b>客户端更新（三通道，0.1.37 起）：</b>客户端查新版默认按阿里云 OSS → GitHub → 自家服务器顺序自动兜底；OSS 开桶与自家服务器（管理面板机 Caddy 托管，如 update.example.com）的配法见仓库 TUTORIAL.md 第 3.1 节，完整版见客户端仓 TUTORIAL.md。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 0、2 节。</p>
+            <p><b>升级顺序：</b>先升香港 plus（中转面板），再升管理面板；面板里“设置 → 系统 → 检查更新”点更新，热更新只重启面板、不碰转发；每台只点一次、等满 15 分钟再升下一台。</p>
+            <p><b>看到什么算好：</b>总览页能看到面板在线、节点在线、订阅用户数不是 0；拿一条订阅链接在客户端里导入后，节点列表里能看到节点、拨一次开关能连上。</p>
+            <h3>进阶</h3>
+            <p><b>各页面是干什么的：</b>总览看机器状态与落地延迟；添加落地是老一代落地（landing-node）的入口；落地管理管老一代落地与证书；节点管后端节点与入站；节点链接看入站的直连与中转链接；服务与日志看 realm 与面板服务状态；设置管面板本身；防火墙只管本机防火墙（ufw），云厂商安全组面板管不了，要去云厂商控制台放行；流量看用量；集中管理管多台远程面板与独立合并订阅；订阅管档位、分组、用户与订阅设置；教程就是本页。</p>
+            <p><b>设置页 7 个选项卡：</b>基础是面板模式／面板名称／登录页签名／面板 Logo／登录页公告／面板端口／任意门地址；安全是改密码／登录安全／IP 白名单／HTTPS／Cloudflare Token／远程管理令牌；审计日志是审计日志列表，每页 20 条；域名与反代现在只有一张搬家提示卡，订阅对外域名、订阅路径、订阅网关已经搬到订阅页的订阅设置子选项卡；提醒是 Telegram 提醒／机器监控告警／延迟探测；备份是备份／远程备份（异地备份）；系统是检查更新／导出导入／限流端口与倍率／内存看门狗／端口跳跃。管理面板模式下本机两张卡（任意门地址、延迟探测）照常隐藏，但每个选项卡都还有内容，不会点开是空的。</p>
+            <p><b>客户端更新（三通道，0.1.37 起）：</b>客户端查新版、下载新版，走三条通道，默认“自动”，按顺序试：①阿里云 OSS（最快，国内直连）→ ②GitHub（官方 Release）→ ③自家服务器（单独一台机器上 Caddy 静态托管，如 update.example.com；1.4.73 起面板机不再直接托管更新文件）。三条里只要有一条通，更新就能查到；三条全挂才报失败。客户端里固定选一个通道后只走它，失败不换通道、如实报错，查不到更新时用它定位是哪条通道出了问题。细说见客户端仓 TUTORIAL.md。</p>
+            <p><b>常见错法：</b>在管理面板模式下找部署与落地选项卡——这两个选项卡在管理面板模式下是隐藏的，要去完整面板（中转面板）上操作；把面板当成流量入口——面板挂了转发照常跑，先查节点与中转本身，不要先重装面板。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 1 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-deploy" aria-labelledby="tut-tab-deploy" hidden>
-            <p><b>前置条件：</b>服务器 root 权限，有 curl／unzip／systemd，能连到面板地址；中转机要转发的端口全部空闲（安装脚本装前自动检查）；云厂商安全组里 TCP 和 UDP 分开算，放了 8388/TCP 不等于放了 8388/UDP。</p>
-            <p><b>装中转：</b>落地机先装 landing-node（填域名），跑 landing.sh 检查记下落地 IP；中转机跑一键安装（填落地 IP、选预设），最后粘贴原链接拿中转与直连两条链接。域名 A 记录分两步指：先指落地机签证书，装好验证通过后再改指中转机 IP。</p>
+            <h3>新手必看</h3>
+            <p><b>为什么要分两步装：</b>中转机与落地机是两台机器：落地机先装好、拿到落地地址，中转机再装转发规则去指它。顺序反了，中转机装完也不知道往哪转。</p>
+            <p><b>准备什么：</b>服务器 root 权限，有 curl／unzip／systemd，能连到面板地址；中转机要转发的端口全部空闲（安装脚本装前自动检查）；云厂商安全组里 TCP 和 UDP 分开算，放了 8388／TCP 不等于放了 8388／UDP。</p>
+            <p><b>装中转，一步一步：</b>①落地机先装后端节点：面板“节点”页生成一行安装命令，复制到落地机上用 root 跑，装完节点自动上线（见节点与入站一页）；②中转机跑一键安装（填落地 IP、选预设），最后粘贴原链接拿中转与直连两条链接；③域名 A 记录分两步指：先指落地机签证书，装好验证通过后再改指中转机 IP。去改 A 记录时打开你域名所在服务商的 DNS 后台，服务商不定、没有固定链接可点。</p>
             <p><b>只装面板：</b>直接跑面板安装命令，不用先装中转；装完打开面板添加第一个落地，中转会自动装好。装到问账号密码那步：直接回车就是默认用户名 admin、随机强密码（只显示一次，记下来；忘了跑 panel-info 找回）。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 1 节。</p>
+            <p><b>看到什么算好：</b>安装最后显示成功、面板能打开登录；check.sh 检查清单里端口监听、证书、转发规则都没有报错；手机用直连与中转两条链接各连一次，都能通。</p>
+            <h3>进阶</h3>
+            <p><b>landing-node 是老一代路线：</b>landing-node（install.sh＋docker-compose，单机独立跑，不接面板、不归 agent 管）是早期停更的老一代落地路线，新落地走“节点”页的后端节点（自研 agent＋Xray／sing-box）；唯一例外是最早那台老 TikTok 落地仍跑 landing-node 那套，机器别动、仓别删。面板里“添加落地”页的预设名里出现 landing-node，指的是节点类型预设名，不是让你新装落地都走它。</p>
+            <p><b>新落地走后端节点：</b>新节点不要手动装 agent 二进制，走面板“节点”页生成的安装命令（见节点与入站一页）。装完只打印完成提示，不输出节点链接与二维码；单条链接和二维码在面板节点页入站卡片上拿（点复制链接或二维码，弹窗里选个用户），另有订阅链接，导入一条就拿到全部节点。</p>
+            <p><b>收紧防火墙：</b>装完可以跑收紧步骤，只放行中转机 IP 访问 80／443；sing-box 核心的落地还会同时放行 8388（TCP＋UDP）、8443／8444（UDP），只放行这台中转机。收紧前先确认中转机 IP 没填错，填错了自己也连不上。</p>
+            <p><b>面板开 HTTPS 与 DNS-01：</b>给面板绑域名开 HTTPS，面板自动申请证书（走 DNS 验证，不占 80 端口）；先在设置页安全选项卡填好 Cloudflare Token，令牌去 <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">Cloudflare API Tokens 页</a>开。其他 DNS 服务商的令牌开法在设置页安全选项卡里点对应服务商的“怎么获取？”按钮，里面有一步一步的说明与官方链接。</p>
+            <p><b>Hetzner 与 NameSilo 的令牌入口：</b>Hetzner 去 <a href="https://console.hetzner.cloud" target="_blank" rel="noopener">Hetzner Cloud 控制台</a>开 API Token；NameSilo 去 <a href="https://www.namesilo.com/account/api-manager" target="_blank" rel="noopener">NameSilo API Manager 页</a>生成 Key，做法另见 <a href="https://www.namesilo.com/blog/en/api/how-to-set-up-the-namesilo-reseller-api-in-2026" target="_blank" rel="noopener">NameSilo 官方博客</a>。其他服务商的令牌开法都在设置页安全选项卡里点对应服务商的“怎么获取？”按钮，里面有一步一步的说明与官方链接。</p>
+            <p><b>常见错法：</b>中转机和落地节点装在同一台机器上——两边抢 80／443，装不上；443 被占时 Caddy 起不来、装不上，须先停掉占用的程序或换服务器；域名 A 记录一步改指中转机、跳过先指落地签证书那步，证书签不下来。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 2 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-landing" aria-labelledby="tut-tab-landing" hidden>
+            <h3>新手必看</h3>
+            <p><b>这页管什么：</b>老一代落地（landing-node）的添加与日常管理。新落地走后端节点，不走这页；这页只管已经在跑的老落地。</p>
             <p><b>添加落地：</b>“添加落地”页填表提交，表单分基本／证书／流量与限速三个选项卡；端口冲突时自动弹出分流选择（改监听走高位端口／80 分流／443 分流）。可同时填原始节点链接，提交后卡片上直接出中转链接与二维码。</p>
             <p><b>落地管理：</b>查看链接／二维码、切换分流方式、续期、续量、删除（软删除，进回收站保留 7 天、一键恢复）。改地址时到期与流量状态跟着迁；编辑保存前会二次确认（保存后重写转发配置并重启 realm，正在用的节点会瞬断几秒）。</p>
             <p><b>证书：</b>每个域名证书剩余天数，不到 30 天变黄、不到 7 天变红；手动续签有六步引导。证书按落地实际的 TCP 监听端口逐个握手探测，自定义端口的 TLS 落地也能正确显示剩余天数。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 1、2.2、2.3 节。</p>
+            <p><b>看到什么算好：</b>落地卡片是在线、延迟有数字、证书剩余天数是绿色；点开链接能看到中转与直连两条，扫二维码能导入客户端。</p>
+            <h3>进阶</h3>
+            <p><b>删除是软删除：</b>删落地先进入回收站保留 7 天，期间可以一键恢复；7 天后才真正清除。转发规则会立即撤掉，删之前先确认这条落地是不是还有人在用。</p>
+            <p><b>续期与续量：</b>到期前在卡片上点续期，到期时间往后延；流量用完前点续量，流量上限往上加。续完不用重新发订阅链接，客户端更新订阅即同步。</p>
+            <p><b>向导式加节点：</b>给落地加节点是两步向导，先填新子域名拿落地机命令，跑完粘贴新链接登记出 twin（成对的两个节点）；加完 twin 的两个节点共用一个落地，订阅里各出一条链接。</p>
+            <p><b>常见错法：</b>编辑保存后说节点断了——保存会重写转发配置并重启 realm，正在用的节点会瞬断几秒，客户端自动重连，不是坏了；证书变红才去续签——不到 30 天变黄时就该处理，真证书到期前 30 天面板自动续签，失败会发 Telegram 提醒。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 3 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-nodes" aria-labelledby="tut-tab-nodes" hidden>
-            <p><b>后端节点是什么：</b>节点机上跑自研 agent（每 60 秒向面板拉一次配置），agent 管 Xray（主核心）＋ sing-box（第二核心）；面板是控制面，入站、用户、证书、流量全由面板管。中转机本机也有一个 agent，但它只供面板代写 realm 配置，不要给它加任何入站。</p>
-            <p><b>加节点：</b>“节点”页入网表单，面板生成一行安装命令，复制到节点服务器上用 root 跑（令牌一次性的、30 分钟内用）。装完节点自动上线，面板给它下发默认三条入站：reality-443（VLESS＋REALITY＋Vision，TCP 443）、xhttp-443（服务端 fallback，不进订阅）、hy2-443（有真实域名时才建，UDP 443）。</p>
+            <h3>新手必看</h3>
+            <p><b>后端节点是什么：</b>节点机上跑自研 agent（每 60 秒向面板拉一次配置），agent 管 Xray（主核心）＋ sing-box（第二核心）两个子进程，协议在节点机上终止、流量在节点机上按人计量。面板是控制面，入站、用户、证书、流量全由面板管。中转机本机也有一个 agent，但它只供面板代写 realm 配置，不要给它加任何入站。</p>
+            <p><b>加节点，一步一步：</b>①“节点”页点入网，面板生成一行安装命令；②复制到节点服务器上用 root 跑（令牌一次性的、30 分钟内用）；③装完节点自动上线，面板给它下发默认三条入站：reality-443（VLESS＋REALITY＋Vision，TCP 443）、xhttp-443（服务端 fallback，不进订阅）、hy2-443（有真实域名时才建，UDP 443）。前提是服务器有 curl／unzip／systemd、能连到面板地址。</p>
             <p><b>入站协议怎么选：</b>默认首选 VLESS＋REALITY（不用证书，SNI 下拉选预设大站）；要真实域名＋证书的才用 VLESS＋TLS／Trojan／Hysteria2／TUIC／AnyTLS；Hysteria2 和 TUIC 都是 UDP 443，同时只能开一个；SS／SS2022 是共用密码的入站（默认端口 8388，SS2022 密码须是 base64 定长密钥）；SOCKS5（默认 1080）不进订阅，详情里给手动配置卡。</p>
+            <p><b>看到什么算好：</b>节点行是在线、agent 版本与目标版本一致、入站卡片上有链接；订阅里能看到这台节点的直连链接，拨开关能连上。</p>
+            <h3>进阶</h3>
             <p><b>字段要点：</b>tag 节点内唯一（改名就是换 tag）；端口必填，TCP 443 与 UDP 443 各只能一个启用的入站占着，停用的不占；SNI／域名：REALITY 填伪装目标，TLS 类填证书域名（须先 A 记录解析到节点）；流量倍率默认 1，不是 1 时卡片上标出来。</p>
-            <p><b>agent 一键升级（1.4.53 起）：</b>节点卡片与列表行上显示 agent 版本，落后于目标时多一个“需升级”提醒；详情弹窗里也有同一行。设置页 → 系统选项卡 → 检查更新卡片下面填“目标 agent 版本”并保存，各节点 60 秒内拉到后自己下载新版、验 SHA、换二进制、重启，全自动。留空 = 不升级；只升不降；中断只在重启那一段，约 10–30 秒；失败自动回滚旧版。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 2.9 节。</p>
+            <p><b>IPv6 入站：</b>上报过 IPv6 的节点，HY2／TUIC／Trojan／AnyTLS／VLESS-TLS 这类有证书域名的入站，订阅里多给一条 v6 链接（名字后缀 -v6 放 A／B 之前，如 …-hy2-443-v6-A；域名须先加 AAAA 记录解析到节点的 v6 地址）；REALITY（SNI 是伪装目标）、SS／SOCKS5 不出 v6 链接；没有 IPv6 的节点不出 v6 链接、详情里也没有 IPv6 这一行。</p>
+            <p><b>端口跳跃：</b>只对 HY2／TUIC 入站有效，填起始-结束（如 21000-30000，起止 1–65535、起始小于结束、跨度不超过 10000 个端口）；留空用全局默认（设置页 → 系统选项卡 → “端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口。客户端连不上 443 时随机挑段内一个 UDP 端口重连，订阅链接里带 hop_ports 参数。</p>
+            <p><b>节点日志：</b>详情弹窗里“节点日志”一节显示 agent 每 60 秒上报捎带的每核心最近错误行（Xray／sing-box 各一栏，只含错误级、不含访问日志）；节点失联时标“节点失联，最近日志为 X 分钟前”。中转机本机那个只写 realm 配置的 agent 不在这管辖内，先不动它。</p>
+            <p><b>内存看门狗：</b>agent 每 60 秒读 Xray 与 sing-box 两个核心的内存；单个核心超过总内存的设定百分比、连续几次超标，就重启那个核心。设置页 → 系统选项卡 → “内存看门狗”卡片：顶部总开关（默认开；关了整个停工，不读内存、不重启、不告警，两个数字框置灰、值保留，重开后继续用），下面两个数字框——触发百分比（默认 35，填 10–90）与连续超标次数（默认 3，填 1–10）。改完不用重启 agent，下次拉配置（60 秒内）就生效。10 分钟冷却与 1 小时 3 次停手是固定的：1 小时内同一核心重启 3 次就停手、发 Telegram 提醒。</p>
+            <p><b>agent 一键升级：</b>以前 agent 发新版要 SSH 上每台节点手动换二进制、核 SHA、重启；现在面板上设一个目标版本，各节点 60 秒内拉到后自己下载新版、验 SHA、换二进制、重启，全自动。节点卡片与列表行上一直显示 agent 版本，落后于目标时后面多一个“需升级”提醒与目标版本；节点详情弹窗里也有同一行。设置页 → 系统选项卡 → 检查更新卡片下面填“目标 agent 版本”并保存；留空等于不升级；只升不降；中断只在重启那一段，约 10–30 秒；失败自动回滚旧版。卡片里的“最新版本”一行自动显示面板拉到的最新 agent 版，拉不到时显示失败文案但链接仍在，点链接去 <a href="https://github.com/nbbk/zhexuexi-node-backend/releases" target="_blank" rel="noopener">agent 发布页</a>核对。</p>
+            <p><b>常见错法：</b>HY2 与 TUIC 同时开 UDP 443——同时只能开一个，后开的起不来；给中转机本机的 agent 加入站——它只供面板代写 realm 配置，加了入站也不会有人连；令牌过期了还跑安装命令——令牌 30 分钟内有效，过期了重新生成一行再跑。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 4 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-subscription" aria-labelledby="tut-tab-subscription" hidden>
-            <p><b>三步建订阅：</b>订阅页按“建档位 → 建分组 → 建用户”。档位决定流量与时长，建用户时选档位一次分发（可再改）；每人一个能登录的账号（用户名空着自动生成，密码新建时必填、最少 6 位），每人一条独立订阅链接。</p>
-            <p><b>分组勾选树：</b>三层——面板 → 后端节点 → 入站。勾节点 = 该节点全部入站；只勾某条入站 = 只出这条入站，勾入站时父节点自动勾上；不勾入站 = 该节点全部入站。组里有节点条目时，订阅只出有条目的节点；组里没勾节点时，节点范围仍按原来的后端指派走。</p>
-            <p><b>独立合并订阅：</b>集中管理页的第三个选项卡，一份订阅拼多个落地与多个后端节点的链接；不登录、不挂档位、不进分组，自己的勾选就是它的范围。旧合并订阅已移除，旧链接直接失效。</p>
-            <p><b>链接模式四档：</b>每份订阅可设跟随节点／仅直连／仅中转／两者都出，订阅级显式设置优先于节点级。</p>
-            <p><b>令牌异常（1.4.54 起）：</b>订阅用户表或独立合并订阅表里某一行状态格标红“令牌异常”，意思是这条订阅的令牌对不上（哈希与密文不匹配，最常见是备份恢复时两边混配），链接拉不到订阅、客户端会报订阅已失效。修法：点开那行 → 操作菜单 → 「轮换链接」，二次确认后旧链接立即失效、生成一条新链接，弹窗里展示新链接并带复制按钮；把新链接重新发给用户、让他重新导入。轮换只影响这一个人，其他人的链接照常。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 2.7、2.11 节。</p>
+            <h3>新手必看</h3>
+            <p><b>为什么要三步：</b>档位决定流量与时长，分组决定能看到哪些节点，用户就是能登录的账号。三步分开，以后改档位、改分组都不用动用户的登录账号与链接。</p>
+            <p><b>三步建订阅：</b>订阅页按“建档位 → 建分组 → 建用户”。档位决定流量与时长，建用户时选档位一次分发（可再改）；每人一个能登录的账号（用户名空着自动生成，密码新建时选填，不填等于这个账号还不能登录，以后在编辑里设密码；填了最少 6 位），每人一条独立订阅链接。</p>
+            <p><b>分组勾选树：</b>三层——面板 → 后端节点 → 入站。勾节点等于该节点全部入站；只勾某条入站等于只出这条入站，勾入站时父节点自动勾上；不勾入站等于该节点全部入站。组里有节点条目时，订阅只出有条目的节点；组里没勾节点时，节点范围仍按原来的后端指派走。</p>
+            <p><b>独立合并订阅：</b>集中管理页的第三个选项卡，一份订阅拼多个落地与多个后端节点的链接；不登录、不挂档位、不进分组，自己的勾选就是它的范围。独立体系：ID 前缀 ims-、令牌前缀 mrg_、链接路径 /m/加令牌，一份订阅拼多个落地与多个后端节点的链接。新建两步：先填名字建空订阅，再勾选落地与后端节点。旧合并订阅已退场：旧链接直接失效，旧记录已移除，不留只读列表。</p>
+            <p><b>链接模式四档：</b>每份订阅可设跟随节点／仅直连／仅中转／两者都出，订阅级显式设置优先于节点级。节点级也在节点详情里的“节点链接模式”下拉框可改，改完立即生效、下次拉订阅即按新模式出。</p>
+            <p><b>看到什么算好：</b>用户行状态是正常、订阅链接复制后能在客户端里导入、节点数与分组勾选对得上；改了分组后等一分钟再拉订阅，节点跟着变。</p>
+            <h3>进阶</h3>
+            <p><b>令牌异常：</b>订阅用户表与独立合并订阅表里，某一行状态格标红“令牌异常”，意思是这个用户的订阅令牌对不上（令牌的哈希与密文不匹配，最常见是备份恢复时两边混配），那条订阅链接拉不到订阅、客户端会报订阅已失效。修法：点开那行 → 操作菜单 → 「轮换链接」，二次确认后旧链接立即失效、生成一条新链接，弹窗里展示新链接并带复制按钮；把新链接重新发给用户、让他重新导入。轮换只影响这一个人，其他人的链接照常。</p>
+            <p><b>订阅页 → 订阅设置子选项卡：</b>订阅对外域名（填了之后面板里所有订阅链接都改成这个域名，不再显示面板自己的地址）、订阅路径（自定义，防特征）、订阅网关（Cloudflare Worker 反代，见订阅网关一页）。订阅路径改了之后旧订阅链接全部失效、面板重启、须重新登录、客户端须重新导入，改之前先想好。</p>
+            <p><b>订阅渲染与协议：</b>Clash 与 sing-box 订阅都含 VLESS／Trojan／VMess／SS／HY2／TUIC／AnyTLS／SOCKS5（Hysteria2／TUIC 不是只有客户端才有，订阅里也有）；订阅内容实时生成、不缓存，拿链接另存为文件看的就是服务端当时出的内容。</p>
+            <p><b>限流端口与倍率在哪：</b>不在订阅页，在设置页 → 系统选项卡 → “限流端口与倍率”卡；每用户端口段与中转倍率都在那张卡里。订阅文件名称也不在设置页，在订阅页 → 订阅设置子选项卡。</p>
+            <p><b>常见错法：</b>分组勾了节点、订阅还出别的节点——组里没勾节点时节点范围按后端指派走，不是只出勾选；手机上还看到别的节点，多半是手机里别的订阅（独立合并订阅／第三方订阅）拼进来的；轮换了一个人的链接却把新链接发给了所有人——轮换只影响这一个人，其他人的旧链接照常用。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 5 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-brand" aria-labelledby="tut-tab-brand" hidden>
+            <h3>新手必看</h3>
             <p><b>给谁用：</b>第一次部署、还没有品牌密钥的新人——想把客户端打成自己的名字、Logo、远程配置域名。已经在跑的部署不要用这套工具换 keystore：keystore 一换签名就变，老用户在客户端里升不了级。</p>
-            <p><b>工具在哪、生成什么：</b>客户端仓 <span class="mono">tools/brand-setup/packaging-values-web/</span>，网页版打包信息工具。双击 <span class="mono">run.bat</span> 起本机网页，按表填 4 项（应用名、远程配置域名、面板 API 地址、配置仓库），点生成就现场生成全新 Ed25519 密钥对＋keystore＋随机密码；页面上一键复制 12 个值（打包表单 8 项＋签名 Secrets 4 项），可下载生成的文件。工具本身不含任何密钥；缺 openssl 或 JDK 17 时先跑同目录下的 <span class="mono">install-tools.bat</span> 一键装齐。</p>
-            <p><b>然后做什么：</b>12 个值照着填进 GitHub 打包表单（Actions → build.yml → Run workflow），就能打出自己品牌的 Windows／安卓包。</p>
-            <p class="small muted">完整步骤见客户端仓 tools/brand-setup/PACKAGING-VALUES-WEB.md；仓库 TUTORIAL.md 第 1.12 节。</p>
+            <p><b>工具在哪、生成什么：</b>客户端仓 <code class="mono">tools/brand-setup/packaging-values-web/</code>，网页版打包信息工具。双击 <code class="mono">run.bat</code> 起本机网页，按表填 4 项（应用名、远程配置域名、面板 API 地址、配置仓库），点生成就现场生成全新 Ed25519 密钥对＋keystore＋随机密码；页面上一键复制 12 个值（打包表单 8 项＋签名 Secrets 4 项），可下载生成的文件。工具本身不含任何密钥；缺 openssl 或 JDK 17 时先跑同目录下的 <code class="mono">install-tools.bat</code> 一键装齐。</p>
+            <p><b>然后做什么：</b>12 个值照着填进 GitHub 打包表单（<a href="https://github.com/nbbk/zhexuexi-client/actions" target="_blank" rel="noopener">客户端仓 Actions 页</a> → build.yml → Run workflow），就能打出自己品牌的 Windows／安卓包。打包表单里品牌名、远程配置域名、面板 API 地址、配置仓库、校验公钥五项每次运行必填，不填跑不起来；版本留空自动加 1，平台默认全部，Logo 地址选填（空着用仓里自带的 Logo）。</p>
+            <p><b>看到什么算好：</b>打包跑完显示成功，Release 里有对应平台的包；下载安装后打开是自己的应用名与 Logo，远程配置域名填的是订阅链接里的域名（不是更新通道域名）。</p>
+            <h3>进阶</h3>
+            <p><b>签名与升级的关系：</b>APK 用正式版 release 签名、可后续升级，不做 debug 测试版；keystore 文件与密码自己存一份，以后每次升级都用同一把签。你的 keystore 不能换，换了签名老用户在客户端里升不了级。</p>
+            <p><b>每版出两个 Windows 包：</b>便携版 zip（整个 Release 文件夹的 zip）与单文件 exe 安装文件（Inno Setup，默认装用户文件夹，不提权、用户可自选路径，桌面＋开始菜单快捷方式、留卸载入口；不签名，SmartScreen 会拦一次）；应用内更新逻辑不动、照常下 zip 换文件。</p>
+            <p><b>远程配置域名填哪一个：</b>填订阅链接里的域名，如 sub.example.com；不要填成更新通道域名。远程配置里的地址换了不用发新版客户端，改完重签发布、下次启动生效。</p>
+            <p><b>常见错法：</b>已经在跑的品牌用全新版工具重新生成一套密钥——新 keystore 会让老用户升不了级；打包表单里远程配置域名填成更新通道域名，客户端拉不到远程配置；Logo 只换了文件没换远程配置里的地址，客户端还是旧 Logo。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 6 章；完整步骤另见客户端仓 tools/brand-setup/PACKAGING-VALUES-WEB.md。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-upstream" aria-labelledby="tut-tab-upstream" hidden>
-            <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空 = 停用。一个节点一个上游，不同节点可以填不同商家。</p>
-            <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”，自定义时显示“经自定义上游 地址:端口”）；入站卡片上还有一行“中转”：有匹配的中转路由时显示“经××中转”（××是中转面板登记名），没有时显示“仅直连”——中转是手机怎么连到节点，与上游出口是两回事；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站（只有节点配了上游或有自定义上游的入站时才有这一行，两者都没有时不出现，只看“SOCKS5上游出口方式”那行）。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
+            <h3>新手必看</h3>
+            <p><b>上游是干什么的：</b>节点连互联网时不直接出去，而是先走一个 SOCKS5 代理（例如住宅代理），出口 IP 就变成代理的 IP。节点本身的位置不变，变的是别人看到的出口地址。</p>
+            <p><b>节点级上游：</b>节点详情弹窗 → “上游 SOCKS5 代理”一节，填地址、端口、用户名、密码 → 保存，等 60 秒 agent 拉到新配置 → 手机连节点，查出口 IP 是不是住宅 IP。地址留空等于停用。一个节点一个上游，不同节点可以填不同商家。</p>
+            <p><b>一个入站一个上游：</b>每个入站一个上游选择，三档。①跟随节点（默认）：走节点上配的那个上游，节点没配上游时就是直连。②自定义上游：这入站自己填一套地址（必填）、端口（必填，1–65535）、用户名、密码，与节点上配的上游无关。③直连：这入站永远不走代理。入站卡片上显示 SOCKS5 上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”，自定义时显示“经自定义上游 地址:端口”）；入站卡片上还有一行“中转”：有匹配的中转路由时显示“经××中转”（××是中转面板登记名），没有时显示“仅直连”——中转是手机怎么连到节点，与上游出口是两回事；节点详情弹窗“走上游的入站”一行汇总跟随节点与自定义的入站（只有节点配了上游或有自定义上游的入站时才有这一行，两者都没有时不出现，只看“SOCKS5上游出口方式”那行）。老数据迁移：原来开关开的入站 → 跟随节点，原来关的 → 直连，行为一点不变；新加的入站默认跟随节点。</p>
+            <p><b>看到什么算好：</b>手机连节点后查出口 IP，显示的是上游代理的 IP，不是节点机 IP；入站卡片上的上游出口一行与你填的一致。</p>
+            <h3>进阶</h3>
             <p><b>三条硬规则：</b>代理挂了就全断，不自动回直连（清空地址才恢复）；UDP 要商家支持（商家不支持 UDP 时 HY2／TUIC 过不去）；上游密码进整机备份（明文，别外传，自定义上游的密码也一样）。</p>
-            <p><b>旧问题已修（1.4.53）：</b>1.4.46 起面板算出的上游配置漏发给了 agent，跟随节点模式的入站实际一直在走直连、自定义上游的入站不受影响。1.4.53 修掉漏发，升完面板后各节点下次拉配置时会收到一次 200，跟随模式的入站自此真正走上游；如果节点上配的上游本身是死的，升完后跟随模式的入站会断——先确认上游可用，或先把入站改成直连再升级。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 2.10 节。</p>
+            <p><b>跟随模式曾经漏发：</b>1.4.46 起面板算出的上游配置漏发给了 agent，跟随节点模式的入站实际一直在走直连、自定义上游的入站不受影响。1.4.53 修掉漏发，升完面板后各节点下次拉配置时会收到一次 200，跟随模式的入站自此真正走上游；如果节点上配的上游本身是死的，升完后跟随模式的入站会断——先确认上游可用，或先把入站改成直连再升级。</p>
+            <p><b>中转与上游别混：</b>三处“直连／中转”分开看：链接模式 A 直连／B 中转（手机怎么连节点）；出口直连／经上游（节点怎么连互联网）；中转路由（中转机上的转发规则，手机 → 中转机 → 节点）。</p>
+            <p><b>常见错法：</b>只填了节点级上游、没等 60 秒就测出口——agent 每 60 秒拉一次配置，改完等够 60 秒再测；上游商家不支持 UDP 却用 HY2／TUIC 入站走它，UDP 过不去；上游密码填错了还以为是节点坏了，先拿同一套账号密码在别处测通再填。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 7 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-relay" aria-labelledby="tut-tab-relay" hidden>
-            <p><b>中转是什么：</b>手机 → 中转机（香港 plus）→ 后端节点。中转机上 realm 只转发字节流、不碰 DNS，DNS 解析在落地机上完成；中转只解决路由和 IP 暴露，不改变协议伪装。</p>
+            <h3>新手必看</h3>
+            <p><b>中转是什么：</b>手机 → 中转机 → 后端节点。中转机上 realm 只转发字节流、不碰 DNS，DNS 解析在落地机上完成；中转只解决路由和 IP 暴露，不改变协议伪装。</p>
             <p><b>先决条件／顺序（先装中转，再登记，再建路由）：</b>①中转机先装中转一键安装（realm＋中转面板），这是必需的——没有中转机，路由无处可建。②中转机不需要装完整的节点后端：不要给它加任何入站、不要让它当后端节点；它要的只是 realm＋中转面板。③中转机本机的 agent 不是必需的：面板下发路由时先问本机 127.0.0.1:18081 的 agent（POST /relay-config），有就让它写 realm 配置＋重启 realm；没有（连接被拒）面板自己写配置、自己重启 realm；agent 明确拒绝时不回退直写。④管理面板本身不下发路由（它本机无中转）：只存路由、转发给中转面板；真正写 realm 配置、重启 realm 的动作发生在中转机上（经本地 agent 或面板直写）。</p>
-            <p><b>配中转就两步：</b>①建中转路由：登记了直接建，不用先加落地。在中转面板上（或管理面板代理建）填监听端口（中转机上给的端口）＋目标地址——下拉框选一个自家后端节点（自动填 IP:端口），或直接手填 IP:端口，两者都不填才报错（没选节点时落地地址必须直接填）。注意表单里的“落地地址”：它指的就是路由的目标 IP:端口，不是 relay.conf 里登记的那个“落地”实体；落地是另一套老系统，建路由不需要它。实证：香港 plus 现在落地是 0 个，但 30004／30005 两条路由都在跑，目标是测试机这个后端节点（例如去测试机：30004 TCP、30005 UDP → 203.0.113.1:443）。②节点链接模式：在节点详情里设，三个选项——仅 A（只出直连链接）、仅 B（只出中转链接）、A 和 B（两者都出，默认）；设成“A 和 B”或“仅 B”后订阅里就有 B 链接，B 链接的地址就是中转机 IP 加那个端口，链接名后缀 -B（例如 reality-443-B、hy2-443-B）。</p>
-            <p><b>位置指引：</b>集中管理 → 登记远程面板（先登记中转面板，例如“香港2”）；节点页 → 中转路由子选项卡（看路由）；节点详情 → 节点链接模式（改 A／B）。</p>
-            <p><b>注意事项：</b>中转机 80／443 要保持空闲（被占装不上，80 被占还会让证书续签失败）；直连与中转可以同时保留（A 和 B 都出）；改完链接模式下次拉订阅就生效；出口（上游 SOCKS5）是另一回事——节点连互联网走不走代理，与中转无关，别混。三处“直连／中转”分开看：链接模式 A 直连／B 中转（手机怎么连节点）；出口直连／经上游（节点怎么连互联网）；中转路由（中转机上的转发规则，手机 → 中转机 → 节点）。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 2.13 节。</p>
+            <p><b>配中转就两步：</b>①建中转路由：登记了直接建，不用先加落地。在中转面板上（或管理面板代理建）填监听端口（中转机上给的端口）＋目标地址——下拉框选一个自家后端节点（自动填 IP:端口），或直接手填 IP:端口，两者都不填才报错（没选节点时落地地址必须直接填）。注意表单里的“落地地址”：它指的就是路由的目标 IP:端口，不是 relay.conf 里登记的那个“落地”实体；落地是另一套老系统，建路由不需要它。例如：中转面板上落地是 0 个、但中转路由里有两条在跑，照样能建——建路由不需要先加落地。②节点链接模式：在节点详情里设，三个选项——仅 A（只出直连链接）、仅 B（只出中转链接）、A 和 B（两者都出，默认）；设成“A 和 B”或“仅 B”后订阅里就有 B 链接，B 链接的地址就是中转机 IP 加那个端口，链接名后缀 -B（例如 reality-443-B、hy2-443-B）。</p>
+            <p><b>看到什么算好：</b>中转路由行是在线、监听端口与目标地址对得上；订阅里有 -B 后缀的链接，手机用 B 链接能连上，查出口 IP 是落地节点的 IP。</p>
+            <h3>进阶</h3>
+            <p><b>位置指引：</b>集中管理 → 登记远程面板（先登记中转面板，例如“中转-香港”）；节点页 → 中转路由子选项卡（看路由）；节点详情 → 节点链接模式（改 A／B）。</p>
+            <p><b>注意事项：</b>中转机 80／443 要保持空闲（被占装不上，80 被占还会让证书续签失败）；直连与中转可以同时保留（A 和 B 都出）；改完链接模式下次拉订阅就生效；出口（上游 SOCKS5）是另一回事——节点连互联网走不走代理，与中转无关，别混。域名 A 记录改指中转机 IP 时，去 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare 控制台</a>改 DNS（登录后左侧域名 → DNS）；域名在别的服务商时去那家后台改。</p>
+            <p><b>常见错法：</b>中转机和落地节点装在同一台机器上——两边抢 80／443；建路由前先去加落地——建路由不需要先加落地，登记了直接建；把 B 链接的地址当成落地 IP 填回路由目标——B 链接的地址是中转机 IP 加监听端口，路由目标填的是后端节点的 IP:端口。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 8 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-traffic" aria-labelledby="tut-tab-traffic" hidden>
-            <p><b>后端节点流量按人按入站记：</b>节点上的 agent 每 60 秒上报一次（用户，入站）上下行，面板加到这个人的账上；中转和直连都统计、上行下行都统计、所有节点加总。</p>
-            <p><b>倍率三层相乘：</b>入站倍率 × 节点倍率 × 中转倍率，每层先归一化（≤0 或非法按 1，超过 100 钳到 100）；只乘按人的条目，入站总量与落地级流量不乘。入站倍率在入站卡片上设（添加入站时也能直接填，默认 ×1）；倍率只对改完后上报的流量生效，之前已记的不追溯。</p>
+            <h3>新手必看</h3>
+            <p><b>流量怎么记：</b>后端节点（轻量节点后端）的流量是按人按入站记的：节点上的 agent 每 60 秒上报一次（用户，入站）上下行，面板加到这个人的账上；中转和直连都统计、上行下行都统计、所有节点加总。直连流量也记——agent 在节点机上采样，不经过中转机也能看到；老一代落地（landing-node）的直连流量不计，那是中转转发采样的设计限制，不是采样 bug。</p>
             <p><b>限流与到期：</b>总量（用完即停）与按月（月初重置）两种算法；到期时间与流量是“或”的关系，哪个先到节点就停用。超量停用在面板做：到了 100% 该用户的 UUID 从节点上拿掉（60 秒内生效），新连接被拒；已连上的连接不断。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 2.4 节。</p>
+            <p><b>倍率三层相乘：</b>入站倍率 × 节点倍率 × 中转倍率，每层先归一化（小于等于 0 或非法按 1，超过 100 钳到 100）；只乘按人的条目，入站总量与落地级流量不乘。入站倍率在入站卡片上设（添加入站时也能直接填，默认 ×1）；倍率只对改完后上报的流量生效，之前已记的不追溯。</p>
+            <p><b>看到什么算好：</b>流量页里这个人的已用在涨、与客户端显示的大致对得上（面板按 L3 字节计、含包头，比客户端显示的多几个百分点）；用到 80% 时收到一次 Telegram 提醒，用到 100% 时用户被停用、订阅链接里能看到已用满的量。</p>
+            <h3>进阶</h3>
+            <p><b>按订阅限流（老一代落地）：</b>给一人一条订阅设流量上限，超了自动停用。做法：创建／编辑订阅时填“流量上限（GB）”并选算法——累计（从建订阅起一共能用多少）或按月（每月能用多少）；按月再选重置方式——自然月（每月 1 号）、跟随生成日（建订阅那天、每月同一天）或自定义每月几号（31 号钳制到月末）。上限 0 就是不限流（默认），走原来的共享端口。每个开了限流的订阅在每台中转机上有一条独立转发，流量按端口统计（上行＋下行合计，按 L3 字节计），每 60 秒采样一次。端口段默认 30000–39999，在设置页 → 系统选项卡 → “限流端口与倍率”卡里可改。</p>
+            <p><b>倍率在哪设：</b>入站倍率在入站卡片上，节点倍率在节点上，中转倍率在设置页 → 系统选项卡 → “限流端口与倍率”卡。倍率只对改完之后上报的流量生效，之前已记的用量不追溯。</p>
+            <p><b>恢复：</b>超量停用的用户，列表行点“恢复”——还超上限时拒绝并提示先调高上限或等下个周期；编辑时调高上限且不再超量时自动恢复；到重置日翻周期时超量停用的也一并恢复。</p>
+            <p><b>常见错法：</b>用量数字 60 秒没动就以为采样坏了——用量最多滞后约 60 秒，agent 挂了那段直连流量记不上；统计是分钟级的、超一点正常、配额留余量；改了倍率想让以前的用量重算——改完才按新倍率算，之前已记的不追溯。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 9 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-backup" aria-labelledby="tut-tab-backup" hidden>
+            <h3>新手必看</h3>
+            <p><b>为什么要备份：</b>面板配置（节点、用户、分组、订阅设置、证书）都在面板机上，机器一坏全丢。本地备份管“恢复到这台机器”，异地备份管“这台机器没了也能在新机器上恢复”。</p>
             <p><b>本地备份：</b>设置页备份选项卡，自动定时备份（每天）＋手动备份；整机备份包含 nodes.json（后端节点库，含上游代理密码明文，别外传）。恢复时整机配置写回并重载，老备份没有 nodes.json 这一项时跳过不报错。</p>
-            <p><b>异地备份：</b>远程备份卡片里分口令设置／R2／七牛云三个子选项卡，定时备份加密后传到对象存储；口令丢了备份就解不开，先记好口令。</p>
+            <p><b>异地备份：</b>远程备份卡片里分口令设置／R2／七牛云／更新服务器四个子选项卡，定时备份加密后传到对象存储；口令丢了备份就解不开，先记好口令。备份完自动在后台传（不阻塞面板），每边失败重试 3 次，再失败发一条 Telegram 提醒；上传失败不影响本地备份（本地那份照常在）。远程每边只留最近 7 份，传完自动删最旧的。</p>
             <p><b>整机迁移：</b>新机器装好面板后，用备份文件恢复，再按提示逐项核对（节点、用户、分组、订阅设置都在不在）。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 3.2、3.3 节。</p>
+            <p><b>看到什么算好：</b>备份列表里有今天的备份、异地三边各有“上次上传”成功记录；点一次“测试上传”看到“测试通过”——测试是真传一个加密小对象、下载回来、解密核对、再删掉，全程走真实存储。</p>
+            <h3>进阶</h3>
+            <p><b>先设口令，再开目的地：</b>按顺序做——①先设口令（至少 8 位，输一次就行；已设过时换口令要先填旧口令）；②R2 栏填账号 ID、桶名、Access Key ID、Secret Access Key，打开“启用 R2 上传”开关；③七牛云栏选区域（默认华东-浙江）、填空间名、AccessKey、SecretKey，打开“启用七牛云上传”开关；④更新服务器栏填地址、端口（默认 22）、用户名（panel-backup）、目录（默认 /backup/panel），点“生成密钥对”（把公钥加到更新服务器上），打开“启用更新服务器上传”开关。点“保存异地备份设置”，再各点一次“测试上传”。</p>
+            <p><b>R2 开桶：</b>去 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare 控制台</a>（登录后左侧 R2 对象存储）建桶、拿 API 令牌，填回 R2 栏。七牛建空间去 <a href="https://portal.qiniu.com/" target="_blank" rel="noopener">七牛控制台</a>。阿里云 OSS 开桶去 <a href="https://oss.console.aliyun.com/" target="_blank" rel="noopener">阿里云 OSS 控制台</a>，建桶地域选华南、读写权限选公共读（选私有客户端下不到包）；AccessKey 去 <a href="https://ram.console.aliyun.com/users" target="_blank" rel="noopener">阿里云 RAM 用户管理页</a>建。</p>
+            <p><b>更新服务器目的地：</b>更新服务器上新建专用用户 panel-backup（nologin，只许密钥登录）与目录 /backup/panel（700，属主 panel-backup）；面板里点“生成密钥对”后，把显示的公钥加到更新服务器 /home/panel-backup/.ssh/authorized_keys 里。用户名用 panel-backup 而不用 backup：更新服务器（Ubuntu）自带一个系统用户就叫 backup（uid 34，家目录是系统用的 /var/backups），不能复用，所以单建一个。建法（更新服务器上 root 跑）：<code class="mono">useradd -m -s /usr/sbin/nologin panel-backup</code>，再建目录并改好属主与权限。还要给这个账号开 SFTP：在 /etc/ssh/sshd_config 末尾加 Match User panel-backup 与 ForceCommand internal-sftp 两行，跑 sshd -t 检查并重载 sshd 即可；只影响 panel-backup 这个账号，别的不动。</p>
+            <p><b>恢复后重生成密钥对：</b>私钥不进备份文件，备份恢复到新面板后，更新服务器目的地要重新点“生成密钥对”、把新公钥装到更新服务器上才能继续上传（地址、端口、用户名、目录与主机密钥会跟着备份回来，不用重填）。第一次点“测试上传”时面板记下服务器主机密钥，以后每次连接都校验它（服务器重装、密钥变了会直接报错，须重新点“测试上传”确认）。</p>
+            <p><b>恢复演练：</b>异地备份覆盖新功能新增的数据后、再真恢复演练一次，确保自动备份文件能用来搬家和灾备恢复。演练前先确认口令在手、演练用的是一台空的 staging 面板，不要拿正在跑的面板练恢复。</p>
+            <p><b>常见错法：</b>口令没记好就开了异地备份——口令丢了备份就解不开；更新服务器栏用户名填成 backup——系统自带的 backup 用户不能复用，要填 panel-backup；失败的那份等自动补传——失败的那份不会自动补传，下一份正常传，想补就点“立即备份”，新备份会再传。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 10 章。</p>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="tut-panel-troubleshoot" aria-labelledby="tut-tab-troubleshoot" hidden>
-            <p><b>分组勾了但订阅还出别的节点／入站：</b>先把订阅链接另存为文件看服务端到底出了什么（订阅内容实时生成、不缓存）。组里没勾节点 = 节点范围按后端指派走；成员指派单独设过时与勾选取交集；手机上还看到别的，多半是手机里别的订阅（独立合并订阅／第三方订阅）拼进来的。</p>
+            <h3>新手必看</h3>
+            <p><b>先定性再动手：</b>连不上先分清是哪一段：客户端到节点（直连／中转）、节点到互联网（上游出口）、面板本身（打不开／订阅拉不到）。一段一段换着测，不要同时改好几处。</p>
+            <p><b>分组勾了但订阅还出别的节点／入站：</b>先把订阅链接另存为文件看服务端到底出了什么（订阅内容实时生成、不缓存）。组里没勾节点等于节点范围按后端指派走；成员指派单独设过时与勾选取交集；手机上还看到别的，多半是手机里别的订阅（独立合并订阅／第三方订阅）拼进来的。</p>
             <p><b>入站连不上：</b>REALITY 握不过先看客户端核心是不是打过补丁的版本；HY2／TUIC 先看 UDP 443 有没有被别的启用入站占了、再看安全组放没放 UDP；TLS 类先看域名解析与证书；SS2022 密码须是 base64 定长密钥。</p>
             <p><b>面板打不开：</b>SSH 上服务器跑 panel-info 找回地址与账号密码；看面板服务在不在（systemctl status relay-panel）；端口被占时装不上，见部署那页。</p>
-            <p class="small muted">详见仓库 TUTORIAL.md 第 4 节（4.15–4.17）。</p>
+            <p><b>订阅拉不到：</b>先看链接是不是被轮换／撤销过、订阅路径是不是改过、订阅是不是到期了、远程面板是不是离线。令牌异常时客户端会报订阅已失效，修法见订阅与分组一页的令牌异常一段。</p>
+            <h3>进阶</h3>
+            <p><b>UDP 不通：</b>HY2／TUIC／SS 连不上、但 VLESS 能连时，先查 UDP：安全组里 TCP 和 UDP 分开算，放了 TCP 不等于放了 UDP；再看中转机与节点机上的 UDP 监听是不是真的在；上游商家不支持 UDP 时 HY2／TUIC 过不去，换支持 UDP 的上游或改走 TCP 协议。</p>
+            <p><b>证书报错：</b>浏览器报不安全时先看证书域名与访问地址是不是同一个、证书剩几天；面板绑域名开 HTTPS 的真证书到期前 30 天自动续签，失败发 Telegram 提醒并在 HTTPS 卡片上留原因，卡片上有“重试签发”按钮。</p>
+            <p><b>中转机重启后没起来：</b>先看 realm 服务在不在、再看转发规则还在不在；中转机 80／443 被别的程序占了会导致 realm 起不来，先停掉占用的程序。</p>
+            <p><b>流量／限流不对：</b>统计是分钟级的，每 60 秒采样一次，超一点正常、配额留余量；用量数字最多滞后约 60 秒；倍率改完才按新倍率算，之前已记的不追溯；直连流量在后端节点上也记，老一代落地的直连流量不计。</p>
+            <p><b>备份失败：</b>先看审计日志（设置页 → 审计日志选项卡）：定时备份写盘失败会记审计＋发 Telegram；再看异地备份卡片里各目的地的“上次上传”状态，每边失败重试 3 次，再失败发一条 Telegram 提醒。</p>
+            <p><b>面板内教程与仓库教程说法不一样：</b>以仓库 TUTORIAL.md 那份为准；发现不一致时先按仓库那份做，再把差异报给管理员修面板内这页。</p>
+            <p><b>常见错法：</b>订阅拉不到就反复轮换令牌——先看是不是订阅路径改过、订阅到期、远程面板离线，轮换只修令牌对不上的那一种；手机缓存没刷新就说分组没生效——删了这份订阅重新导入一次再看。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 11 章。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-client" aria-labelledby="tut-tab-client" hidden>
+            <h3>新手必看</h3>
+            <p><b>客户端是干什么的：</b>哲学系客户端（Windows 与安卓），装在手机／电脑上，连面板的节点上网。面板管配置，客户端只管连；面板挂了，已连上的客户端不受影响。</p>
+            <p><b>安装：</b>去 <a href="https://github.com/nbbk/zhexuexi-client/releases" target="_blank" rel="noopener">客户端 Release 页</a>下对应平台的包：安卓装 APK（正式版 release 签名、可后续升级），Windows 用便携版 zip 或单文件 exe 安装文件（不签名，SmartScreen 会拦一次，点仍要运行）。装完打开，首页中间是大开关，点中间大按钮开／关，不要找传统电源图标。</p>
+            <p><b>导入订阅，一步一步：</b>①在面板订阅页复制自己的订阅链接（每人一条独立订阅链接）；②客户端里粘贴导入；③列表里看到节点后，拨一次开关再测速——刷新订阅只更新列表，测速用的核心配置要开关拨一次才按新订阅重新生成。未连接时首页写“静候连接 · 轻触开启”，已连接写“运行中 · 已连接 HH:MM:SS”。</p>
+            <p><b>多订阅：</b>客户端能同时挂自家面板订阅和第三方订阅、节点合并使用；粘贴第三方订阅不会替换掉自家面板订阅。首页节点列表只显名字，不同订阅分组默认折叠。</p>
+            <p><b>看到什么算好：</b>拨开关后显示已连接与计时，浏览器能打开网页；节点列表里有节点、测速有数字而不是失败。</p>
+            <h3>进阶</h3>
+            <p><b>更新（三通道）：</b>客户端查新版、下载新版，走三条通道，默认“自动”，按顺序试：①阿里云 OSS（最快，国内直连）→ ②GitHub（官方 Release）→ ③自家服务器（单独一台机器上 Caddy 静态托管，如 update.example.com）。三条里只要有一条通，更新就能查到；三条全挂才报失败。设置页 → 更新通道（“检查应用更新”上面那行），默认自动；固定选一个通道后只走它，失败不换通道、如实报错。更新通道列表只显示通道名加已配置／未配置状态，不显示地址；自研服务器那档 version_path 留空等于该通道禁用，须填路径才启用。安卓更新只认 arm64，顶层与 android 节重复是设计（顶层是安卓默认、android 节是平台覆盖）。</p>
+            <p><b>端口跳跃：</b>客户端连不上 443 时随机挑段内一个 UDP 端口重连，订阅链接里带 hop_ports 参数；最多换 3 次，换上的端口落盘 sticky，下次接着用；首页重试时副标题会提示正在换端口。服务端跳跃段默认 21000-30000（设置页 → 系统选项卡 → “端口跳跃”卡），443 仍是主力、跳跃段只做备用。</p>
+            <p><b>测速：</b>新节点进面板、客户端刷新订阅后，列表里有了，但测速报“不在运行配置里”——刷新订阅只更新列表，测速用的核心配置要开关拨一次才按新订阅重新生成；拨一次开关后新节点就能测了。以后加了新节点，刷新订阅后开关拨一次再测速。测速走核心真实端到端拨测，拨不通显示失败，不显示假延迟。</p>
+            <p><b>分应用代理：</b>安卓上白名单与黑名单两种模式让用户自己选，在设置里开。黑名单模式下只有名单里的应用不走代理，其余都走；白名单模式下只有名单里的应用走代理。</p>
+            <p><b>主题与登录：</b>主题在设置页切换，切换后全端生效并持久化；默认深蓝加金色，金色只作细线点缀。登录用户比只粘贴链接多出套餐、权限节点、流量与到期；已停用的订阅登录时跳过绑定、节点继续不显示。</p>
+            <p><b>订阅失效提示：</b>拉到失效链接时客户端会说“订阅链接已失效，请重新导入最新链接，或联系管理员在面板里轮换一次”；令牌不对时会说订阅令牌不对、请重新导入链接；其他情况先看网络通不通。</p>
+            <p><b>常见错法：</b>刷新订阅后直接测速——先拨一次开关再测；443 不通就反复点开关——等它自动换端口重试，最多换 3 次；IPv6 节点在没 v6 的手机上找不到——客户端没 v6 时藏起 v6 节点，不是订阅少了。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 12 章。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-monitor" aria-labelledby="tut-tab-monitor" hidden>
+            <h3>新手必看</h3>
+            <p><b>为什么要监控：</b>节点离线、面板挂了、订阅网关断了，用户先发现、管理员后知道，就晚了。监控是让机器先发现、先发消息，管理员收到再处理。</p>
+            <p><b>先配 Telegram：</b>去 <a href="https://t.me/BotFather" target="_blank" rel="noopener">Telegram BotFather</a>建 Bot 拿 Token，再拿到自己账号的 Chat ID，填进设置页 → 提醒选项卡。需要提供 Bot Token 和 Chat ID，设置一次就行，不用就只在面板里标红。没配 Telegram 时登录告警开关置灰，先配 Telegram 才能开。</p>
+            <p><b>面板自带的告警：</b>落地证书快到期（剩余 30 天以内预警一次、7 天以内紧急提醒一次，同一阈值只提醒一次）、中转挂了、落地到期、流量到 80%／100%、机器磁盘／内存／CPU 超阈值、落地离线／恢复、远程面板离线／恢复、登录失败锁定时自动发消息。</p>
+            <p><b>机器监控告警：</b>总览页顶部“机器状态”卡片，每 5 分钟采样一次根分区磁盘、内存、CPU（1 分钟平均负载除以核心数），磁盘卡片同时显示根分区总大小与可用空间。默认阈值：磁盘 85% 警告、95% 严重；内存 80% 警告、90% 严重；CPU 80% 警告、95% 严重；采样间隔默认 5 分钟（可填 1–60 分钟），设置页可改，改完立即生效。超阈值时卡片标红（严重）／标黄（警告），并走已配好的 Telegram 提醒；没配 Telegram 就只在面板里标色。同一指标越过阈值只提醒一次，持续超标每小时最多再提醒一次，回落后恢复，下次再越过重新提醒。</p>
+            <p><b>看到什么算好：</b>配完 Telegram 后点一次测试，手机能收到测试消息；总览页机器状态卡片有数字、不是空白；节点离线时手机能收到离线提醒、恢复时能收到恢复提醒。</p>
+            <h3>进阶</h3>
+            <p><b>健康检查：</b>后端节点离线、Xray 停用会走 Telegram 告警；另有应用层探测（TLS 握手探活），每 15 分钟一轮。落地延迟探测是后台每 5 分钟对每个落地做 TCP 连接测延迟（只握手、不发数据），总览卡片显示在线／离线＋延迟毫秒＋上次探测时间，离线标红并写清失败原因（超时／拒绝连接／DNS 解析失败等），离线与恢复走 Telegram 提醒；间隔与开关在设置里改，超时固定 3 秒。</p>
+            <p><b>公开路径定时自检：</b>订阅的三条路加远程配置，面板每 15 分钟自动跑一轮检测，失败发 Telegram；订阅页订阅设置里也有手动“检测网关”按钮，点一次立即跑一轮，结果逐条显示。</p>
+            <p><b>Uptime Kuma（外部监控）：</b>Kuma 搭在更新服务器上，四处 5 分钟一查：面板、订阅网关 Worker、更新服务器、节点；挂了发 Telegram。Kuma 本身是自家服务器上的服务，教程里不挂公网链接，地址按你自己的部署填。另拿免费外部服务单独盯更新服务器本身——Kuma 挂了它自己报不出来，要有一个在外面的眼睛。</p>
+            <p><b>UptimeRobot（免费外部盯梢）：</b>去 <a href="https://uptimerobot.com/" target="_blank" rel="noopener">UptimeRobot 官网</a>注册免费账号（首页点 Register for FREE，免费 50 个监控、5 分钟一查），加一个监控盯更新服务器：填更新服务器的域名或地址，挂了它发邮件或 Telegram 提醒。注册与加监控都在 UptimeRobot 网站上做，不在面板里。</p>
+            <p><b>Tailscale 与 MuseLink：</b>远程管 Windows 电脑时走 Tailscale 内网，不走公网。去 <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">Tailscale 管理后台 DNS 页</a>（登录后打开）开 MagicDNS 与 HTTPS 证书，再跑 serve 命令把本机服务挂到内网地址上。电脑浏览器控制走电脑上的 Edge，账号已登录在上面。</p>
+            <p><b>常见错法：</b>只装了 Kuma、没装外部盯梢——Kuma 所在的机器挂了，Kuma 自己不会报警；Telegram 没配就去找监控开关——没配 Telegram 时告警只在面板里标色，不会发消息；阈值设得太低——机器一忙就报警，先按默认阈值跑几天再调。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 13 章。</p>
+          </div>
+          <div class="sub-panel hidden" role="tabpanel" id="tut-panel-gateway" aria-labelledby="tut-tab-gateway" hidden>
+            <h3>新手必看</h3>
+            <p><b>订阅网关是干什么的：</b>订阅链接直接由面板出时，客户端看到的是面板真实地址；套一层 Cloudflare Worker 反代后，客户端只看到 Worker 自己的域名，面板真实地址只出现在 Worker 代码里（你的 Cloudflare 账号内可见）。</p>
+            <p><b>准备什么：</b>一个 Cloudflare 账号，面板地址与订阅对外域名。没有 Cloudflare 账号时先去 <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">注册 Cloudflare 账号</a>。</p>
+            <p><b>部署，一步一步：</b>①订阅页 → 订阅设置子选项卡 → “订阅网关”卡；②点部署方式（Worker／Caddy 一键容器／脚本直装），生成的代码在弹窗里显示，弹窗里带复制按钮，长代码在弹窗内滚动，关掉回原页面、表单值保留；③Worker 这档：去 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare 控制台</a>（登录后左侧 Workers &amp; Pages）新建 Worker，粘贴代码，点部署；④可选在触发器里绑一个自定义域名；⑤回面板订阅设置里填“订阅对外域名”（填 Worker 的域名或绑的自定义域名，只填域名、可带端口，不用写 https://，不用写路径），点保存，面板里所有订阅链接都改成这个域名。面板只生成代码，不替你部署 Worker。</p>
+            <p><b>Worker 只代理什么：</b>Worker 只代理订阅请求（默认 /sub/，面板版本 1.3.20 起订阅路径可自定义，改了之后 Worker 代码跟着新路径走；独立合并订阅固定走 /m/，1.4.56 起生成代码自带这条路由），原样转发查询参数与 User-Agent，状态码、响应头、响应体原样返回；其他路径一律 404，不把面板其他接口暴露出去。</p>
+            <p><b>看到什么算好：</b>点弹窗里的“检测网关”，三条检查逐条通过；拿 Worker 域名的订阅链接在客户端里导入，节点能拉下来；面板上的最近检查状态行显示通过时间。</p>
+            <h3>进阶</h3>
+            <p><b>回源地址（ORIGIN）两个硬要求：</b>①必须是域名、不能是 IP——Worker 的 fetch() 不能直接用 IP 回源，会报 Cloudflare error 1003；明确填了 IP 时面板直接拒绝（400，提示先建个域名指过去），留空默认用当前面板地址时不拦，但返回里带 warning 提示。②与面板访问协议一致：面板是 http 就填 http://域名:端口，开了 HTTPS 就填 https://域名:端口。订阅对外域名是客户端看到的地址，回源域名是 Worker 回源找面板的地址，两个不要搞混。</p>
+            <p><b>订阅路径改了怎么办：</b>改路径时界面会明确警告：旧订阅链接全部失效、面板重启、须重新登录、客户端须重新导入——改完要把新链接重新发给所有人。Worker 反代代码生成器跟着新路径走（生成的 Worker 代码里 startsWith 检查与示例链接都按新路径），对外域名设置不受影响（只换域名不换路径）。</p>
+            <p><b>命令行部署 Worker（Wrangler）：</b>不想在网页上粘贴时装 Wrangler 再部署，安装方法见 <a href="https://developers.cloudflare.com/workers/wrangler/install-and-update/" target="_blank" rel="noopener">Wrangler 安装官方文档</a>；Workers 列表在 <a href="https://dash.cloudflare.com/workers" target="_blank" rel="noopener">Cloudflare Workers 页</a>。静态托管远程配置（client-config.json）走 GitHub Pages，见 <a href="https://docs.github.com/en/pages" target="_blank" rel="noopener">GitHub Pages 文档</a>。</p>
+            <p><b>订阅对外域名填错了：</b>填错了保存时直接报 400，旧值不动；留空保存就恢复成面板自己的地址。只填域名（可带端口），不用写 https://，不用写路径；填成直指面板的域名，面板生成的订阅链接会变成 https:// 直连面板，导致证书错误。</p>
+            <p><b>常见错法：</b>合并订阅 /m/ 链接经 Worker 报 404——请求根本没到面板，是 Worker 没接 /m/ 这条路，重新部署一份带 /m/ 路由的 Worker 代码，不要只轮换令牌；回源地址填了 IP——Worker 回源报 1003，先建个域名指到面板再填；部署完 Worker 却忘了填订阅对外域名——面板里显示的订阅链接还是面板自己的地址，这不是没部署成功，是面板不知道你部署用的域名。</p>
+            <p class="small muted">详见仓库 TUTORIAL.md 第 14 章。</p>
           </div>
         </div>
       </section>

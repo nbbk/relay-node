@@ -10,14 +10,14 @@ import (
 
 // TestVersion1471 版本号与 VERSION 文件都是 1.4.71。
 func TestVersion1471(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.71，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.71，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,12 +53,12 @@ func TestTutorialVersion1471(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.78** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.71")
 	}
 }
 
-// TestTutorialBrandSection1471 仓库教程有 §1.12 全新版打包工具一节，
+// TestTutorialBrandSection1471 仓库教程有第 6 章全新版打包工具一节，
 // 指到客户端仓的工具目录与教程文件，不用用户真实域名和 IP。
 func TestTutorialBrandSection1471(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
@@ -67,14 +67,14 @@ func TestTutorialBrandSection1471(t *testing.T) {
 	}
 	s := string(tut)
 	for _, want := range []string{
-		"### 1.12 自己打包一个品牌的客户端",
+		"## 6 打包工具（brand）",
 		"tools/brand-setup/packaging-values-web/",
 		"PACKAGING-VALUES-WEB.md",
 		"Ed25519",
 		"已经在跑的部署不要用这套工具换 keystore",
 	} {
 		if !strings.Contains(s, want) {
-			t.Fatalf("TUTORIAL.md 的 §1.12 应提到：%s", want)
+			t.Fatalf("TUTORIAL.md 的第 6 章应提到：%s", want)
 		}
 	}
 }
@@ -87,11 +87,11 @@ func TestTutorialBrandTab1471(t *testing.T) {
 		t.Fatalf("读 web/app.js 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];") {
-		t.Fatal("app.js 的 TUT_TABS 应在 subscription 之后加 'brand'（共 11 个）")
+	if !strings.Contains(s, "const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];") {
+		t.Fatal("app.js 的 TUT_TABS 应在 subscription 之后加 'brand'、末尾加 client/monitor/gateway（共 14 个）")
 	}
-	if !strings.Contains(s, "const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];") {
-		t.Fatal("app.js 的 TUT_MANAGER_TABS 应在 subscription 之后加 'brand'（共 9 个）")
+	if !strings.Contains(s, "const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];") {
+		t.Fatal("app.js 的 TUT_MANAGER_TABS 应在 subscription 之后加 'brand'、末尾加 client/monitor/gateway（共 12 个）")
 	}
 }
 

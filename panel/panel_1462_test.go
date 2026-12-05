@@ -37,14 +37,14 @@ import (
 
 // TestVersion1462 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1462(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -136,9 +136,10 @@ func TestSocks5Labels1462(t *testing.T) {
 			t.Fatalf("app.js 里 1.4.62 的值文案不应动：%s", want)
 		}
 	}
-	// 两个表单标签与帮助 aria-label 同步改了。
-	if strings.Count(js, `SOCKS5上游出口 <span class="hint">`) != 1 {
-		t.Fatalf("编辑表单的 SOCKS5上游出口标签应有 1 处，实际 %d 处", strings.Count(js, `SOCKS5上游出口 <span class="hint">`))
+	// 两个表单标签与帮助 aria-label 同步改了。v1.4.78：hint 收进“!”后
+	// 标签后面跟的是 info-btn（文案留 hidden span），断言改成新布局。
+	if strings.Count(js, `SOCKS5上游出口 <button type="button" class="info-btn"`) != 1 {
+		t.Fatalf("编辑表单的 SOCKS5上游出口标签旁应有 1 个“!”按钮，实际 %d 处", strings.Count(js, `SOCKS5上游出口 <button type="button" class="info-btn"`))
 	}
 	ih, err := os.ReadFile("web/index.html")
 	if err != nil {
@@ -146,8 +147,8 @@ func TestSocks5Labels1462(t *testing.T) {
 	}
 	html := string(ih)
 	for _, want := range []string{
-		`SOCKS5上游出口 <span class="hint">`,
-		`入站卡片上显示SOCKS5上游出口`,
+		`SOCKS5上游出口 <button type="button" class="info-btn"`,
+		`入站卡片上显示 SOCKS5 上游出口`,
 		`只看“SOCKS5上游出口方式”那行`,
 	} {
 		if !strings.Contains(html, want) {
@@ -183,12 +184,12 @@ func TestRelayDocs1462(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"面板版本现状以 **1.4.77** 为准",
-		"入站卡片上显示SOCKS5上游出口",
+		"面板版本现状以 **1.4.78** 为准",
+		"入站卡片上显示 SOCKS5 上游出口",
 		"入站卡片上还有一行“中转”",
 		"经××中转",
 		"仅直连",
-		"SOCKS5上游出口方式（直连（未配上游）／经 SOCKS5 上游）",
+		"只看“SOCKS5 上游出口方式”那行",
 	} {
 		if !strings.Contains(tmd, want) {
 			t.Fatalf("TUTORIAL.md 缺 1.4.62 表述：%s", want)

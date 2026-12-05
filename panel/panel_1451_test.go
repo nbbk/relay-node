@@ -29,14 +29,14 @@ import (
 )
 
 func TestVersion1451(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.52，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.52，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -268,7 +268,7 @@ func TestUpstreamModeDocs1451(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		`一个入站一个上游 1.4.51 起`,
+		`一个入站一个上游（面板版本 1.4.51 起）`,
 		`**老数据迁移**`,
 		`1.4.48 的入站开关开 → 跟随节点`,
 	} {

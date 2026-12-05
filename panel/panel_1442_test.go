@@ -22,14 +22,14 @@ import (
 )
 
 func TestVersion1442(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.42，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.42，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -147,8 +147,8 @@ func TestAuditTitles1442(t *testing.T) {
 		`>历史记录</button>`, `>实时日志</button>`, `>备份</button>`,
 		`>七牛云</button>`, `>已开放的端口</button>`, `>套餐档位</button>`,
 		`>分组</button>`, `>订阅用户</button>`, `>订阅设置</button>`,
-		`<h2 style="margin-top:20px">自动定时备份</h2>`, `<h2>远程备份（异地备份）</h2>`,
-		`<h2>订阅对外域名</h2>`, `<h2>订阅路径</h2>`, `<h2>订阅网关</h2>`,
+		`<h2 style="margin-top:20px">自动定时备份</h2>`, `<h2>远程备份（异地备份）`,
+		`<h2>订阅对外域名</h2>`, `<h2>订阅路径</h2>`, `<h2>订阅网关`,
 		`<h2>入网新节点</h2>`, `<h2 style="margin-top:20px">节点列表</h2>`,
 		`<h2>粘贴原链接，生成节点链接</h2>`, `<h2>手动续签六步引导</h2>`,
 		`<h2>realm 服务</h2>`, `<h2>端口占用表</h2>`,

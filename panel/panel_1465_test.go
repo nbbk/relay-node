@@ -33,14 +33,14 @@ import (
 
 // TestVersion1465 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1465(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -159,11 +159,11 @@ func TestRateLimitFormulaSubject1465(t *testing.T) {
 	if !(card < full && full < mgr && mgr < mult) {
 		t.Fatal("公式句两段应在限流卡片里、排在倍率输入框那一节前面（完整段在前、管理段在后）")
 	}
-	// 完整段默认可见（不带 hidden），管理段默认 hidden。
-	if !strings.Contains(h, `<p class="muted" id="rate-limit-formula-full">`) {
-		t.Fatal("公式句完整段默认应可见（不带 hidden）")
+	// v1.4.78：两段默认都 hidden（文案收进“!”h182，点开才看）；管理段仍是 hidden。
+	if !strings.Contains(h, `<p class="muted" id="rate-limit-formula-full" hidden>`) {
+		t.Fatal("公式句完整段默认应是 hidden（1.4.78 起收进“!”）")
 	}
-	if !strings.Contains(h, `<p class="muted hidden" id="rate-limit-formula-manager">`) {
+	if !strings.Contains(h, `<p class="muted hidden" id="rate-limit-formula-manager" hidden>`) {
 		t.Fatal("公式句管理段默认应是 hidden（完整面板下不显示，管理模式下由 JS 打开）")
 	}
 	// 两段文本：只差主语。取各自 <p>…</p> 的内文比对。
@@ -195,25 +195,30 @@ func TestRateLimitFormulaSubject1465(t *testing.T) {
 	}
 }
 
-// TestRateLimitFormulaToggle1465 公式句两段按模式显隐：loadSettingsPage 里
-// 完整段在管理模式下隐藏、管理段在管理模式下显示（与倍率说明块同一做法）。
+// TestRateLimitFormulaToggle1465 v1.4.78：公式句两段不再按模式显隐——
+// 两段常驻 hidden，文案收进“!”（INFO_NOTES h182），showInfoNote 按模式取
+// body（完整面板）或 bodyManager（管理面板）；loadSettingsPage 里不应再有
+// 这两段的 toggle（旧 toggle 删干净）。
 func TestRateLimitFormulaToggle1465(t *testing.T) {
 	aj, err := os.ReadFile("web/app.js")
 	if err != nil {
 		t.Fatalf("读 app.js 失败：%v", err)
 	}
 	js := string(aj)
-	if !strings.Contains(js, "document.getElementById('rate-limit-formula-full')") {
-		t.Fatal("app.js 里 loadSettingsPage 应取到公式句完整段")
+	if strings.Contains(js, "rate-limit-formula-") {
+		t.Fatal("app.js 里不应再有公式句两段的 JS 引用（1.4.78 起常驻 hidden，改走 h182）")
 	}
-	if !strings.Contains(js, "rlf.classList.toggle('hidden', modeOn)") {
-		t.Fatal("app.js 里公式句完整段应在管理模式下隐藏")
+	if !strings.Contains(js, `"h182": {"title": "限流端口与倍率"`) {
+		t.Fatal("INFO_NOTES 里应有 h182（限流端口与倍率）")
 	}
-	if !strings.Contains(js, "document.getElementById('rate-limit-formula-manager')") {
-		t.Fatal("app.js 里 loadSettingsPage 应取到公式句管理段")
+	if !strings.Contains(js, "本台中转机的流量倍率与单落地的倍率相乘") {
+		t.Fatal("h182 body（完整面板）应保留“本台中转机”原句")
 	}
-	if !strings.Contains(js, "rlm.classList.toggle('hidden', !modeOn)") {
-		t.Fatal("app.js 里公式句管理段应在管理模式下显示、完整模式下隐藏")
+	if !strings.Contains(js, "各中转面板的流量倍率与单落地的倍率相乘") {
+		t.Fatal("h182 bodyManager（管理面板）主语应是“各中转面板的流量倍率”")
+	}
+	if !strings.Contains(js, "(mgr && n.bodyManager) ? n.bodyManager : (n.body || '')") {
+		t.Fatal("showInfoNote 应按管理模式取 bodyManager，否则取 body")
 	}
 }
 
@@ -252,7 +257,7 @@ func TestTutorialVersion1465(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.78** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }

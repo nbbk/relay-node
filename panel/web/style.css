@@ -222,7 +222,7 @@ td .btn{margin:2px}
 .node-upstream-form{grid-template-columns:1fr}
 .node-upstream-form label{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap}
 .node-upstream-form label .hint{flex:1 1 auto; min-width:0}
-.node-upstream-form label .ib-help-btn{flex-shrink:0; align-self:center}
+.node-upstream-form label .ib-help-btn,.node-upstream-form label .info-btn{flex-shrink:0; align-self:center}
 .checkbox-row{display:flex; align-items:center; gap:8px; margin:10px 0}
 .checkbox-row input{width:auto; accent-color:var(--accent)}
 /* v1.4.63：备份页复选框标签——两个毛病同根：全局 input{width:100%}
@@ -338,9 +338,9 @@ html[data-theme="dark"] .log-box{background:#020617}
    提示框是页面里唯一的共享元素（#ib-help-pop），由 app.js 的
    ibHelpShow／ibHelpHide 控制显隐与位置；滚动或窗口缩放时自动关掉，
    位置不会错乱。 */
-.ib-help-btn{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-left:4px; padding:0; border:1px solid var(--border); border-radius:50%; background:transparent; color:var(--muted); font-size:12px; line-height:1; cursor:pointer; vertical-align:middle}
-.ib-help-btn:hover{color:var(--accent); border-color:var(--accent)}
-.ib-help-btn:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.ib-help-btn,.info-btn{display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-left:4px; padding:0; border:1px solid var(--border); border-radius:50%; background:transparent; color:var(--muted); font-size:12px; line-height:1; cursor:pointer; vertical-align:middle}
+.ib-help-btn:hover,.info-btn:hover{color:var(--accent); border-color:var(--accent)}
+.ib-help-btn:focus-visible,.info-btn:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
 .ib-help-btn[aria-expanded="true"]{color:var(--on-accent); background:var(--accent); border-color:var(--accent)}
 .ib-help-pop{position:fixed; z-index:200; max-width:340px; width:calc(100vw - 32px); background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow-lg); padding:12px 14px; font-size:13px; line-height:1.6}
 .ib-help-pop h4{margin:0 0 6px; padding-right:28px; font-size:14px}

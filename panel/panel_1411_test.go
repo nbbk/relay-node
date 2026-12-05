@@ -21,7 +21,7 @@ import (
 )
 
 func TestVersion1411(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("VERSION 应是 1.4.33，实际 %q", Version)
 	}
 }
@@ -43,8 +43,13 @@ func TestInboundHelpButtons1411(t *testing.T) {
 		t.Fatalf("帮助按钮应是 type=button 且带 ib-help-btn 样式类")
 	}
 	// 按钮在 label 里（紧跟 hint 或字段名），不是表单外的悬浮元素。
-	if !strings.Contains(string(html), `<span class="hint">必填，节点内唯一，如 ss-8388</span><button type="button" class="ib-help-btn" data-ib-help="tag"`) {
-		t.Fatalf("tag 字段的帮助按钮应在 label 内、hint 后面")
+	// v1.4.78：hint 已收进“!”（info-btn 在前、文案留 hidden span），
+	// ib-help-btn 仍紧跟在 hidden hint 后面。
+	if !strings.Contains(string(html), `<span class="hint" hidden>必填，节点内唯一，如 ss-8388</span><button type="button" class="ib-help-btn" data-ib-help="tag"`) {
+		t.Fatalf("tag 字段的帮助按钮应在 label 内、hidden hint 后面")
+	}
+	if !strings.Contains(string(html), `入站 tag/名称 <button type="button" class="info-btn"`) {
+		t.Fatalf("tag 字段旁应有“!”按钮（info-btn）")
 	}
 }
 

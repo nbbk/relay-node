@@ -71,7 +71,7 @@ type RemoteBackupDest struct {
 
 // RemoteBackupUpdateDest 更新服务器目的地（SFTP/SSH 密钥认证，v1.4.77，⑦）：
 // 私钥只存本机 config.json（600 权限），任何接口都不返回它；公钥公开，
-// 管理员把它加到更新服务器 backup 用户的 authorized_keys；HostKey 是
+// 管理员把它加到更新服务器 panel-backup 用户的 authorized_keys；HostKey 是
 // 服务器主机密钥（TOFU：第一次点“测试连接”时记下，之后每次连接都校验）。
 type RemoteBackupUpdateDest struct {
 	Enabled    bool   `json:"enabled"`
@@ -1002,7 +1002,7 @@ func (s *Server) handleRemoteBackupSettingsPost(w http.ResponseWriter, r *http.R
 }
 
 // handleUpdateServerKeygen 生成更新服务器备份用的 Ed25519 密钥对：私钥
-// 只存本机 config.json，响应只回公钥（管理员把它加到更新服务器 backup
+// 只存本机 config.json，响应只回公钥（管理员把它加到更新服务器 panel-backup
 // 用户的 authorized_keys）。重新生成会让旧公钥失效——响应与审计里都写
 // 明，管理员须重新装公钥。
 func (s *Server) handleUpdateServerKeygen(w http.ResponseWriter, r *http.Request) {
@@ -1021,10 +1021,10 @@ func (s *Server) handleUpdateServerKeygen(w http.ResponseWriter, r *http.Request
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
 		return
 	}
-	s.audit(s.currentUser(r), "生成更新服务器备份密钥", "", "成功", "新公钥已生成，旧公钥同时失效，请把新公钥加到更新服务器 backup 用户的 authorized_keys")
+	s.audit(s.currentUser(r), "生成更新服务器备份密钥", "", "成功", "新公钥已生成，旧公钥同时失效，请把新公钥加到更新服务器 panel-backup 用户的 authorized_keys")
 	writeJSON(w, 200, okResp(map[string]any{
 		"public_key": pub,
-		"warning":    "旧公钥同时失效，请把新公钥加到更新服务器 backup 用户的 authorized_keys，再点“测试连接”",
+		"warning":    "旧公钥同时失效，请把新公钥加到更新服务器 panel-backup 用户的 authorized_keys，再点“测试连接”",
 	}))
 }
 

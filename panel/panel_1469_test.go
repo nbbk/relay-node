@@ -10,14 +10,14 @@ import (
 
 // TestVersion1469 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1469(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,14 +53,16 @@ func TestTutorialVersion1469(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.77** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.78** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }
 
-// TestTutorialClientUpdate1469 仓库教程 §3.1 有“更新客户端（0.1.37 起
+// TestTutorialClientUpdate1469 仓库教程第 12 章有“更新通道（0.1.37 起
 // 三通道）”一段：OSS 开桶、自家服务器、远程配置、客户端里选通道四点
-// 都在；位置在“更新 agent”那段之后、“更新 realm”那段之前。
+// 都在；更新服务器地址用示例域名 update.example.com（V1，不写真实域名）；
+// agent 一键升级在第 4 章、面板更新不动 realm 在第 1 章（旧 §3.1 三段式
+// 已随 14 章重写拆开，不再同段比顺序）。
 func TestTutorialClientUpdate1469(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
@@ -68,32 +70,38 @@ func TestTutorialClientUpdate1469(t *testing.T) {
 	}
 	s := string(tut)
 	for _, want := range []string{
-		"更新客户端（0.1.37 起三通道）",
+		"更新通道（0.1.37 起三通道）",
 		"阿里云 OSS 开桶",
 		"oss.console.aliyun.com",
 		"自家服务器",
-		"update.jiankong.cf",
+		"update.example.com",
 		"远程配置",
 		"客户端里选通道",
 	} {
 		if !strings.Contains(s, want) {
-			t.Fatalf("TUTORIAL.md §3.1 的三通道段落应提到：%s", want)
+			t.Fatalf("TUTORIAL.md 第 12 章的三通道段落应提到：%s", want)
 		}
 	}
-	agent := strings.Index(s, "**更新 agent：**")
-	client := strings.Index(s, "**更新客户端（0.1.37 起三通道）：**")
-	realm := strings.Index(s, "**更新 realm 到新版本：**")
-	if agent < 0 || client < 0 || realm < 0 {
-		t.Fatal("TUTORIAL.md §3.1 应有“更新 agent／更新客户端／更新 realm”三段")
+	if strings.Contains(s, "update.jiankong.cf") {
+		t.Fatal("TUTORIAL.md 里不应再有真实更新域名 update.jiankong.cf（V1，用 update.example.com）")
 	}
-	if !(agent < client && client < realm) {
-		t.Fatal("三通道段落应在“更新 agent”之后、“更新 realm”之前")
+	ch12 := strings.Index(s, "## 12 客户端使用")
+	client := strings.Index(s, "**更新通道（0.1.37 起三通道）：**")
+	if ch12 < 0 || client < 0 || ch12 > client {
+		t.Fatal("三通道段落应在第 12 章（客户端使用）里")
+	}
+	if !strings.Contains(s, "agent 一键升级与版本提醒") {
+		t.Fatal("TUTORIAL.md 第 4 章应有 agent 一键升级")
+	}
+	if !strings.Contains(s, "更新只重启面板，不动 realm") {
+		t.Fatal("TUTORIAL.md 第 1 章应写明面板更新不动 realm")
 	}
 }
 
 // TestTutorialPageClientUpdate1469 面板内教程页“快速上手”子面板有
 // “客户端更新（三通道，0.1.37 起）”一段，配法指到仓库 TUTORIAL.md
-// 第 3.1 节；位置在“升级顺序”那段之后、页脚之前。
+// 第 1 章；位置在“升级顺序”那段之后、页脚之前；三条通道按
+// 阿里云 OSS → GitHub → 自家服务器的顺序出现。
 func TestTutorialPageClientUpdate1469(t *testing.T) {
 	html, err := os.ReadFile("web/index.html")
 	if err != nil {
@@ -115,21 +123,25 @@ func TestTutorialPageClientUpdate1469(t *testing.T) {
 	}
 	for _, want := range []string{
 		"客户端更新（三通道，0.1.37 起）",
-		"阿里云 OSS → GitHub → 自家服务器",
-		"TUTORIAL.md 第 3.1 节",
+		"TUTORIAL.md 第 1 章",
 		"客户端仓 TUTORIAL.md",
-		// 上版：自家服务器域名用示例域名 update.example.com——
-		// 仓库测试 1412 禁止 web/index.html 里出现真实域名，真地址
-		// 只写仓库 TUTORIAL.md 第 3.1 节（见 TestTutorialClientUpdate1469）。
+		// 自家服务器域名用示例域名 update.example.com——
+		// 仓库测试 1412 禁止 web/index.html 里出现真实域名。
 		"update.example.com",
 	} {
 		if !strings.Contains(sec, want) {
 			t.Fatalf("tut-panel-start 里应有三通道段落：%s", want)
 		}
 	}
+	oss := strings.Index(sec, "阿里云 OSS")
+	gh := strings.Index(sec, "GitHub")
+	srv := strings.Index(sec, "自家服务器")
+	if oss < 0 || gh < 0 || srv < 0 || !(oss < gh && gh < srv) {
+		t.Fatal("三通道段落里三条通道应按“阿里云 OSS → GitHub → 自家服务器”顺序出现")
+	}
 	order := strings.Index(sec, "升级顺序")
 	client := strings.Index(sec, "客户端更新（三通道，0.1.37 起）")
-	foot := strings.Index(sec, "详见仓库 TUTORIAL.md 第 0、2 节")
+	foot := strings.Index(sec, "详见仓库 TUTORIAL.md 第 1 章")
 	if order < 0 || client < 0 || foot < 0 {
 		t.Fatal("tut-panel-start 里应有升级顺序／三通道／页脚三段")
 	}

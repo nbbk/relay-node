@@ -39,14 +39,14 @@ import (
 
 // TestVersion1461 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1461(t *testing.T) {
-	if Version != "1.4.77" {
+	if Version != "1.4.78" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.77" {
+	if strings.TrimSpace(string(vb)) != "1.4.78" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -113,9 +113,9 @@ func TestUpstreamDocs1461(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"面板版本现状以 **1.4.77** 为准",
-		"入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
-		"SOCKS5上游出口方式（直连（未配上游）／经 SOCKS5 上游）",
+		"面板版本现状以 **1.4.78** 为准",
+		"入站卡片上显示 SOCKS5 上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
+		"只看“SOCKS5 上游出口方式”那行",
 	} {
 		if !strings.Contains(tmd, want) {
 			t.Fatalf("TUTORIAL.md 缺 1.4.61 表述：%s", want)
@@ -135,7 +135,7 @@ func TestUpstreamDocs1461(t *testing.T) {
 	}
 	html := string(ih)
 	for _, want := range []string{
-		"入站卡片上显示SOCKS5上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
+		"入站卡片上显示 SOCKS5 上游出口（跟随节点时显示“经节点上游”或“直连（未配上游）”",
 		"只看“SOCKS5上游出口方式”那行",
 	} {
 		if !strings.Contains(html, want) {
@@ -179,10 +179,10 @@ func TestRelayTutorial1461(t *testing.T) {
 		"登记了直接建，不用先加落地",
 		"没选节点时落地地址必须直接填",
 		"它指的就是路由的目标 IP:端口",
-		"香港 plus 现在落地是 0 个",
+		"中转面板上落地是 0 个",
 		"中转机 80／443 要保持空闲",
 		"三处“直连／中转”分开看",
-		"详见仓库 TUTORIAL.md 第 2.13 节",
+		"详见仓库 TUTORIAL.md 第 8 章",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("面板内教程页缺 1.4.61 中转配置内容：%s", want)
@@ -202,8 +202,8 @@ func TestRelayTutorial1461(t *testing.T) {
 	}
 	js := string(aj)
 	for _, want := range []string{
-		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];`,
-		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot'];`,
+		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];`,
+		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("app.js 缺 1.4.61 中转配置选项卡常量：%s", want)
@@ -215,7 +215,7 @@ func TestRelayTutorial1461(t *testing.T) {
 	}
 	tmd := string(tut)
 	for _, want := range []string{
-		"### 2.13 中转配置",
+		"## 8 中转配置",
 		"先决条件",
 		"中转机先装中转一键安装",
 		"中转机不需要装完整的节点后端",
@@ -227,9 +227,9 @@ func TestRelayTutorial1461(t *testing.T) {
 		"30004 TCP、30005 UDP",
 		"登记了直接建，不用先加落地",
 		"没选节点时落地地址必须直接填",
-		"它指的就是路由的目标 IP:端口",
-		"香港 plus 现在落地是 0 个",
-		"上游代理／中转配置／流量与限流",
+		"它指的就是路由的目标 IP：端口",
+		"中转面板上落地是 0 个",
+		"上游代理、中转配置、流量与限流",
 	} {
 		if !strings.Contains(tmd, want) {
 			t.Fatalf("TUTORIAL.md 缺 1.4.61 中转配置内容：%s", want)
