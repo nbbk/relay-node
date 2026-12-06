@@ -155,29 +155,43 @@ func TestIPv6Probe1479(t *testing.T) {
 	origDial := backendTLSDial
 	defer func() { backendIPv6Lookup = origLookup; backendTLSDial = origDial }()
 
-	node := v6TestNode1479(nil, "2602:f7a3:0:900::a")
-	// 三项全过 → ok。
+	// 探活节点：hy2-443（证书域名，走 DNS 两项）＋reality-443（TCP＋TLS，
+	// 走节点级握手）。v1.4.80 起 QUIC 入站不再拿 TCP 握手，握手只走
+	// 首条 TCP＋TLS 入站，SNI 用那条入站的。
+	node := BackendNode{
+		ID: 1, Name: "美国01", Address: "203.0.113.1", IPv6: "2602:f7a3:0:900::a",
+		Inbounds: []NodeInbound{
+			{InboundTag: "hy2-443", Protocol: "hysteria2", Transport: "udp",
+				Port: 443, Domain: "hy2.example.com", SNI: "hy2.example.com", Enabled: true},
+			{InboundTag: "reality-443", Protocol: "vless", Transport: "reality",
+				Port: 443, SNI: "reality.example.com", Enabled: true},
+		},
+	}
+	// 三项全过 → ok；握手应拨 reality 的口＋SNI，不是 hy2 的。
 	backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("2602:f7a3:0:900::a")}, nil
 	}
 	backendTLSDial = func(addr, sni string) error {
-		if addr != "[2602:f7a3:0:900::a]:443" || sni != "hy2.example.com" {
+		if addr != "[2602:f7a3:0:900::a]:443" || sni != "reality.example.com" {
 			t.Errorf("握手目标不对：addr=%q sni=%q", addr, sni)
 		}
 		return nil
 	}
-	r := probeBackendIPv6One(&node)
+	r := probeBackendIPv6One(&node, true)
 	if r == nil || r.Status != "ok" {
 		t.Fatalf("三项全过应 ok：%+v", r)
 	}
 	if len(r.Checks) != 1 || !r.Checks[0].HasAAAA || !r.Checks[0].AddrMatch || !r.Checks[0].HandshakeOK {
 		t.Fatalf("三项都应为真：%+v", r.Checks)
 	}
+	if r.Checks[0].Tag != "hy2-443" || r.Checks[0].Domain != "hy2.example.com" {
+		t.Fatalf("DNS 检查应是 hy2 那条：%+v", r.Checks[0])
+	}
 	// ① 没 AAAA → fail，Detail 点名。
 	backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
 		return nil, nil
 	}
-	r = probeBackendIPv6One(&node)
+	r = probeBackendIPv6One(&node, true)
 	if r == nil || r.Status != "fail" || !strings.Contains(r.Detail, "没有 AAAA 记录") {
 		t.Fatalf("没 AAAA 应 fail 并点名：%+v", r)
 	}
@@ -185,28 +199,52 @@ func TestIPv6Probe1479(t *testing.T) {
 	backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("2602:f7a3:0:900::b")}, nil
 	}
-	r = probeBackendIPv6One(&node)
+	r = probeBackendIPv6One(&node, true)
 	if r == nil || r.Status != "fail" || !strings.Contains(r.Detail, "不一致") {
 		t.Fatalf("AAAA 对不上应 fail 并点名：%+v", r)
 	}
-	// ③ 握手不通 → fail，Detail 点名。
+	// ③ 握手不通 → fail，Detail 点名实际拨的那条入站（reality-443）。
 	backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("2602:f7a3:0:900::a")}, nil
 	}
 	backendTLSDial = func(addr, sni string) error { return fmt.Errorf("connection refused") }
-	r = probeBackendIPv6One(&node)
-	if r == nil || r.Status != "fail" || !strings.Contains(r.Detail, "握手不通") {
-		t.Fatalf("握手不通应 fail 并点名：%+v", r)
+	r = probeBackendIPv6One(&node, true)
+	if r == nil || r.Status != "fail" || !strings.Contains(r.Detail, "reality-443") || !strings.Contains(r.Detail, "握手不通") {
+		t.Fatalf("握手不通应 fail 并点名 reality-443：%+v", r)
 	}
 	// 没上报 IPv6 → nil（前端按“本节点机没有ipv6”走）。
-	if r := probeBackendIPv6One(&BackendNode{ID: 2, Name: "9929", Address: "203.0.113.2"}); r != nil {
+	if r := probeBackendIPv6One(&BackendNode{ID: 2, Name: "9929", Address: "203.0.113.2"}, true); r != nil {
 		t.Fatalf("没上报 IPv6 时应返回 nil：%+v", r)
 	}
 	// 入站没证书域名 → nil（前端显示“未检测”）。
 	noCert := BackendNode{ID: 3, Name: "ss", Address: "203.0.113.3", IPv6: "2602:f7a3:0:900::a",
 		Inbounds: []NodeInbound{{InboundTag: "ss-8388", Protocol: "shadowsocks", Transport: "tcp", Port: 8388, Enabled: true}}}
-	if r := probeBackendIPv6One(&noCert); r != nil {
+	if r := probeBackendIPv6One(&noCert, true); r != nil {
 		t.Fatalf("入站没证书域名时应返回 nil：%+v", r)
+	}
+	// 只有 QUIC 入站（hy2 一条）→ 不握手，unchecked“没有可握手的 TCP 入站”。
+	hy2Only := v6TestNode1479(nil, "2602:f7a3:0:900::a")
+	backendTLSDial = func(addr, sni string) error {
+		t.Error("只有 QUIC 入站时不应调握手")
+		return nil
+	}
+	r = probeBackendIPv6One(&hy2Only, true)
+	if r == nil || r.Status != "unchecked" || !strings.Contains(r.Detail, "没有可握手的 TCP 入站") {
+		t.Fatalf("只有 QUIC 入站时应 unchecked 并说明：%+v", r)
+	}
+	// 面板本机没 v6 → unchecked“面板本机无 IPv6，无法探测”，且不查
+	// DNS、不握手（绝不标“不通”）。
+	backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, error) {
+		t.Error("面板没 v6 时不应查 DNS")
+		return nil, nil
+	}
+	backendTLSDial = func(addr, sni string) error {
+		t.Error("面板没 v6 时不应握手")
+		return nil
+	}
+	r = probeBackendIPv6One(&node, false)
+	if r == nil || r.Status != "unchecked" || !strings.Contains(r.Detail, "面板本机无 IPv6，无法探测") {
+		t.Fatalf("面板没 v6 时应 unchecked 并说明：%+v", r)
 	}
 }
 

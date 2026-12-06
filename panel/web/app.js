@@ -1357,14 +1357,16 @@ function upstreamInboundsLabel(inbounds, upHost) {
   if (!parts.length) return '没有入站走上游';
   return parts.join('；');
 }
-// ipv6StatusText IPv6 探活状态文案（v1.4.79）：读 bh.tls_probe.ipv6
-// （15 分钟一轮探活的结果）；ok＝通，fail＝不通（附哪项不过），没探
-// 到＝未检测。
+// ipv6StatusText IPv6 探活状态文案（v1.4.79 建，v1.4.80 改）：读
+// bh.tls_probe.ipv6（15 分钟一轮探活的结果）；ok＝通，fail＝不通（附
+// 哪项不过），unchecked＝未检测（附原因，如“面板本机无 IPv6，无法探测”），
+// 没探到＝未检测。
 function ipv6StatusText(bh) {
   const p = (bh.tls_probe && bh.tls_probe.ipv6) || null;
   if (!p) return '未检测';
   if (p.status === 'ok') return '通';
   if (p.status === 'fail') return '不通（' + (p.detail || '探活失败') + '）';
+  if (p.status === 'unchecked') return '未检测' + (p.detail ? '（' + p.detail + '）' : '');
   return '未检测';
 }
 // ipv6RowHtml 节点详情 IPv6 行＋开关（v1.4.79）：行恒渲染，有 v6 显示

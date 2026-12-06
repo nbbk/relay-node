@@ -173,7 +173,10 @@ type tlsProbeNodeResult struct {
 	IPv6 *tlsProbeIPv6Result `json:"ipv6,omitempty"`
 }
 
-// tlsProbeIPv6Check 一条 v6 入站的三项检查结果（v1.4.79）。
+// tlsProbeIPv6Check 一条 v6 入站的检查结果（v1.4.79 建，v1.4.80 改）：
+// HasAAAA／AddrMatch 是这条入站证书域名的两项；HandshakeOK 是节点级
+// 可达性结果（首条 TCP＋TLS 入站的握手，QUIC 入站不参与），挂在各条
+// 上只是复用结构，失败时结果 Detail 点名实际拨的那条入站。
 type tlsProbeIPv6Check struct {
 	Tag         string `json:"tag"`
 	Domain      string `json:"domain"`
@@ -184,9 +187,10 @@ type tlsProbeIPv6Check struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-// tlsProbeIPv6Result 一个节点的 v6 探活结果（v1.4.79）。
-// Status：ok＝三项全过；fail＝任一项不过；unchecked＝没探到（不常用，
-// 没探时整个 IPv6 字段为 nil，前端显示“未检测”）。
+// tlsProbeIPv6Result 一个节点的 v6 探活结果（v1.4.79 建，v1.4.80 改）。
+// Status：ok＝三项全过；fail＝任一项不过；unchecked＝没探到（面板本机
+// 无 v6、或没有可握手的 TCP 入站；Detail 写明原因，前端显示“未检测
+// （原因）”。没探时整个 IPv6 字段为 nil，前端显示“未检测”）。
 type tlsProbeIPv6Result struct {
 	Status    string              `json:"status"`
 	Detail    string              `json:"detail,omitempty"`
@@ -306,15 +310,57 @@ var backendIPv6Lookup = func(ctx context.Context, domain string) ([]net.IP, erro
 	return net.DefaultResolver.LookupIP(ctx, "ip6", domain)
 }
 
-// probeBackendIPv6One 对一个节点做一次 IPv6 探活（v1.4.79）：每条启用
-// 且有证书域名的入站查三项——①域名有没有 AAAA 记录；②解析地址与
-// agent 上报的 v6 地址对不对得上；③对上报的 v6 地址做 TLS 握手。
+// backendPanelIPv6EgressTargets 面板本机 v6 出口检测目标（公认的任播
+// v6 地址，TCP 443；2026-12-06 在美国01（有 v6 的机器）上实测可通：
+// Cloudflare 2606:4700:4700::1111 与 Google 2001:4860:4860::8888
+// 的 TCP 443 都通）。只用来判断面板自己能不能走 v6，不探节点。
+var backendPanelIPv6EgressTargets = []string{
+	"[2606:4700:4700::1111]:443", // Cloudflare DNS
+	"[2001:4860:4860::8888]:443", // Google DNS
+}
+
+// backendPanelIPv6Egress 面板本机能不能走 v6（包级变量，单测可替换；
+// 真机对上面两个目标各做一次短超时 TCP 拨号，任一通即有 v6）。
+// 探活轮次开始时测一次，结果缓存到本轮，不对每个节点重复测。
+var backendPanelIPv6Egress = func() bool {
+	for _, target := range backendPanelIPv6EgressTargets {
+		d := &net.Dialer{Timeout: 3 * time.Second}
+		conn, err := d.Dial("tcp", target)
+		if err == nil {
+			conn.Close()
+			return true
+		}
+	}
+	return false
+}
+
+// probeBackendIPv6One 对一个节点做一次 IPv6 探活（v1.4.79 建，v1.4.80 改）：
+// ①每条有证书域名的入站查两项——域名有没有 AAAA 记录、解析地址与 agent
+// 上报的 v6 地址对不对得上；②握手改走节点级可达性：对节点的首条 TCP＋TLS
+// 入站（REALITY／XHTTP／VLESS-TLS／Trojan／AnyTLS，inboundTLSProbeable
+// 同款口径）做一次 TLS 握手，证明节点 v6 地址可达且在服务 TLS。
+// QUIC 入站（HY2／TUIC）不再拿 TCP 去握手：HY2 听的是 UDP 443，TCP 443
+// 是 REALITY 的口，拿 TCP 拨 hy2 的端口测的根本不是 HY2（v1.4.79 的毛病，
+// v4 探活一直是跳过 QUIC 的，v6 这边没跳过）。
+// panelHasV6 是本轮开始时测好的面板本机 v6 出口（backendPanelIPv6Egress）：
+// 面板自己没 v6 时返回 unchecked、Detail 写明原因，绝不标“不通”——
+// 探活跑在面板自己身上，面板没 v6 就永远握不通（2026-12-06 真机实报：
+// 管理面板域名无 AAAA、全部节点都显示不通，但同样的握手在美国01 上
+// 一次就通，节点的 v6 是好的，探测器自己没 v6）。
 // 节点没上报 IPv6、或没有可探的 v6 入站时返回 nil（前端显示“未检测”）。
 // 开关关掉的节点照样探（状态照常显示，方便决定要不要打开）；不通只
 // 显示，不发 Telegram（TLS 握手失败的告警逻辑不动）。
-func probeBackendIPv6One(n *BackendNode) *tlsProbeIPv6Result {
+func probeBackendIPv6One(n *BackendNode, panelHasV6 bool) *tlsProbeIPv6Result {
 	if n == nil || strings.TrimSpace(n.IPv6) == "" {
 		return nil
+	}
+	// 面板本机没 v6：探不了，记“未检测”并写明原因，别标“不通”。
+	if !panelHasV6 {
+		return &tlsProbeIPv6Result{
+			Status:    "unchecked",
+			Detail:    "面板本机无 IPv6，无法探测",
+			CheckedAt: time.Now().UTC().Format(time.RFC3339),
+		}
 	}
 	reported := net.ParseIP(strings.TrimSpace(n.IPv6))
 	var checks []tlsProbeIPv6Check
@@ -341,38 +387,64 @@ func probeBackendIPv6One(n *BackendNode) *tlsProbeIPv6Result {
 				}
 			}
 		}
-		if c.HasAAAA && c.AddrMatch {
-			target := net.JoinHostPort(strings.TrimSpace(n.IPv6), fmt.Sprintf("%d", in.Port))
-			if err := backendTLSDial(target, domain); err == nil {
-				c.HandshakeOK = true
-			}
-		}
 		switch {
 		case !c.HasAAAA:
 			c.Detail = "域名没有 AAAA 记录"
 		case !c.AddrMatch:
 			c.Detail = "AAAA 解析地址与节点上报的 IPv6 不一致"
-		case !c.HandshakeOK:
-			c.Detail = "IPv6 握手不通"
 		}
 		checks = append(checks, c)
 	}
 	if len(checks) == 0 {
 		return nil
 	}
-	res := &tlsProbeIPv6Result{
+	// 任一域名不过＝不通（点名那条入站）；域名全过才做握手。
+	for _, c := range checks {
+		if c.Detail != "" {
+			return &tlsProbeIPv6Result{
+				Status:    "fail",
+				Detail:    c.Tag + "：" + c.Detail,
+				CheckedAt: time.Now().UTC().Format(time.RFC3339),
+				Checks:    checks,
+			}
+		}
+	}
+	// 握手：节点级可达性，首条 TCP＋TLS 入站；QUIC 入站不参与。
+	// HandshakeOK 是节点级结果（不是某条 QUIC 入站的握手），挂在各条
+	// DNS 检查上只是复用同一个结构；失败时 Detail 点名实际拨的那条入站。
+	var tcpIn *NodeInbound
+	for i := range n.Inbounds {
+		if inboundTLSProbeable(n.Inbounds[i]) {
+			tcpIn = &n.Inbounds[i]
+			break
+		}
+	}
+	if tcpIn == nil {
+		return &tlsProbeIPv6Result{
+			Status:    "unchecked",
+			Detail:    "没有可握手的 TCP 入站",
+			CheckedAt: time.Now().UTC().Format(time.RFC3339),
+			Checks:    checks,
+		}
+	}
+	target := net.JoinHostPort(strings.TrimSpace(n.IPv6), fmt.Sprintf("%d", tcpIn.Port))
+	handshakeOK := backendTLSDial(target, tlsProbeSNI(n, *tcpIn)) == nil
+	for i := range checks {
+		checks[i].HandshakeOK = handshakeOK
+	}
+	if !handshakeOK {
+		return &tlsProbeIPv6Result{
+			Status:    "fail",
+			Detail:    tcpIn.InboundTag + "：IPv6 握手不通",
+			CheckedAt: time.Now().UTC().Format(time.RFC3339),
+			Checks:    checks,
+		}
+	}
+	return &tlsProbeIPv6Result{
 		Status:    "ok",
 		CheckedAt: time.Now().UTC().Format(time.RFC3339),
 		Checks:    checks,
 	}
-	for _, c := range checks {
-		if c.Detail != "" {
-			res.Status = "fail"
-			res.Detail = c.Tag + "：" + c.Detail
-			break
-		}
-	}
-	return res
 }
 
 // probeBackendTLSRound 一轮 TLS 探活：全部后端节点各探一次，存最近一次
@@ -389,9 +461,13 @@ func (s *Server) probeBackendTLSRound() {
 	}
 	s.nodes.mu.Unlock()
 	var results []*tlsProbeNodeResult
+	// 面板本机 v6 出口本轮测一次（backendPanelIPv6Egress，两个目标各
+	// 3 秒超时，最多 6 秒），结果传给各节点的 v6 探活；面板没 v6 时各
+	// 节点 v6 记“未检测（面板本机无 IPv6，无法探测）”，不标“不通”。
+	panelV6 := backendPanelIPv6Egress()
 	for i := range nodes {
 		r := probeBackendTLSOne(&nodes[i])
-		v6 := probeBackendIPv6One(&nodes[i])
+		v6 := probeBackendIPv6One(&nodes[i], panelV6)
 		if r == nil && v6 == nil {
 			continue
 		}
