@@ -3,6 +3,7 @@
 // 四条路，全部挂在一个域名下：
 //   /<SUB_PATH>/* 与 /sub/* -> 面板回源 ORIGIN（订阅拉取）
 //   /m/*                  -> 面板回源 ORIGIN（独立合并订阅拉取，1.4.34 起固定走 /m/，不走自定义 subPath）
+//   /sc/*                 -> 面板回源 ORIGIN（订阅转换生成的订阅链接拉取，1.4.85 起）
 //   /api/v1/public-info    -> 面板回源 ORIGIN（公告）
 //   /client-config.json    -> 上游签名文件 CONFIG_UPSTREAM（可选，没配就回源面板公开的 /client-config.json）
 //
@@ -37,7 +38,7 @@ export default {
     const subPath = (env.SUB_PATH || "sub").replace(/^\/+|\/+$/g, "") || "sub";
 
     let target = null;
-    if (url.pathname.startsWith("/" + subPath + "/") || url.pathname.startsWith("/sub/") || url.pathname.startsWith("/m/")) {
+    if (url.pathname.startsWith("/" + subPath + "/") || url.pathname.startsWith("/sub/") || url.pathname.startsWith("/m/") || url.pathname.startsWith("/sc/")) {
       // 订阅拉取：自定义路径与默认 /sub/ 都转发，路径里的令牌与查询参数原样带上。
       // 自定义路径是反特征（面板 1.3.20，订阅路径可改）；/sub/ 是兜底——
       // 2026-11-23 真机教训：新版 Worker 只写了 /sub/，面板订阅路径是自定义的

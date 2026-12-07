@@ -203,6 +203,20 @@ th{color:var(--muted); font-size:13px; background:var(--surface-muted)}
 tr:last-child td{border-bottom:0}
 td .btn{margin:2px}
 
+/* ---- v1.4.86：审计表列宽全视口生效 ---- */
+/* 原来这组规则写在 max-width:640px 手机档里（1.4.71），桌面端不满足媒体条件、
+   规则不参与层叠；结果列的长详情（上百字的 URL 与中文）把表撑满后自动布局按
+   比例挤其它列，操作列只剩 33px、内容区 9px，一个汉字都放不下、逐字竖排，
+   时间列也折成两行。移到外面后全视口生效，表在 .table-wrap 里横向滚动，不裁切。
+   操作列 114px：最长操作名 6 个字（“网关定时自检”“远程面板离线”），15px 字号
+   6×15＝90px，加左右各 12px 内边距＝114px；再加 nowrap 兜底。
+   时间列 136px：“2026/12/7 21:26”共 15 字约 106px，加内边距 24px＝130px，
+   取 136px 留余量；nowrap 保证不断行。结果列沿用 150px。 */
+#audit-list .table-wrap th{white-space:nowrap}
+#audit-list .table-wrap td:nth-child(1){white-space:nowrap; min-width:136px}
+#audit-list .table-wrap td:nth-child(3){white-space:nowrap; min-width:114px}
+#audit-list .table-wrap td:nth-child(5){min-width:150px}
+
 /* ---- 分页条 ---- */
 .pager{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
 .pager-info{color:var(--muted); font-size:14px; margin-right:auto}
@@ -810,15 +824,13 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
      选中项滚进视野（app.js v1.4.71）。 */
   .settings-tab, .central-tab, .rb-tab, .add-tab, .service-tab, .fw-tab, .sub-tab, .links-tab, .nodes-tab, .certs-tab, .manage-tab, .traffic-tab{padding:10px 6px; font-size:13px}
   .settings-tabs, .central-tabs, .rb-tabs, .add-tabs, .service-tabs, .fw-tabs, .sub-tabs, .links-tabs, .nodes-tabs, .certs-tabs, .manage-tabs, .traffic-tabs{padding:10px 0 0}
-  /* 档位／分组／审计表：表头 nowrap——CJK 表头被压成一字一行竖排的根因是表被挤到
+  /* 档位／分组表：表头 nowrap——CJK 表头被压成一字一行竖排的根因是表被挤到
      min-width 以下；表头不换行后表按内容宽横滑（订阅用户／合并订阅／公告表
      1.4.63 起已有同款规则）。档位表放宽到 800px（流量上限“200 GB（按月，每月 1 号）”
-     在 538px 表里折成 6 行、行高 191px）；审计表的结果列给 150px（详情 <span class="small">
-     被挤进 56px 列、折成 15 行，行高 407px）。 */
-  #sub-plan-list .table-wrap th, #sub-group-list .table-wrap th, #audit-list .table-wrap th{white-space:nowrap}
+     在 538px 表里折成 6 行、行高 191px）。审计表那组规则 1.4.86 起移到媒体查询
+     外面全视口生效（桌面端原来不生效，操作列被压成竖排），这里不再重复。 */
+  #sub-plan-list .table-wrap th, #sub-group-list .table-wrap th{white-space:nowrap}
   #sub-plan-list .table-wrap table{min-width:800px}
-  #audit-list .table-wrap td:nth-child(5){min-width:150px}
-  #audit-list .table-wrap td:nth-child(3){min-width:76px}
   /* 订阅用户表：手机上取消首／末列固定定位（固定列盖住滚动中的列、到期单元格被
      白底盖掉一半），整表随卡片横滑。 */
   .user-table-wrap th:first-child, .user-table-wrap td:first-child, .user-table-wrap th:last-child, .user-table-wrap td:last-child{position:static}

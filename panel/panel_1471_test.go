@@ -10,14 +10,14 @@ import (
 
 // TestVersion1471 版本号与 VERSION 文件都是 1.4.71。
 func TestVersion1471(t *testing.T) {
-	if Version != "1.4.85" {
+	if Version != "1.4.86" {
 		t.Fatalf("Version 应为 1.4.71，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.85" {
+	if strings.TrimSpace(string(vb)) != "1.4.86" {
 		t.Fatalf("VERSION 文件应为 1.4.71，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,7 +53,7 @@ func TestTutorialVersion1471(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.85** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.86** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.71")
 	}
 }
@@ -133,6 +133,8 @@ func desktopCSS1471(t *testing.T) string {
 // TestMobileCSSInMediaQuery1471 全部手机版修复都在 ≤640px 媒体查询里：
 // 顶栏藏 IP、抽屉／顶栏不透明、fixed 背景改 scroll、选项卡收 padding／字号、
 // stats-table 横滑、合并订阅表放宽、备份行换行、证书搜索框占满行。
+// 例外（1.4.86）：审计表那组列宽规则移出手机档、全视口生效（桌面端原来不生效，
+// 操作列被压成竖排），不再断言它们在媒体查询块里，见 TestAuditTableCss1486。
 func TestMobileCSSInMediaQuery1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
@@ -143,8 +145,6 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 		"padding:10px 6px; font-size:13px}",
 		".settings-tabs, .central-tabs, .rb-tabs, .add-tabs, .service-tabs, .fw-tabs, .sub-tabs, .links-tabs, .nodes-tabs, .certs-tabs, .manage-tabs, .traffic-tabs{padding:10px 0 0}",
 		"#sub-plan-list .table-wrap table{min-width:800px}",
-		"#audit-list .table-wrap td:nth-child(5){min-width:150px}",
-		"#audit-list .table-wrap td:nth-child(3){min-width:76px}",
 		".stats-table-wrap{overflow-x:auto}",
 		"table.stats-table{min-width:560px}",
 		".indmerged-table-wrap table{min-width:1080px}",
@@ -246,11 +246,12 @@ func TestMobileBackupWrap1471(t *testing.T) {
 	}
 }
 
-// TestMobileTableHeaders1471 手机上档位／分组／审计三张表表头不换行
-// （不被压成一字一行竖排）。
+// TestMobileTableHeaders1471 手机上档位／分组两张表表头不换行
+// （不被压成一字一行竖排）。审计表表头 1.4.86 起移到媒体查询外面全视口生效，
+// 不再断言它在手机档里，见 TestAuditTableCss1486。
 func TestMobileTableHeaders1471(t *testing.T) {
 	m := mobileCSS1471(t)
-	want := "#sub-plan-list .table-wrap th, #sub-group-list .table-wrap th, #audit-list .table-wrap th{white-space:nowrap}"
+	want := "#sub-plan-list .table-wrap th, #sub-group-list .table-wrap th{white-space:nowrap}"
 	if !strings.Contains(m, want) {
 		t.Fatalf("style.css 的 v1.4.71 媒体查询块里应有：%s", want)
 	}

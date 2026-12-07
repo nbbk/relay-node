@@ -1309,7 +1309,7 @@
           </div>
               <div class="card">
             <h2>订阅网关 <button type="button" class="info-btn" data-info="h187" aria-label="查看说明">!</button></h2>
-            <p class="muted" hidden>订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。</p>
+            <p class="muted" hidden>订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/、/sc/ 四条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。</p>
             <p class="small">当前订阅对外域名：<b class="mono" id="gateway-domain-now">未配置</b></p>
             <div class="btn-row" role="group" aria-label="部署方式">
               <button class="btn secondary sm" type="button" data-gateway-type="worker">Worker</button>
@@ -1544,7 +1544,7 @@
             <p><b>订阅网关是干什么的：</b>订阅链接直接由面板出时，客户端看到的是面板真实地址；套一层 Cloudflare Worker 反代后，客户端只看到 Worker 自己的域名，面板真实地址只出现在 Worker 代码里（你的 Cloudflare 账号内可见）。</p>
             <p><b>准备什么：</b>一个 Cloudflare 账号，面板地址与订阅对外域名。没有 Cloudflare 账号时先去 <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">注册 Cloudflare 账号</a>。</p>
             <p><b>部署，一步一步：</b>①订阅页 → 订阅设置子选项卡 → “订阅网关”卡；②点部署方式（Worker／Caddy 一键容器／脚本直装），生成的代码在弹窗里显示，弹窗里带复制按钮，长代码在弹窗内滚动，关掉回原页面、表单值保留；③Worker 这档：去 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare 控制台</a>（登录后左侧 Workers &amp; Pages）新建 Worker，粘贴代码，点部署；④可选在触发器里绑一个自定义域名；⑤回面板订阅设置里填“订阅对外域名”（填 Worker 的域名或绑的自定义域名，只填域名、可带端口，不用写 https://，不用写路径），点保存，面板里所有订阅链接都改成这个域名。面板只生成代码，不替你部署 Worker。</p>
-            <p><b>Worker 只代理什么：</b>Worker 只代理订阅请求（默认 /sub/，面板版本 1.3.20 起订阅路径可自定义，改了之后 Worker 代码跟着新路径走；独立合并订阅固定走 /m/，1.4.56 起生成代码自带这条路由），原样转发查询参数与 User-Agent，状态码、响应头、响应体原样返回；其他路径一律 404，不把面板其他接口暴露出去。</p>
+            <p><b>Worker 只代理什么：</b>Worker 只代理订阅请求（默认 /sub/，面板版本 1.3.20 起订阅路径可自定义，改了之后 Worker 代码跟着新路径走；独立合并订阅固定走 /m/，1.4.56 起生成代码自带这条路由；订阅转换生成的订阅链接固定走 /sc/，1.4.86 起生成代码自带这条路由），原样转发查询参数与 User-Agent，状态码、响应头、响应体原样返回；其他路径一律 404，不把面板其他接口暴露出去。</p>
             <p><b>看到什么算好：</b>点弹窗里的“检测网关”，三条检查逐条通过；拿 Worker 域名的订阅链接在客户端里导入，节点能拉下来；面板上的最近检查状态行显示通过时间。</p>
             <h3>进阶</h3>
             <p><b>回源地址（ORIGIN）两个硬要求：</b>①必须是域名、不能是 IP——Worker 的 fetch() 不能直接用 IP 回源，会报 Cloudflare error 1003；明确填了 IP 时面板直接拒绝（400，提示先建个域名指过去），留空默认用当前面板地址时不拦，但返回里带 warning 提示。②与面板访问协议一致：面板是 http 就填 http://域名:端口，开了 HTTPS 就填 https://域名:端口。订阅对外域名是客户端看到的地址，回源域名是 Worker 回源找面板的地址，两个不要搞混。</p>
