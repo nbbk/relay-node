@@ -187,8 +187,10 @@ func (n *nodeTrafficSeenStore) checkAndRecord(nodeID, windowStart, windowEnd int
 // agent 的 addAgentDelta 共用同一张 user_traffic.json）：只累加到
 // 总量／本期／当日，不翻周期——周期翻转只由 rollUserPeriods 做（它
 // 清本期、PeriodID+1、清提醒标志），上报端不带 period_id，就不该
-// 在这里碰周期号。负增量调用方先拦住，不要直接调。
-func (t *userTrafficStore) addBackendDelta(key string, up, down int64) {
+// 在这里碰周期号。nodeID/tag 是这条增量走的入站（tag 为空时不记分桶，
+// 只记 rec）；非空时同步累加（用户，入站）本期分桶（v1.4.84 本期补全，
+// 增量与 rec 同口径、已乘倍率）。负增量调用方先拦住，不要直接调。
+func (t *userTrafficStore) addBackendDelta(key string, nodeID int64, tag string, up, down int64) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	rec, ok := t.data[key]
@@ -201,6 +203,11 @@ func (t *userTrafficStore) addBackendDelta(key string, up, down int64) {
 	}
 	dayKey := time.Now().Format("2006-01-02")
 	if rec.DayKey != dayKey {
+		// v1.4.84：日子翻页，把完结的那天推进每日历史（今日仍在 rec 里，
+		// 看板 7 天口径用它＋历史日子拼；零流量日子不推进，缺的日子按 0 算）。
+		if rec.DayKey != "" && t.daily != nil && (rec.DayUp != 0 || rec.DayDown != 0) {
+			t.daily.pushUserDay(key, rec.DayKey, rec.DayUp, rec.DayDown)
+		}
 		rec.DayKey = dayKey
 		rec.DayUp, rec.DayDown = 0, 0
 	}
@@ -210,6 +217,11 @@ func (t *userTrafficStore) addBackendDelta(key string, up, down int64) {
 	rec.DownPeriod += down
 	rec.DayUp += up
 	rec.DayDown += down
+	// v1.4.84 本期补全：同步累加（用户，入站）本期分桶（与 rec 同口径、
+	// 已乘倍率；翻周期由 rollUserPeriods 清桶，这里只按当前 PeriodID 记）。
+	if tag != "" && t.daily != nil {
+		t.daily.addUserPeriod(key, inboundDailyKey(nodeID, tag), rec.PeriodID, up, down)
+	}
 	t.saveLocked()
 }
 
@@ -388,7 +400,7 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 				up = int64(math.Round(float64(up) * m))
 				down = int64(math.Round(float64(down) * m))
 			}
-			s.userTraffic.addBackendDelta(key, up, down)
+			s.userTraffic.addBackendDelta(key, nodeID, e.InboundTag, up, down)
 			acceptedUsers++
 		}
 	}
@@ -411,6 +423,9 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 				}
 				cur := node.InboundTraffic[tag]
 				node.InboundTraffic[tag] = [2]int64{cur[0] + e.Up, cur[1] + e.Down}
+				// v1.4.84：看板入站列——今日桶＋历史日子（原始字节，不乘倍率，
+				// 与 InboundTraffic 同口径）。
+				s.trafficDaily.addInbound(nodeID, tag, e.Up, e.Down, time.Now())
 			}
 		}
 		if req.Health != nil {

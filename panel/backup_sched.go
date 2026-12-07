@@ -700,6 +700,14 @@ func (s *Server) exportData() map[string]any {
 			out["node_traffic_seen"] = seen
 		}
 	}
+	// v1.4.84：每日流量历史（看板 7 天口径的唯一来源；老备份没有这一项
+	// 时恢复后 7 天视图从恢复日起重攒，头 7 天不完整，由页面说明）。
+	if b, err := os.ReadFile(filepath.Join(s.env.PanelHome, "traffic_daily.json")); err == nil {
+		var daily any
+		if json.Unmarshal(b, &daily) == nil {
+			out["traffic_daily"] = daily
+		}
+	}
 	if b, err := os.ReadFile(s.nodesFilePath()); err == nil {
 		out["nodes_txt"] = string(b)
 	}
@@ -776,6 +784,8 @@ type importPayload struct {
 	NodePushSeen     json.RawMessage `json:"node_push_seen"`
 	// 流量窗口去重表（v1.4.70，审计缺口 8）：与 node_push_seen 同款口径。
 	NodeTrafficSeen json.RawMessage `json:"node_traffic_seen"`
+	// 每日流量历史（v1.4.84）：老备份没有这一项时不动。
+	TrafficDaily json.RawMessage `json:"traffic_daily"`
 	// 集中用户（v1.4.70，审计缺口 9）：老备份没有这一项时不动。
 	CentralUsers map[string][]nodeUser `json:"central_users"`
 	// 后端节点库原文（v1.4.46）：nodes.json 整体恢复；老备份没有这一项
@@ -1010,6 +1020,22 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 				s.nodeTrafficSeen.mu.Lock()
 				s.nodeTrafficSeen.load()
 				s.nodeTrafficSeen.mu.Unlock()
+			}
+		}
+	}
+	// 每日流量历史（v1.4.84）：整体写回并重载；老备份没有这一项时不动。
+	// RelayLast 基线清掉（与 user_traffic.json 的 LastCounters 同款口径：
+	// 恢复后计数器可能已重建，旧基线会让第一轮采样少计；清掉后首轮按 0
+	// 起算，最多一轮的量按建链以来全算，与 addDeltaScaled 同款）。
+	if len(p.TrafficDaily) > 0 {
+		var daily trafficDailyData
+		if json.Unmarshal(p.TrafficDaily, &daily) == nil {
+			daily.RelayLast = map[string][2]int64{}
+			if b, err := json.MarshalIndent(daily, "", "  "); err == nil {
+				_ = writeFileAtomic(filepath.Join(s.env.PanelHome, "traffic_daily.json"), b, 0o600)
+				s.trafficDaily.mu.Lock()
+				s.trafficDaily.load()
+				s.trafficDaily.mu.Unlock()
 			}
 		}
 	}

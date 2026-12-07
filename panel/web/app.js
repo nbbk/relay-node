@@ -242,6 +242,10 @@ const PAGES = [
   { id: 'central', title: '集中管理', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><circle cx="12" cy="12" r="2.5"/><circle cx="5.5" cy="5.5" r="1.8"/><circle cx="18.5" cy="5.5" r="1.8"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="18.5" cy="18.5" r="1.8"/><path d="M10.2 10.2L6.8 6.8M13.8 10.2l3.4-3.4M10.2 13.8l-3.4 3.4M13.8 13.8l3.4 3.4"/></svg>' },
   { id: 'tutorial', title: '教程', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H12v18H6.5A2.5 2.5 0 0 0 4 22.5V4.5z" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H12v18H6.5A2.5 2.5 0 0 0 4 22.5V4.5z"/><path d="M20 4.5A2.5 2.5 0 0 0 17.5 2H12v18h5.5a2.5 2.5 0 0 1 2.5 2.5V4.5z"/><path d="M12 2v18"/></svg>' },
 ];
+// v1.4.84：管理面板流量看板页（只在管理面板出现，完整面板仍用老的
+// 流量页）。图标复用流量页的同一支 SVG（不另写一份，1443 测试数
+// icon 仍为 13 个）。
+PAGES.push({ id: 'trafficdash', title: '流量', icon: PAGES.find((p) => p.id === 'traffic').icon, managerOnly: true });
 let currentPage = 'overview';
 let landingsCache = [];
 let statusCache = null;
@@ -250,9 +254,9 @@ let logsTimer = null;
 // 管理面板模式（v1.2.8）：true = 这台面板只做集中管理；本地页全部隐藏，
 // 只留集中管理、订阅、节点与设置；由 /api/v1/me 下发，设置页可切换（切完整页刷新）。
 let managerOnly = false;
-const MANAGER_PAGES = ['central', 'subscription', 'nodes', 'tutorial', 'settings'];
+const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'tutorial', 'settings'];
 function visiblePages() {
-  if (!managerOnly) return PAGES;
+  if (!managerOnly) return PAGES.filter((p) => !p.managerOnly);
   // 管理面板模式：按 MANAGER_PAGES 的顺序排（集中管理在前，设置在后），
   // 不能直接 filter PAGES——PAGES 里设置排在集中管理前面，导航会先显示设置。
   return MANAGER_PAGES.map((id) => PAGES.find((p) => p.id === id)).filter(Boolean);
@@ -328,8 +332,8 @@ function initDrawer() {
 function goto(page) {
   if (page === 'users') page = 'subscription'; // v1.4.33：旧 #users 书签/入口统一跳订阅工作区
   closeDrawer(); // 手机上选了页面就收起抽屉；桌面端是空操作
-  // 管理面板模式下本地页不存在：直接跳到集中管理
-  if (managerOnly && !MANAGER_PAGES.includes(page)) page = 'central';
+  // 管理面板模式下本地页不存在：直接跳到流量看板
+  if (managerOnly && !MANAGER_PAGES.includes(page)) page = 'trafficdash';
   currentPage = page;
   $$('.page').forEach((s) => s.classList.toggle('active', s.id === 'page-' + page));
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
@@ -352,6 +356,7 @@ function loadPage(page) {
   else if (page === 'subscription' || page === 'users') return loadSubscriptionPage();
   else if (page === 'firewall') return loadFirewall();
   else if (page === 'traffic') return loadTrafficPage();
+  else if (page === 'trafficdash') return loadTrafficDash();
   else if (page === 'central') return loadCentral();
   else if (page === 'tutorial') return loadTutorialPage();
   return Promise.resolve();
@@ -426,7 +431,8 @@ async function checkMe() {
     buildNav(); // 模式定了才建导航：管理面板只显示集中管理与设置
     showApp();
     const hash = (location.hash || '').replace('#', '');
-    goto(visiblePages().some((p) => p.id === hash) ? hash : (managerOnly ? 'central' : 'overview'));
+    // v1.4.84：管理面板默认打开流量看板页（完整面板仍默认总览）。
+    goto(visiblePages().some((p) => p.id === hash) ? hash : (managerOnly ? 'trafficdash' : 'overview'));
     return true;
   } catch (e) {
     showLogin();
@@ -3246,6 +3252,13 @@ const INFO_NOTES = {
   "h186": {"title": "备份", "body": "每次备份都先存本机；开启的目的地（R2/七牛云/更新服务器）开了才另外加密传一份，没开就不传。备份内容包括落地、设置、订阅用户、流量库；设了异地备份口令后，备份还含订阅令牌与一个加密的迁移信封（登录密码、TOTP、令牌密钥等），换机恢复后旧链接继续可用；没设口令的备份换机要逐个轮换令牌。保留份数到了就删最旧的，不会把盘写满。", "tut": "backup"},
   "h187": {"title": "订阅网关", "body": "订阅、公告、远程配置三条路挂在一个域名下（订阅含自定义路径、/sub/、/m/ 三条路径）。选一种部署方式，面板按当前值生成代码，复制后部署；部署完点“检测网关”，看三条路通不通。", "tut": "gateway"},
   "h188": {"title": "IPv6 开关", "body": "这台节点有没有 IPv6 走订阅。默认开：有 IPv6 的节点订阅里会多一条 -v6 链接；关掉后只出 v4 链接，-v6 链接不再出。只影响订阅拼链接，入站本身照样双栈监听，agent 不用动，改完下次拉订阅生效。没 IPv6 的机器开关点不动。行旁的状态每 15 分钟探一次：通＝域名有 AAAA 记录、解析地址与节点上报的一致、握手也通；不通会写明是哪项不过；未检测＝还没探到。", "tut": "nodes"},
+  "h189": {"title": "今日", "body": "今天 0 点到现在的用量。今日的数在面板里按天存一桶，每天 0 点滚到昨天，每天早上第一眼看到的数就是从 0 点开始算的。", "tut": null},
+  "h190": {"title": "近7天", "body": "最近 7 天的用量（含今天）。7 天数据是从这版看板上线那天开始攒的，刚上线头 7 天不完整——比如上线第 3 天，近 7 天只有 3 天的数据，第 8 天起才完整。", "tut": null},
+  "h191": {"title": "本期", "body": "本期是每个订阅用户当前重置周期内的用量，不是统一的自然月。每个用户的重置周期按他自己的重置模式算：自然月是每月 1 号起、跟随生成日是按他的生成日、自定义是按他设的每月几号。不同用户的本期起止不一样，汇总的本期就是各用户本期的加总。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和，从这版上线起开始攒，刚升级后从 0 攒起、会小于真实值。", "tut": null},
+  "h192": {"title": "累计", "body": "从用户开通到现在全部时间的总用量。周期翻转只清本期，累计一直保留，永远不归零。", "tut": null},
+  "h193": {"title": "近 7 天趋势", "body": "这张图始终画近 7 天，不随上面的范围开关变。蓝线是上行、青线是下行；点排行里任意一行，图就切到那一行（只看这个用户／节点／入站）；点“回到全部流量”回到全网。", "tut": null},
+  "h194": {"title": "排行说明", "body": "默认按所选范围的用量从多到少排，最多的在最前。切范围开关会重新排：比如切到“今日”，排的就是今天用得最多的。", "tut": null},
+  "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。美国-洛杉矶9929 中转显示\"—\"，是因为它没有中转路由、没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
@@ -6469,6 +6482,235 @@ function trafficSummaryHtml(sum, landingIndex) {
   if (l && l.disabled && l.disabled_reason) h += '<div class="error-box">当前已停用，原因：' + esc(disabledReasonText(l.disabled_reason)) + '。' + (l.disabled_reason.indexOf('traffic') >= 0 ? '请续量；' : '') + (l.disabled_reason.indexOf('expired') >= 0 ? '请续期；' : '') + '两者都到了就两个都要续。</div>';
   else if (l && l.expiry) { const d = daysLeftText(l.expiry); h += '<div class="info-box">到期：' + esc(d.text) + (l.expiry ? '（' + esc(fmtDate(l.expiry)) + '）' : '') + '。到期与流量是“或”的关系，哪个先到节点就停用。</div>'; }
   return h;
+}
+/* ---------- 流量看板（v1.4.84，管理面板） ---------- */
+// 范围开关管整页：四张卡的高亮、三张排行的排序与数值都跟着切换；
+// 趋势图始终画近 7 天，不随范围开关变（h193）。
+let dashData = null;
+let dashRange = 'week'; // today | week | period | total（默认近7天，样图同款）
+let dashChartTarget = { kind: 'all', key: '', label: '全部流量' };
+let dashUserPage = 1, dashNodePage = 1, dashInboundPage = 1;
+
+async function loadTrafficDash() {
+  const wrap = $('#trafficdash-body');
+  if (!wrap) return;
+  try {
+    dashData = await api('/api/v1/traffic/dashboard');
+    // 目标行没了（比如用户删了）就回全部流量。
+    if (dashChartTarget.kind !== 'all' && !dashFindTargetRow(dashChartTarget)) {
+      dashChartTarget = { kind: 'all', key: '', label: '全部流量' };
+    }
+    renderTrafficDash();
+  } catch (e) {
+    wrap.innerHTML = '<div class="error-box">流量看板加载失败：' + esc(e.message || String(e)) + '</div>';
+  }
+}
+
+function dashFindTargetRow(t) {
+  if (!dashData) return null;
+  if (t.kind === 'user') return (dashData.users || []).find((r) => r.key === t.key) || null;
+  if (t.kind === 'node') return (dashData.nodes || []).find((r) => String(r.id) === String(t.key)) || null;
+  if (t.kind === 'inbound') return (dashData.inbounds || []).find((r) => (r.node_id + ':' + r.tag) === t.key) || null;
+  return null;
+}
+
+// 排行值：所选范围的上下行合计；本期档节点／入站按本期分桶（各用户
+// 本期用量之和）排。
+function dashRangeVal(r, range, kind) {
+  if (kind === 'node') {
+    if (range === 'today') return r.direct_today + r.relay_today;
+    if (range === 'week') return r.direct_week + r.relay_week;
+    if (range === 'period') return (r.direct_period || 0) + (r.relay_period || 0);
+    return r.direct_total + r.relay_total;
+  }
+  if (kind === 'inbound') {
+    if (range === 'today') return r.up_today + r.down_today;
+    if (range === 'week') return r.up_week + r.down_week;
+    if (range === 'period') return (r.up_period || 0) + (r.down_period || 0);
+    return r.up_total + r.down_total;
+  }
+  if (range === 'today') return r.up_today + r.down_today;
+  if (range === 'week') return r.up_week + r.down_week;
+  if (range === 'period') return (r.up_period || 0) + (r.down_period || 0);
+  return r.up_total + r.down_total;
+}
+function dashSortRows(rows, range, kind) {
+  return rows.slice().sort((a, b) => {
+    const d = dashRangeVal(b, range, kind) - dashRangeVal(a, range, kind);
+    if (d !== 0) return d;
+    return String(a.name || a.tag || '').localeCompare(String(b.name || b.tag || ''), 'zh');
+  });
+}
+
+// 看板汇总卡（一点就切范围；infoBtn 按调用处写字面量，见 renderTrafficDash）。
+function dashCardHtml(k, label, infoBtn, v, range) {
+  const up = v ? v.up || 0 : 0, down = v ? v.down || 0 : 0;
+  return '<div class="card dash-card' + (range === k ? ' sel' : '') + '" role="button" tabindex="0" data-dash-range="' + k + '" aria-pressed="' + (range === k) + '">' +
+    '<div class="stat-label">' + esc(label) + ' ' + infoBtn + '</div>' +
+    '<div class="stat-num" style="font-size:22px">' + esc(fmtBytes(up + down)) + '</div>' +
+    '<div class="small">上行 ' + esc(fmtBytes(up)) + ' · 下行 ' + esc(fmtBytes(down)) + '</div></div>';
+}
+function renderTrafficDash() {
+  const wrap = $('#trafficdash-body');
+  if (!wrap || !dashData) return;
+  const d = dashData;
+  const st = d.status || {};
+  // ---------- 状态条 ----------
+  let statusHtml = '<div class="info-box">节点在线 ' + (st.nodes_online || 0) + '/' + (st.nodes_total || 0) +
+    ' · 远程面板在线 ' + (st.remotes_online || 0) + '/' + (st.remotes_total || 0);
+  if (st.update_available) {
+    statusHtml += ' · 发现新版本 v' + esc(String(st.latest_version || '')) +
+      ' <button type="button" class="btn sm" data-dash-goto-settings>去设置页检查更新</button>';
+  }
+  statusHtml += '</div>';
+  // ---------- 范围开关 ----------
+  const ranges = [['today', '今日'], ['week', '近7天'], ['period', '本期'], ['total', '累计']];
+  let rangeHtml = '<div class="traffic-tabs" role="tablist" aria-label="时间范围">' +
+    ranges.map(([k, label]) => '<button type="button" class="traffic-tab" role="tab" aria-selected="' + (dashRange === k) + '" data-dash-range="' + k + '">' + label + '</button>').join('') +
+    '</div>';
+  // ---------- 四张卡 ----------
+  // “!”按钮按卡片逐个写字面量（1478 测试按字面量数按钮、按字面量
+  // data-info 覆盖 INFO_NOTES；循环里拼变量会被静态计数漏掉）。
+  const c = d.cards || {};
+  let cardsHtml = '<div class="grid cols-4" style="margin-top:12px">' +
+    dashCardHtml('today', '今日', '<button type="button" class="info-btn" data-info="h189" aria-label="查看说明">!</button>', c.today, dashRange) +
+    dashCardHtml('week', '近7天', '<button type="button" class="info-btn" data-info="h190" aria-label="查看说明">!</button>', c.week, dashRange) +
+    dashCardHtml('period', '本期', '<button type="button" class="info-btn" data-info="h191" aria-label="查看说明">!</button>', c.period, dashRange) +
+    dashCardHtml('total', '累计', '<button type="button" class="info-btn" data-info="h192" aria-label="查看说明">!</button>', c.total, dashRange) +
+    '</div>';
+  // ---------- 趋势图 ----------
+  const tRow = dashFindTargetRow(dashChartTarget);
+  let dates = (d.trend && d.trend.dates) || [], ups = (d.trend && d.trend.up) || [], downs = (d.trend && d.trend.down) || [];
+  if (tRow) { ups = tRow.daily_up || ups; downs = tRow.daily_down || downs; }
+  const sumUp = ups.reduce((a, b) => a + b, 0), sumDown = downs.reduce((a, b) => a + b, 0);
+  let chartHtml = '<div class="card" style="margin-top:12px"><div class="card-title">近 7 天趋势 · ' + esc(dashChartTarget.label) +
+    ' <button type="button" class="info-btn" data-info="h193" aria-label="查看说明">!</button>' +
+    (dashChartTarget.kind !== 'all' ? ' <button type="button" class="btn sm" data-dash-back-all>回到全部流量</button>' : '') + '</div>' +
+    '<div class="small" style="margin-bottom:8px"><span style="color:#2B7FFF">— 上行</span>　<span style="color:#14b8a6">— 下行</span>　近 7 天合计 ' + esc(fmtBytes(sumUp + sumDown)) + '（上行 ' + esc(fmtBytes(sumUp)) + ' · 下行 ' + esc(fmtBytes(sumDown)) + '）</div>' +
+    dashChartSVG(dates, ups, downs) + '</div>';
+  // ---------- 三张排行 ----------
+  const users = dashSortRows(d.users || [], dashRange, 'user');
+  const nodes = dashSortRows(d.nodes || [], dashRange, 'node');
+  const inbounds = dashSortRows(d.inbounds || [], dashRange, 'inbound');
+  let h = statusHtml + rangeHtml + cardsHtml + chartHtml;
+  h += '<div class="card" style="margin-top:12px"><div class="card-title">按用户 <button type="button" class="info-btn" data-info="h194" aria-label="查看说明">!</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>#</th><th>用户</th><th>档位</th><th>上行</th><th>下行</th><th>合计</th><th class="dash-share">占比</th></tr></thead><tbody>';
+  const uPage = paginate(users, dashUserPage, subTreeStoredPageSize());
+  dashUserPage = uPage.cur;
+  const uTotal = users.reduce((a, r) => a + dashRangeVal(r, dashRange, 'user'), 0);
+  uPage.slice.forEach((r, i) => {
+    const idx = (uPage.cur - 1) * uPage.per + i + 1;
+    const val = dashRangeVal(r, dashRange, 'user');
+    const pct = uTotal > 0 ? (100 * val / uTotal) : 0;
+    let up, down;
+    if (dashRange === 'today') { up = r.up_today; down = r.down_today; }
+    else if (dashRange === 'week') { up = r.up_week; down = r.down_week; }
+    else if (dashRange === 'period') { up = r.up_period; down = r.down_period; }
+    else { up = r.up_total; down = r.down_total; }
+    h += '<tr class="dash-row' + (dashChartTarget.kind === 'user' && dashChartTarget.key === r.key ? ' sel' : '') + '" data-dash-target="user:' + esc(r.key) + '" style="cursor:pointer"><td>' + idx + '</td><td>' + esc(r.name || r.key) +
+      (r.key.indexOf('ims:') === 0 ? ' <span class="small">合并订阅</span>' : '') + '</td><td>' + esc(r.plan || '—') + '</td>' +
+      '<td>' + esc(fmtBytes(up || 0)) + '</td><td>' + esc(fmtBytes(down || 0)) + '</td><td>' + esc(fmtBytes(val)) + '</td>' +
+      '<td class="dash-share"><div class="bar" style="display:inline-block;vertical-align:middle;width:80px;height:8px;margin:0"><i style="width:' + Math.min(100, pct).toFixed(1) + '%;background:var(--accent)"></i></div> ' + pct.toFixed(1) + '%</td></tr>';
+  });
+  h += '</tbody></table></div>' + pagerHtml(uPage.total, uPage.cur, uPage.totalPages, 'dashuser', { size: subTreeStoredPageSize() }) + '</div>';
+  h += '<div class="card" style="margin-top:12px"><div class="card-title">按节点 <button type="button" class="info-btn" data-info="h195" aria-label="查看说明">!</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>#</th><th>节点</th><th>直连</th><th>中转</th><th>合计</th></tr></thead><tbody>';
+  const nPage = paginate(nodes, dashNodePage, subTreeStoredPageSize());
+  dashNodePage = nPage.cur;
+  nPage.slice.forEach((r, i) => {
+    const idx = (nPage.cur - 1) * nPage.per + i + 1;
+    const val = dashRangeVal(r, dashRange, 'node');
+    let direct, relay;
+    if (dashRange === 'today') { direct = r.direct_today; relay = r.relay_today; }
+    else if (dashRange === 'week') { direct = r.direct_week; relay = r.relay_week; }
+    else if (dashRange === 'period') { direct = r.direct_period; relay = r.relay_period; }
+    else { direct = r.direct_total; relay = r.relay_total; }
+    const relayText = (r.has_relay && r.relay_known) ? fmtBytes(relay || 0) : '—';
+    h += '<tr class="dash-row' + (dashChartTarget.kind === 'node' && String(dashChartTarget.key) === String(r.id) ? ' sel' : '') + '" data-dash-target="node:' + esc(String(r.id)) + '" style="cursor:pointer"><td>' + idx + '</td><td>' + esc(r.name || '') + '<div class="small">' + esc(r.sub || '') + '</div></td>' +
+      '<td>' + esc(fmtBytes(direct || 0)) + '</td><td>' + esc(relayText) + '</td><td>' + esc(fmtBytes(val)) + '</td></tr>';
+  });
+  h += '</tbody></table></div>' + pagerHtml(nPage.total, nPage.cur, nPage.totalPages, 'dashnode', { size: subTreeStoredPageSize() }) + '</div>';
+  h += '<div class="card" style="margin-top:12px"><div class="card-title">按入站 <button type="button" class="info-btn" data-info="h194" aria-label="查看说明">!</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>#</th><th>入站</th><th>所属节点</th><th>上行</th><th>下行</th><th>合计</th></tr></thead><tbody>';
+  const bPage = paginate(inbounds, dashInboundPage, subTreeStoredPageSize());
+  dashInboundPage = bPage.cur;
+  bPage.slice.forEach((r, i) => {
+    const idx = (bPage.cur - 1) * bPage.per + i + 1;
+    const val = dashRangeVal(r, dashRange, 'inbound');
+    let up, down;
+    if (dashRange === 'today') { up = r.up_today; down = r.down_today; }
+    else if (dashRange === 'week') { up = r.up_week; down = r.down_week; }
+    else if (dashRange === 'period') { up = r.up_period; down = r.down_period; }
+    else { up = r.up_total; down = r.down_total; }
+    h += '<tr class="dash-row' + (dashChartTarget.kind === 'inbound' && dashChartTarget.key === (r.node_id + ':' + r.tag) ? ' sel' : '') + '" data-dash-target="inbound:' + esc(r.node_id + ':' + r.tag) + '" style="cursor:pointer"><td>' + idx + '</td><td>' + esc(r.tag) + '<div class="small">' + esc(r.proto || '') + (r.detail ? ' · ' + esc(r.detail) : '') + '</div></td><td>' + esc(r.node_name || '') + '</td>' +
+      '<td>' + esc(fmtBytes(up || 0)) + '</td><td>' + esc(fmtBytes(down || 0)) + '</td><td>' + esc(fmtBytes(val)) + '</td></tr>';
+  });
+  h += '</tbody></table></div>' + pagerHtml(bPage.total, bPage.cur, bPage.totalPages, 'dashinbound', { size: subTreeStoredPageSize() }) + '</div>';
+  h += '<p class="small" style="margin-top:12px">7 天数据自 ' + esc(d.history_started || d.today || '') + ' 起记录，未满 7 天时不完整；“今日”与“近7天”在上线初期会小于真实用量；节点与入站的本期自本版上线起开始攒，刚升级后会小于真实值；用户表的本期与累计不受影响。</p>';
+  wrap.innerHTML = h;
+  // ---------- 接线 ----------
+  // 注意：onIn 只绑第一个匹配的元素（on 是单元素绑定，不是委托），
+  // 范围开关（4 个 tab＋4 张卡）与排行行（多行）必须逐个绑，不能用 onIn。
+  $$('[data-dash-range]', wrap).forEach((el) => el.addEventListener('click', (e) => {
+    if (e.target.closest('.info-btn')) return; // 点“!”只看说明，不切范围
+    const k = el.dataset.dashRange;
+    if (k === dashRange) return;
+    dashRange = k; dashUserPage = 1; dashNodePage = 1; dashInboundPage = 1;
+    renderTrafficDash();
+  }));
+  $$('.dash-card[data-dash-range]', wrap).forEach((el) => el.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.info-btn')) {
+      e.preventDefault();
+      const k = el.dataset.dashRange;
+      if (k !== dashRange) { dashRange = k; dashUserPage = 1; dashNodePage = 1; dashInboundPage = 1; renderTrafficDash(); }
+    }
+  }));
+  $$('[data-dash-target]', wrap).forEach((el) => el.addEventListener('click', (e) => {
+    if (e.target.closest('.info-btn')) return;
+    const v = el.dataset.dashTarget;
+    const [kind, ...rest] = v.split(':');
+    const key = rest.join(':');
+    const row = dashFindTargetRow({ kind, key });
+    if (!row) return;
+    const label = kind === 'user' ? (row.name || row.key) : kind === 'node' ? (row.name || '') : (row.tag + '（' + (row.node_name || '') + '）');
+    dashChartTarget = { kind, key, label };
+    renderTrafficDash();
+  }));
+  onIn(wrap, '[data-dash-back-all]', 'click', () => {
+    dashChartTarget = { kind: 'all', key: '', label: '全部流量' };
+    renderTrafficDash();
+  });
+  onIn(wrap, '[data-dash-goto-settings]', 'click', () => goto('settings'));
+  wirePager(wrap, 'dashuser', uPage.cur, uPage.totalPages, (p) => { dashUserPage = p; renderTrafficDash(); });
+  wirePager(wrap, 'dashnode', nPage.cur, nPage.totalPages, (p) => { dashNodePage = p; renderTrafficDash(); });
+  wirePager(wrap, 'dashinbound', bPage.cur, bPage.totalPages, (p) => { dashInboundPage = p; renderTrafficDash(); });
+}
+
+// 内联 SVG 双线趋势图（上行蓝、下行青绿，样图同款配色；画布老流量页
+// 用 canvas，新看板用 SVG，免得再写一套悬停取点）。
+function dashChartSVG(dates, ups, downs) {
+  const W = 720, H = 260, PL = 52, PR = 14, PT = 16, PB = 30;
+  const n = Math.max(dates.length, 1);
+  const max = Math.max(1, ...ups, ...downs);
+  const x = (i) => PL + (W - PL - PR) * (n <= 1 ? 0.5 : i / (n - 1));
+  const y = (v) => PT + (H - PT - PB) * (1 - v / max);
+  const pts = (arr) => arr.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  let g = '';
+  for (let k = 0; k <= 3; k++) {
+    const gv = max * k / 3, gy = y(gv);
+    g += '<line x1="' + PL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - PR) + '" y2="' + gy.toFixed(1) + '" style="stroke:var(--border)"/>' +
+      '<text x="' + (PL - 6) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="11" style="fill:var(--muted)">' + esc(fmtBytes(gv)) + '</text>';
+  }
+  let xl = '';
+  dates.forEach((d, i) => {
+    xl += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" style="fill:var(--muted)">' + esc(d) + '</text>';
+  });
+  const area = (arr, color) => '<polygon points="' + x(0).toFixed(1) + ',' + (H - PB) + ' ' + pts(arr) + ' ' + x(n - 1).toFixed(1) + ',' + (H - PB) + '" fill="' + color + '" fill-opacity="0.08"/>';
+  const line = (arr, color) => '<polyline points="' + pts(arr) + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  const dots = (arr, color, name) => arr.map((v, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="3.5" fill="' + color + '"><title>' + esc(dates[i] || '') + ' ' + name + ' ' + esc(fmtBytes(v)) + '</title></circle>').join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="近 7 天流量趋势">' +
+    g + area(ups, '#2B7FFF') + area(downs, '#14b8a6') + line(ups, '#2B7FFF') + line(downs, '#14b8a6') +
+    dots(ups, '#2B7FFF', '上行') + dots(downs, '#14b8a6', '下行') + xl + '</svg>';
 }
 function drawChart(series, label) {
   const cv = $('#traffic-chart');

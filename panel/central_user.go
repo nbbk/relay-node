@@ -472,6 +472,68 @@ func (s *Server) handleCentralUserTraffic(w http.ResponseWriter, r *http.Request
 	}))
 }
 
+// handleCentralForwardTraffic 被管端：本面板中转转发端口的 relay 流量
+// 序列（v1.4.84，管理面板看板“中转”列用）。只含本面板 sampleUserTraffic
+// 喂的 relay 序列（按落地地址 LandingAddr），不含订阅账本；管理面板
+// 每 60 秒拉一次合并进自己的每日历史。远程面板没升到 1.4.84 时这条
+// 路不存在，管理面板拉到 404 就跳过，中转列显示“—”。
+// relay_period（v1.4.84 本期补全）：本面板的（用户，中转落地）本期
+// 分桶，管理面板合并后算节点中转本期；老版本没有这一项时管理面板
+// 只合不到分桶，中转本期显示“—”。
+func (s *Server) handleCentralForwardTraffic(w http.ResponseWriter, r *http.Request) {
+	snap := s.trafficDaily.snapshot()
+	type fwd struct {
+		LandingAddr string        `json:"landing_addr"`
+		DayKey      string        `json:"day_key"`
+		DayUp       int64         `json:"day_up"`
+		DayDown     int64         `json:"day_down"`
+		TotalUp     int64         `json:"total_up"`
+		TotalDown   int64         `json:"total_down"`
+		Days        []dailyBucket `json:"days"`
+	}
+	out := make([]fwd, 0, len(snap.Relay))
+	for addr, s := range snap.Relay {
+		if s == nil {
+			continue
+		}
+		days := s.Days
+		if days == nil {
+			days = []dailyBucket{}
+		}
+		out = append(out, fwd{LandingAddr: addr, DayKey: s.DayKey, DayUp: s.DayUp, DayDown: s.DayDown, TotalUp: s.TotalUp, TotalDown: s.TotalDown, Days: days})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].LandingAddr < out[j].LandingAddr })
+	type periodEntry struct {
+		UserKey     string `json:"user_key"`
+		LandingAddr string `json:"landing_addr"`
+		PeriodID    int    `json:"period_id"`
+		Up          int64  `json:"up"`
+		Down        int64  `json:"down"`
+	}
+	periods := make([]periodEntry, 0)
+	for k, b := range snap.Period {
+		if b == nil {
+			continue
+		}
+		userKey, dim, ok := strings.Cut(k, "\x00")
+		if !ok {
+			continue
+		}
+		addr, ok := strings.CutPrefix(dim, "relay:")
+		if !ok {
+			continue
+		}
+		periods = append(periods, periodEntry{UserKey: userKey, LandingAddr: addr, PeriodID: b.PeriodID, Up: b.Up, Down: b.Down})
+	}
+	sort.Slice(periods, func(i, j int) bool {
+		if periods[i].UserKey != periods[j].UserKey {
+			return periods[i].UserKey < periods[j].UserKey
+		}
+		return periods[i].LandingAddr < periods[j].LandingAddr
+	})
+	writeJSON(w, 200, okResp(map[string]any{"forwards": out, "relay_period": periods}))
+}
+
 // handleCentralUserForwardDisable 被管端：管理面板下发的停用指令
 // （汇总裁决后调）。只停本面板上的转发，订阅记录只在远程上有
 // 才一起写（远程上没有订阅记录时只停转发）。
@@ -1422,5 +1484,53 @@ func (s *Server) centralUserTrafficLoop() {
 	defer ticker.Stop()
 	for range ticker.C {
 		s.enforceCentralUserTraffic()
+		// v1.4.84：顺带从各远程面板拉 relay 序列，合并进每日历史（看板
+		// “中转”列用）。跑在已有循环里，不新开后台任务。
+		s.syncRemoteForwardTraffic()
+	}
+}
+
+// syncRemoteForwardTraffic 从各远程面板拉 relay 序列，合并进本面板的
+// 每日历史（v1.4.84，看板“中转”列用）。远程没升到 1.4.84（404）或
+// 拉取失败就跳过，不记审计、不发提醒——中转列没数据时显示“—”，
+// 由页面说明。
+func (s *Server) syncRemoteForwardTraffic() {
+	if len(s.cfg.Remotes) == 0 {
+		return
+	}
+	for _, rem := range append([]RemotePanel{}, s.cfg.Remotes...) {
+		_, body, err := s.remoteCall(rem, "GET", "/api/v1/central/forward-traffic", nil, 15*time.Second)
+		if err != nil {
+			continue
+		}
+		var resp struct {
+			OK       bool `json:"ok"`
+			Forwards []struct {
+				LandingAddr string        `json:"landing_addr"`
+				DayKey      string        `json:"day_key"`
+				DayUp       int64         `json:"day_up"`
+				DayDown     int64         `json:"day_down"`
+				TotalUp     int64         `json:"total_up"`
+				TotalDown   int64         `json:"total_down"`
+				Days        []dailyBucket `json:"days"`
+			} `json:"forwards"`
+			RelayPeriod []struct {
+				UserKey     string `json:"user_key"`
+				LandingAddr string `json:"landing_addr"`
+				PeriodID    int    `json:"period_id"`
+				Up          int64  `json:"up"`
+				Down        int64  `json:"down"`
+			} `json:"relay_period"`
+		}
+		if err := json.Unmarshal(body, &resp); err != nil || !resp.OK {
+			continue
+		}
+		for _, f := range resp.Forwards {
+			s.trafficDaily.mergeRelaySeries(f.LandingAddr, &dailySeries{DayKey: f.DayKey, DayUp: f.DayUp, DayDown: f.DayDown, TotalUp: f.TotalUp, TotalDown: f.TotalDown, Days: f.Days})
+		}
+		// v1.4.84 本期补全：中转维本期分桶一起合进来（看板节点中转本期用）。
+		for _, p := range resp.RelayPeriod {
+			s.trafficDaily.mergeUserPeriod(p.UserKey, "relay:"+p.LandingAddr, p.PeriodID, p.Up, p.Down)
+		}
 	}
 }

@@ -587,11 +587,21 @@ func (t *userTrafficStore) addAgentDelta(key string, up, down int64, periodID in
 	if rec.PeriodID != periodID {
 		rec.UpPeriod, rec.DownPeriod = 0, 0
 		rec.PeriodID = periodID
+		// v1.4.84 本期补全：周期翻了，该用户的本期分桶同步清掉重攒
+		//（旧 agent 上报没有入站 tag，分桶只来自后端上报与中转采样）。
+		if t.daily != nil {
+			t.daily.clearUserPeriod(key)
+		}
 	}
 	// v1.3.32：日桶（落地卡片“今日”用；与 A 侧 Daily 桶同一服务器本地时钟）。
 	// 日期变了先清零当日再累加。
 	dayKey := time.Now().Format("2006-01-02")
 	if rec.DayKey != dayKey {
+		// v1.4.84：日子翻页，把完结的那天推进每日历史（与 addBackendDelta
+		// 同款；零流量日子不推进，缺的日子按 0 算）。
+		if rec.DayKey != "" && t.daily != nil && (rec.DayUp != 0 || rec.DayDown != 0) {
+			t.daily.pushUserDay(key, rec.DayKey, rec.DayUp, rec.DayDown)
+		}
 		rec.DayKey = dayKey
 		rec.DayUp, rec.DayDown = 0, 0
 	}

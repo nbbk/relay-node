@@ -194,6 +194,9 @@ type userTrafficStore struct {
 	mu   sync.Mutex
 	path string
 	data map[string]*userTrafficRec
+	// daily 每日历史（v1.4.84）：日子翻页时把完结的那天推进去；测试
+	// 直接建 store 时为 nil，翻页推送要判空。
+	daily *trafficDailyStore
 }
 
 func newUserTrafficStore(path string) *userTrafficStore {
@@ -275,6 +278,16 @@ func (t *userTrafficStore) agentGenericTotals() (up, down, upPeriod, downPeriod,
 		return 0, 0, 0, 0, 0, 0, false
 	}
 	return rec.UpTotal, rec.DownTotal, rec.UpPeriod, rec.DownPeriod, rec.DayUp, rec.DayDown, true
+}
+
+// periodIDOf 只读某用户的周期号（没有记录时返回 0，不建新记录）。
+func (t *userTrafficStore) periodIDOf(key string) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if rec, ok := t.data[key]; ok && rec != nil {
+		return rec.PeriodID
+	}
+	return 0
 }
 
 // addDelta 累计增量（采样用）；计数器重启清零时按新值重记基数，不算负增量。
@@ -1009,6 +1022,17 @@ func (s *Server) sampleUserTraffic() {
 		if !ok {
 			continue
 		}
+		// v1.4.84：看板中转列——全部转发端口都记（包括有 agent 的落地）：
+		// 订阅账本里跳过有 agent 的落地是为不 double-count，看板的中转
+		// 列是另一个维度，不进订阅账本，记了也不冲突。基线与倍率与
+		// addDeltaScaled 同款（首见按 0 起算、逐端口倍率）。
+		upD, downD := s.trafficDaily.addRelayCounter(key, fwd.LandingAddr, cur[0], cur[1], portMult[port], time.Now())
+		// v1.4.84 本期补全：同步累加（用户，中转落地）本期分桶（与
+		// rec 同口径、已乘倍率；有 agent 的落地也记——中转列是另一个
+		// 维度，与直连列分开算，不 double-count）。
+		if upD != 0 || downD != 0 {
+			s.trafficDaily.addUserPeriod(fwd.Key, "relay:"+fwd.LandingAddr, s.userTraffic.periodIDOf(fwd.Key), upD, downD)
+		}
 		if s.nodeAgentLive(fwd.LandingAddr) {
 			continue
 		}
@@ -1072,6 +1096,10 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 			rec.UpPeriod, rec.DownPeriod = 0, 0
 			rec.PeriodID++
 			s.userTraffic.saveLocked()
+			// v1.4.84 本期补全：本期分桶同步清掉，自新周期重攒。
+			if s.userTraffic.daily != nil {
+				s.userTraffic.daily.clearUserPeriod(key)
+			}
 			s.userTraffic.mu.Unlock()
 			u.TrafficWarned80, u.TrafficWarned100 = false, false
 			u.LastResetAt = now.Format(time.RFC3339)
@@ -1091,6 +1119,10 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 			rec.UpPeriod, rec.DownPeriod = 0, 0
 			rec.PeriodID++
 			s.userTraffic.saveLocked()
+			// v1.4.84 本期补全：本期分桶同步清掉，自新周期重攒。
+			if s.userTraffic.daily != nil {
+				s.userTraffic.daily.clearUserPeriod(key)
+			}
 			s.userTraffic.mu.Unlock()
 			ims.TrafficWarned80, ims.TrafficWarned100 = false, false
 			ims.LastResetAt = now.Format(time.RFC3339)
@@ -1146,6 +1178,10 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 		rec.UpPeriod, rec.DownPeriod = 0, 0
 		rec.PeriodID++
 		s.userTraffic.saveLocked()
+		// v1.4.84 本期补全：本期分桶同步清掉，自新周期重攒。
+		if s.userTraffic.daily != nil {
+			s.userTraffic.daily.clearUserPeriod(key)
+		}
 		s.userTraffic.mu.Unlock()
 		changed = true
 	}

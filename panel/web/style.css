@@ -883,3 +883,10 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
 .subtree-toggle{flex:none; width:26px; height:26px; padding:0; background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--muted); font-size:12px; line-height:1; cursor:pointer}
 .subtree-toggle:hover{background:var(--surface-muted)}
 [data-tree-search]{margin-top:8px}
+
+/* v1.4.84：流量看板（管理面板） */
+.dash-card{cursor:pointer}
+.dash-card.sel{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+.dash-card:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
+.dash-row.sel td{background:var(--surface-muted)}
+@media (max-width:860px){ .dash-share{display:none} }

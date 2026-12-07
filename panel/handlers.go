@@ -179,6 +179,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/central/user-forwards", s.requireCentralToken(s.handleCentralUserForwardsList))
 	mux.HandleFunc("POST /api/v1/central/users", s.requireCentralToken(s.handleCentralUsers))
 	mux.HandleFunc("GET /api/v1/central/user-traffic", s.requireCentralToken(s.handleCentralUserTraffic))
+	mux.HandleFunc("GET /api/v1/central/forward-traffic", s.requireCentralToken(s.handleCentralForwardTraffic))
 	mux.HandleFunc("POST /api/v1/central/user-forwards/disable", s.requireCentralToken(s.handleCentralUserForwardDisable))
 	mux.HandleFunc("POST /api/v1/central/user-forwards/resume", s.requireCentralToken(s.handleCentralUserForwardResume))
 	mux.HandleFunc("POST /api/v1/central/landings", s.requireCentralToken(s.handleAddLanding))
@@ -285,6 +286,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/firewall", s.requireAuth(s.handleFirewallGet))
 	mux.HandleFunc("POST /api/v1/firewall", s.requireAuth(s.handleFirewallPost))
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTrafficGet))
+	mux.HandleFunc("GET /api/v1/traffic/dashboard", s.requireAuth(s.handleTrafficDashboard))
 	mux.HandleFunc("POST /api/v1/traffic/reset", s.requireAuth(s.handleTrafficReset))
 	// 自动定时备份（v1.3.6；v1.3.18 起唯一的备份入口，旧 /api/v1/backups 已删）
 	mux.HandleFunc("GET /api/v1/settings/backup", s.requireAuth(s.handleBackupSettingsGet))
