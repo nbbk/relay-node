@@ -6,10 +6,10 @@ package main
 //   - 版本四件套（Version/Changelog/TutorialVersion/VersionAssertions）
 //     在 panel_1477_test.go 里，bump-1478.py 已抬升到 1.4.78；本文件只
 //     测 1.4.78 的新行为。
-//   - “!”按钮 196 个：字段 hint 182 个（index.html 98＋app.js 84）＋
-//     卡片级长说明 13 个（h182–h187＋看板 h189–h195）＋1 个共用重复
+//   - “!”按钮 201 个：字段 hint 182 个（index.html 98＋app.js 84）＋
+//     卡片级长说明 18 个（h182–h187＋看板 h189–h195＋转换 h196–h200）＋1 个共用重复
 //     （h194 排行说明同时挂在用户表与入站表上，样图同款）；INFO_NOTES
-//     同数 195 条（共用的 h194 只记一条）。
+//     同数 200 条（共用的 h194 只记一条）。
 //   - 文案留 DOM 隐藏态：hint span 全部 hidden，INFO_NOTES body 与之同文。
 
 import (
@@ -32,7 +32,7 @@ func readFile1478(t *testing.T, rel string) string {
 
 var tutTabs1478 = []string{"start", "deploy", "landing", "nodes", "subscription", "brand", "upstream", "relay", "traffic", "backup", "troubleshoot", "client", "monitor", "gateway"}
 
-// TestInfoNotes1478 INFO_NOTES 完整性：195 条（h1–h195），每条有 title/body，
+// TestInfoNotes1478 INFO_NOTES 完整性：200 条（h1–h200），每条有 title/body，
 // tut 只取 14 个子选项卡之一；h182 另有 bodyManager（管理面板模式取管理版文案）。
 func TestInfoNotes1478(t *testing.T) {
 	js := readFile1478(t, filepath.Join("web", "app.js"))
@@ -59,10 +59,10 @@ func TestInfoNotes1478(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 195 {
-		t.Fatalf("INFO_NOTES 应为 195 条，实际 %d 条", len(seen))
+	if len(seen) != 200 {
+		t.Fatalf("INFO_NOTES 应为 200 条，实际 %d 条", len(seen))
 	}
-	for i := 1; i <= 195; i++ {
+	for i := 1; i <= 200; i++ {
 		if !seen[i] {
 			t.Errorf("INFO_NOTES 缺 h%d", i)
 		}
@@ -102,8 +102,8 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	nBtn := strings.Count(html, `class="info-btn"`) + strings.Count(js, `class="info-btn"`)
 	// DNS 18 个“怎么获取？”按钮也换成了 info-btn（data-dns-tutorial），另计。
 	nDNS := strings.Count(html, `data-dns-tutorial="`)
-	if nBtn != 196+nDNS {
-		t.Errorf("info-btn 应为 196（“!”：195 条说明＋h194 共用重复 1 个）＋%d（DNS）＝%d 个，实际 %d 个", nDNS, 196+nDNS, nBtn)
+	if nBtn != 201+nDNS {
+		t.Errorf("info-btn 应为 201（“!”：200 条说明＋h194 共用重复 1 个）＋%d（DNS）＝%d 个，实际 %d 个", nDNS, 201+nDNS, nBtn)
 	}
 	nHidden := strings.Count(html, `<span class="hint" hidden>`) + strings.Count(js, `<span class="hint" hidden>`)
 	if nHidden != 182 {
@@ -112,7 +112,7 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	if !strings.Contains(css, ".ib-help-btn,.info-btn{display:inline-flex;") {
 		t.Error("style.css 里 .info-btn 应与 .ib-help-btn 同款（18px 圆形按钮）")
 	}
-	// 每个 data-info 都有 INFO_NOTES 条目（字段级 182＋卡片级 6）。
+	// 每个 data-info 都有 INFO_NOTES 条目（字段级 182＋卡片级 18）。
 	re := regexp.MustCompile(`data-info="h(\d+)"`)
 	ids := map[int]bool{}
 	for _, src := range []string{html, js} {
@@ -121,10 +121,10 @@ func TestInfoButtonLayout1478(t *testing.T) {
 			ids[n] = true
 		}
 	}
-	if len(ids) != 195 {
-		t.Errorf("data-info 应覆盖 h1–h195 共 195 个，实际 %d 个", len(ids))
+	if len(ids) != 200 {
+		t.Errorf("data-info 应覆盖 h1–h200 共 200 个，实际 %d 个", len(ids))
 	}
-	for i := 1; i <= 195; i++ {
+	for i := 1; i <= 200; i++ {
 		if !ids[i] {
 			t.Errorf("缺 data-info=\"h%d\" 的“!”按钮", i)
 		}

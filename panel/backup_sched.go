@@ -708,6 +708,14 @@ func (s *Server) exportData() map[string]any {
 			out["traffic_daily"] = daily
 		}
 	}
+	// v1.4.85：订阅转换分发记录与生成的订阅 blob（老备份没有这一项
+	// 时恢复后记录为空，之前分发出去的链接同时失效，由页面说明）。
+	if b, err := os.ReadFile(filepath.Join(s.env.PanelHome, "subconvert_records.json")); err == nil {
+		var sc any
+		if json.Unmarshal(b, &sc) == nil {
+			out["subconvert_records"] = sc
+		}
+	}
 	if b, err := os.ReadFile(s.nodesFilePath()); err == nil {
 		out["nodes_txt"] = string(b)
 	}
@@ -786,6 +794,8 @@ type importPayload struct {
 	NodeTrafficSeen json.RawMessage `json:"node_traffic_seen"`
 	// 每日流量历史（v1.4.84）：老备份没有这一项时不动。
 	TrafficDaily json.RawMessage `json:"traffic_daily"`
+	// 订阅转换分发记录与生成的订阅 blob（v1.4.85）：老备份没有这一项时不动。
+	SubConvertRecords json.RawMessage `json:"subconvert_records"`
 	// 集中用户（v1.4.70，审计缺口 9）：老备份没有这一项时不动。
 	CentralUsers map[string][]nodeUser `json:"central_users"`
 	// 后端节点库原文（v1.4.46）：nodes.json 整体恢复；老备份没有这一项
@@ -1036,6 +1046,22 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 				s.trafficDaily.mu.Lock()
 				s.trafficDaily.load()
 				s.trafficDaily.mu.Unlock()
+			}
+		}
+	}
+	// 订阅转换分发记录与生成的订阅 blob（v1.4.85）：整体写回并重载；
+	// 老备份没有这一项时不动（记录为空，之前分出去的链接同时失效）。
+	if len(p.SubConvertRecords) > 0 {
+		var sc scStoreData
+		if json.Unmarshal(p.SubConvertRecords, &sc) == nil {
+			if sc.Blobs == nil {
+				sc.Blobs = map[string]scBlob{}
+			}
+			if b, err := json.MarshalIndent(sc, "", "  "); err == nil {
+				_ = writeFileAtomic(filepath.Join(s.env.PanelHome, "subconvert_records.json"), b, 0o600)
+				s.subConvert.mu.Lock()
+				s.subConvert.load()
+				s.subConvert.mu.Unlock()
 			}
 		}
 	}

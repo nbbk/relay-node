@@ -246,6 +246,7 @@ const PAGES = [
 // 流量页）。图标复用流量页的同一支 SVG（不另写一份，1443 测试数
 // icon 仍为 13 个）。
 PAGES.push({ id: 'trafficdash', title: '流量', icon: PAGES.find((p) => p.id === 'traffic').icon, managerOnly: true });
+PAGES.push({ id: 'subconvert', title: '订阅转换', icon: PAGES.find((p) => p.id === 'links').icon });
 let currentPage = 'overview';
 let landingsCache = [];
 let statusCache = null;
@@ -254,7 +255,7 @@ let logsTimer = null;
 // 管理面板模式（v1.2.8）：true = 这台面板只做集中管理；本地页全部隐藏，
 // 只留集中管理、订阅、节点与设置；由 /api/v1/me 下发，设置页可切换（切完整页刷新）。
 let managerOnly = false;
-const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'tutorial', 'settings'];
+const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'subconvert', 'tutorial', 'settings'];
 function visiblePages() {
   if (!managerOnly) return PAGES.filter((p) => !p.managerOnly);
   // 管理面板模式：按 MANAGER_PAGES 的顺序排（集中管理在前，设置在后），
@@ -357,6 +358,7 @@ function loadPage(page) {
   else if (page === 'firewall') return loadFirewall();
   else if (page === 'traffic') return loadTrafficPage();
   else if (page === 'trafficdash') return loadTrafficDash();
+  else if (page === 'subconvert') return loadSubConvert();
   else if (page === 'central') return loadCentral();
   else if (page === 'tutorial') return loadTutorialPage();
   return Promise.resolve();
@@ -3258,7 +3260,12 @@ const INFO_NOTES = {
   "h192": {"title": "累计", "body": "从用户开通到现在全部时间的总用量。周期翻转只清本期，累计一直保留，永远不归零。", "tut": null},
   "h193": {"title": "近 7 天趋势", "body": "这张图始终画近 7 天，不随上面的范围开关变。蓝线是上行、青线是下行；点排行里任意一行，图就切到那一行（只看这个用户／节点／入站）；点“回到全部流量”回到全网。", "tut": null},
   "h194": {"title": "排行说明", "body": "默认按所选范围的用量从多到少排，最多的在最前。切范围开关会重新排：比如切到“今日”，排的就是今天用得最多的。", "tut": null},
-  "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。美国-洛杉矶9929 中转显示\"—\"，是因为它没有中转路由、没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
+  "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。没有中转路由的节点，中转列显示\"—\"，是因为它没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
+  "h196": {"title": "导入订阅", "body": "订阅链接由面板服务端代拉回来，浏览器直接拉会被跨域拦住。只接受公开 http(s) 链接，15 秒超时、2MB 上限，不碰内网地址；拉回来是登录页或验证页会报拉取到的不是订阅内容。粘贴内容与导入文件只在浏览器里解析，不上传；内容只在内存里过一遍。", "tut": null},
+  "h197": {"title": "订阅信息", "body": "剩余流量与到期时间读自订阅的 subscription-userinfo 头；没有这条头就不显示。节点构成是这次读进来的节点数：可用、重复、失败。", "tut": null},
+  "h198": {"title": "节点列表", "body": "重复是指协议、服务器、端口、凭据全相同。连通性检测只证明端口开着、服务器在，不能证明账号密码对。解析失败的行标出来，好的照常用；未解析、原样导出的行导出时按原链接原样发出。", "tut": null},
+  "h199": {"title": "导出分发", "body": "名字前缀默认是原机场名，可以手动改。生成的订阅链接是现拼的、只含选中的节点；点记录这次分发时链接一并存入记录，删记录时链接跟着删。分出去的节点是别家机场的，可能违反那家机场的规定。", "tut": null},
+  "h200": {"title": "分发记录", "body": "补发时点名字旁边的复制图标。删记录时链接跟着删。记录不写节点库、不进订阅。", "tut": null},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
@@ -6711,6 +6718,851 @@ function dashChartSVG(dates, ups, downs) {
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="近 7 天流量趋势">' +
     g + area(ups, '#2B7FFF') + area(downs, '#14b8a6') + line(ups, '#2B7FFF') + line(downs, '#14b8a6') +
     dots(ups, '#2B7FFF', '上行') + dots(downs, '#14b8a6', '下行') + xl + '</svg>';
+}
+/* ---------- 订阅转换（v1.4.85，独立工具页） ---------- */
+// 解析只在浏览器里做：粘贴内容与导入文件从不上传——文件只在页面里
+// 用 FileReader 读、就地解析；订阅链接由服务端代拉（浏览器直接拉会
+// 被跨域拦住），内容只在内存里过一遍、服务端原样交回浏览器再解析。
+// 三种格式按客户端 subscription_parser.dart 同款顺序嗅探：
+// sing-box JSON → base64/明文链接列表 → Clash YAML。
+
+// 宽松 base64 解码：补齐 =、同时接受标准与 url-safe 两种字母表。
+// TextDecoder/TextEncoder 在 jsdom 里没有（真实浏览器里有），
+// 没有时用 escape/unescape 退路做 UTF-8 编解码。
+function scUtf8ToBytes(s) {
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(String(s || ''));
+  const bin = unescape(encodeURIComponent(String(s || '')));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function scBytesToUtf8(bytes) {
+  if (typeof TextDecoder !== 'undefined') {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { return null; }
+  }
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  try { return decodeURIComponent(escape(bin)); } catch (e) { return null; }
+}
+function scB64decodeLoose(s) {
+  const t = String(s || '').trim().replace(/\s+/g, '');
+  if (!t) return null;
+  const norm = t.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.length % 4;
+  let bin;
+  try { bin = window.atob(pad ? norm + '='.repeat(4 - pad) : norm); } catch (e) { return null; }
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return scBytesToUtf8(bytes);
+}
+function scB64encode(s) {
+  const bytes = scUtf8ToBytes(s);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return window.btoa(bin);
+}
+function scIsHtml(content) {
+  const t = String(content || '').trim().toLowerCase();
+  return t.startsWith('<!doctype') || t.startsWith('<html');
+}
+function scDetectFormat(content) {
+  const t = String(content || '').trim();
+  if (t.startsWith('{')) return 'singbox';
+  if (t.indexOf('proxies:') !== -1) return 'clash';
+  return 'linklist';
+}
+function scUriDecode(s) { try { return decodeURIComponent(s || ''); } catch (e) { return s || ''; } }
+
+// 解析单条节点链接（只取展示、去重、检测要的字段；导出时链接列表
+// 的行用原链接改名、Clash/sing-box 的行用字段重拼，见 scFinalLink）。
+// 成功 {node}；格式不对 {error}；不认识的协议 {passthrough, proto}。
+function scParseLink(line) {
+  const raw = String(line || '').trim();
+  const m = raw.match(/^([a-zA-Z0-9]+):\/\/(.*)$/);
+  if (!m) return { error: '不是节点链接' };
+  const scheme = m[1].toLowerCase();
+  const KNOWN = ['vless', 'trojan', 'ss', 'vmess', 'hysteria2', 'hy2', 'tuic', 'anytls', 'socks5', 'socks'];
+  if (KNOWN.indexOf(scheme) === -1) return { passthrough: true, proto: scheme };
+  try {
+    if (scheme === 'vmess') return scParseVmessLink(raw);
+    if (scheme === 'ss') return scParseSsLink(raw);
+    const u = new URL(raw);
+    const host = u.hostname;
+    const port = Number(u.port) || 0;
+    if (!host || !port) return { error: '链接里没有地址或端口' };
+    const node = {
+      name: scUriDecode(u.hash.slice(1)), proto: scheme === 'hy2' ? 'hysteria2' : scheme === 'socks' ? 'socks5' : scheme,
+      host, port, cred: scUriDecode(u.username || ''), user: scUriDecode(u.password ? '' : ''),
+    };
+    if (scheme === 'tuic') {
+      if (!u.username || !u.password) return { error: 'tuic 链接里没有 uuid 或密码' };
+      node.cred = scUriDecode(u.username) + ':' + scUriDecode(u.password);
+    }
+    if ((scheme === 'vless' || scheme === 'trojan' || scheme === 'anytls' || scheme === 'hysteria2' || scheme === 'hy2') && !node.cred) {
+      return { error: '链接里没有凭证' };
+    }
+    if (scheme === 'socks5' || scheme === 'socks') node.user = scUriDecode(u.username || '');
+    return { node };
+  } catch (e) {
+    return { error: '链接格式不对' };
+  }
+}
+function scParseVmessLink(raw) {
+  const b64 = raw.slice('vmess://'.length).split('#')[0].split('?')[0].trim();
+  const frag = raw.indexOf('#') !== -1 ? scUriDecode(raw.slice(raw.indexOf('#') + 1)) : '';
+  const json = scB64decodeLoose(b64);
+  if (!json) return { error: 'vmess 链接解码失败' };
+  let j;
+  try { j = JSON.parse(json); } catch (e) { return { error: 'vmess 链接解码失败' }; }
+  const host = j.add || '', port = Number(j.port) || 0;
+  if (!host || !port) return { error: '链接里没有地址或端口' };
+  return { node: { name: j.ps || frag, proto: 'vmess', host, port, cred: j.id || '', user: '' } };
+}
+function scParseSsLink(raw) {
+  // 三种写法：ss://base64(method:password)@host:port#name、
+  // ss://base64(method:password@host:port)#name、ss:base64(method:password@host:port)。
+  const frag = raw.indexOf('#') !== -1 ? scUriDecode(raw.slice(raw.indexOf('#') + 1)) : '';
+  const noFrag = raw.indexOf('#') !== -1 ? raw.slice(0, raw.indexOf('#')) : raw;
+  let host = '', port = 0, cred = '', method = '';
+  const splitMP = (mp) => {
+    const c = mp.indexOf(':');
+    if (c > 0) { method = mp.slice(0, c); cred = mp.slice(c + 1); } else cred = mp;
+  };
+  if (noFrag.startsWith('ss://')) {
+    let u;
+    try { u = new URL(noFrag); } catch (e) { return { error: '链接格式不对' }; }
+    if (u.username) {
+      // SIP002：userinfo 可能是 base64 的 method:password
+      splitMP(scB64decodeLoose(u.username) || scUriDecode(u.username));
+      host = u.hostname; port = Number(u.port) || 0;
+    } else if (u.host) {
+      // 传统形式：host 位置是整段 base64
+      const decoded = scB64decodeLoose(u.host.replace(/=+$/, ''));
+      if (decoded) {
+        const at = decoded.lastIndexOf('@');
+        if (at >= 0) {
+          splitMP(decoded.slice(0, at));
+          const hp = decoded.slice(at + 1).split(':');
+          host = hp[0] || ''; port = Number(hp[1]) || 0;
+        }
+      }
+      if (!port) { host = u.hostname; port = Number(u.port) || 0; }
+    }
+  } else {
+    // Opaque 形式 ss:base64(method:password@host:port)
+    const decoded = scB64decodeLoose(noFrag.slice(3).replace(/=+$/, ''));
+    if (!decoded) return { error: 'ss 链接解码失败' };
+    const at = decoded.lastIndexOf('@');
+    if (at < 0) return { error: 'ss 链接格式不对' };
+    splitMP(decoded.slice(0, at));
+    const hp = decoded.slice(at + 1).split(':');
+    host = hp[0] || ''; port = Number(hp[1]) || 0;
+  }
+  if (!host || !port) return { error: '链接里没有地址或端口' };
+  return { node: { name: frag, proto: 'ss', host, port, cred, user: '', method } };
+}
+
+// 去重：协议／服务器／端口／凭据全相同才算重复（样图 h198 同款口径）。
+function scDupKey(n) {
+  return (n.proto || '') + '|' + String(n.host || '').toLowerCase() + '|' + (n.port || 0) + '|' + (n.cred || '') + (n.user ? '|' + n.user : '');
+}
+function scMarkDup(node, seen) {
+  const k = node.dupKey || scDupKey(node);
+  node.dupKey = k;
+  if (seen.has(k)) node.duplicate = true;
+  else { seen.add(k); node.duplicate = false; }
+  return node;
+}
+
+// 解析 base64／明文链接列表：正文不含 :// 时先当 base64 解一次，
+// 解不开就按明文行解析（与客户端 parseLinkList 同款）。
+function scParseLinkList(text) {
+  let body = String(text);
+  if (body.indexOf('://') === -1) {
+    const decoded = scB64decodeLoose(body);
+    if (decoded) body = decoded;
+  }
+  const nodes = [];
+  let failed = 0;
+  const seen = new Set();
+  body.split(/\r?\n/).forEach((line) => {
+    const raw = line.trim();
+    if (!raw) return;
+    const r = scParseLink(raw);
+    if (r.passthrough) {
+      nodes.push(scMarkDup({ name: raw, proto: (r.proto || 'unknown').toUpperCase(), host: '', port: 0, link: raw, parsed: false, fail: '未解析、原样导出', dupKey: 'raw|' + raw }, seen));
+      return;
+    }
+    if (r.error) { failed++; return; }
+    const node = r.node;
+    node.link = raw; node.parsed = true; node.fail = '';
+    nodes.push(scMarkDup(node, seen));
+  });
+  return { format: 'linklist', nodes, failed };
+}
+
+// YAML 子集解析（只够读 Clash proxies 列表）：缩进定层级，key: value
+// 平铺映射，- 开头的列表，嵌套块只读映射；引号、行内注释、flow 列表
+// [a, b] 都处理；锚点、块标量、复杂流式写法不支持，遇上就抛错。
+function scYamlScalar(v) {
+  let s = String(v == null ? '' : v).trim();
+  if (s === '') return '';
+  if (s.startsWith('[') && s.endsWith(']')) {
+    return s.slice(1, -1).split(',').map((x) => scYamlScalar(x.trim())).filter((x) => x !== '');
+  }
+  if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') {
+    try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
+  }
+  if (s.length >= 2 && s[0] === "'" && s[s.length - 1] === "'") return s.slice(1, -1).replace(/''/g, "'");
+  const hash = s.indexOf(' #');
+  if (hash !== -1) s = s.slice(0, hash).trim();
+  if (s === 'true') return true;
+  if (s === 'false') return false;
+  if (s === 'null' || s === '~') return null;
+  if (/^-?\d+$/.test(s) || /^-?\d+\.\d+$/.test(s)) return Number(s);
+  return s;
+}
+function scYamlSplitKey(text) {
+  const m = String(text).match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
+  return m ? { key: m[1], value: m[2] } : null;
+}
+function scYamlParse(text) {
+  const lines = [];
+  String(text).split(/\r?\n/).forEach((ln) => {
+    if (!ln.trim() || ln.trim().startsWith('#')) return;
+    lines.push({ indent: ln.length - ln.replace(/^\s+/, '').length, text: ln.trim() });
+  });
+  let pos = 0;
+  function parseBlock(minIndent) {
+    if (pos >= lines.length) return null;
+    const ind = lines[pos].indent;
+    if (ind < minIndent) return null;
+    if (lines[pos].text.startsWith('- ') || lines[pos].text === '-') return parseList(ind);
+    return parseMap(ind);
+  }
+  function parseList(indent) {
+    const out = [];
+    while (pos < lines.length && lines[pos].indent === indent && (lines[pos].text.startsWith('- ') || lines[pos].text === '-')) {
+      const itemText = lines[pos].text === '-' ? '' : lines[pos].text.slice(2);
+      pos++;
+      if (!itemText) { out.push(parseBlock(indent + 1)); continue; }
+      const kv = scYamlSplitKey(itemText);
+      if (kv) {
+        const obj = {};
+        obj[kv.key] = scYamlScalarOrBlock(kv.value, indent + 1);
+        if (pos < lines.length && lines[pos].indent > indent && !lines[pos].text.startsWith('- ')) {
+          const rest = parseMap(lines[pos].indent);
+          if (rest) Object.assign(obj, rest);
+        }
+        out.push(obj);
+      } else {
+        out.push(scYamlScalar(itemText));
+      }
+    }
+    return out;
+  }
+  function parseMap(indent) {
+    const out = {};
+    while (pos < lines.length && lines[pos].indent === indent && !lines[pos].text.startsWith('- ')) {
+      const kv = scYamlSplitKey(lines[pos].text);
+      if (!kv) throw new Error('YAML 格式不对：' + lines[pos].text.slice(0, 40));
+      pos++;
+      out[kv.key] = scYamlScalarOrBlock(kv.value, indent + 1);
+    }
+    return out;
+  }
+  function scYamlScalarOrBlock(value, childIndent) {
+    if (value !== '') return scYamlScalar(value);
+    const v = parseBlock(childIndent);
+    return v === null ? '' : v;
+  }
+  const doc = parseBlock(0);
+  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('YAML 顶层不是映射');
+  return doc;
+}
+function scFirst(v) {
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { if (v[i] !== '' && v[i] != null) return String(v[i]); } return ''; }
+  return v == null ? '' : String(v);
+}
+// Clash proxy → 节点字段（字段口径与客户端 _nodeFromClashProxy 同款）。
+function scNodeFromClashProxy(p) {
+  const type = String(p.type || '').toLowerCase();
+  const proto = { vless: 'vless', vmess: 'vmess', trojan: 'trojan', ss: 'ss', socks5: 'socks5', hysteria2: 'hysteria2', tuic: 'tuic', anytls: 'anytls' }[type];
+  if (!proto) return null;
+  const name = p.name, server = p.server, port = Number(p.port);
+  if (!name || !server || !port) return null;
+  let cred = '';
+  if (proto === 'vless' || proto === 'vmess') cred = p.uuid || '';
+  else if (proto === 'tuic') cred = (p.uuid && p.password) ? p.uuid + ':' + p.password : '';
+  else cred = p.password || '';
+  if (!cred) return null;
+  const tls = proto === 'anytls' || proto === 'hysteria2' || proto === 'tuic' || proto === 'trojan' || p.tls === true;
+  let sni = p.servername || '';
+  if (!sni && (proto === 'anytls' || proto === 'hysteria2' || proto === 'tuic' || proto === 'trojan')) sni = p.sni || '';
+  const wsOpts = (p['ws-opts'] && typeof p['ws-opts'] === 'object') ? p['ws-opts'] : {};
+  const headers = (wsOpts.headers && typeof wsOpts.headers === 'object') ? wsOpts.headers : {};
+  const grpcOpts = (p['grpc-opts'] && typeof p['grpc-opts'] === 'object') ? p['grpc-opts'] : {};
+  const realityOpts = (p['reality-opts'] && typeof p['reality-opts'] === 'object') ? p['reality-opts'] : null;
+  // REALITY 块不完整（有 reality-opts 但没 public-key）按失败计，不静默降级。
+  if (realityOpts && !realityOpts['public-key']) return null;
+  return {
+    name: String(name), proto, host: String(server), port, cred: String(cred),
+    user: p.username ? String(p.username) : '', tls, sni: String(sni || ''),
+    network: String(p.network || 'tcp'), wsPath: String(wsOpts.path || ''),
+    wsHost: String(headers.Host || headers.host || ''), method: String(p.cipher || ''),
+    flow: String(p.flow || ''), fp: String(p.fingerprint || ''),
+    reality: !!(realityOpts && realityOpts['public-key']),
+    pbk: String((realityOpts && realityOpts['public-key']) || ''),
+    sid: String((realityOpts && realityOpts['short-id']) || ''),
+    alpn: scFirst(p.alpn), cc: String(p['congestion-controller'] || p.congestion_control || ''),
+    hop: (proto === 'hysteria2' || proto === 'tuic') ? String(p.hop_ports || '') : '',
+    obfs: String(p.obfs || ''), obfsPassword: String(p['obfs-password'] || ''),
+    grpc: String(grpcOpts['grpc-service-name'] || ''),
+  };
+}
+function scParseClash(text) {
+  let doc;
+  try { doc = scYamlParse(text); } catch (e) { return { error: 'Clash YAML 解析失败：' + (e.message || String(e)) }; }
+  const proxies = doc && doc.proxies;
+  if (!Array.isArray(proxies)) return { error: 'Clash YAML 没有 proxies 数组' };
+  const nodes = [];
+  let failed = 0;
+  const seen = new Set();
+  proxies.forEach((p) => {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) { failed++; return; }
+    const n = scNodeFromClashProxy(p);
+    if (!n) {
+      failed++;
+      nodes.push({ name: (p.name ? String(p.name) : '(未知节点)'), proto: (p.type ? String(p.type).toUpperCase() : 'UNKNOWN'), host: p.server ? String(p.server) : '', port: Number(p.port) || 0, link: '', parsed: false, fail: '解析失败', duplicate: false });
+      return;
+    }
+    n.built = true; n.parsed = true; n.fail = '';
+    n.link = scBuildLink(n);
+    nodes.push(scMarkDup(n, seen));
+  });
+  return { format: 'clash', nodes, failed };
+}
+// sing-box 出站 → 节点字段（字段口径与客户端 _nodeFromSingboxOutbound 同款）。
+function scNodeFromSingboxOutbound(ob) {
+  const type = String(ob.type || '').toLowerCase();
+  if (['selector', 'urltest', 'direct', 'block', 'dns'].indexOf(type) !== -1) return 'skip';
+  const proto = { vless: 'vless', vmess: 'vmess', trojan: 'trojan', shadowsocks: 'ss', socks: 'socks5', hysteria2: 'hysteria2', tuic: 'tuic', anytls: 'anytls' }[type];
+  if (!proto) return null;
+  const tag = ob.tag, server = ob.server, port = Number(ob.server_port);
+  if (!tag || !server || !port) return null;
+  let cred = '';
+  if (proto === 'vless' || proto === 'vmess') cred = ob.uuid || '';
+  else if (proto === 'tuic') cred = (ob.uuid && ob.password) ? ob.uuid + ':' + ob.password : '';
+  else cred = ob.password || '';
+  if (!cred) return null;
+  const tls = (ob.tls && typeof ob.tls === 'object') ? ob.tls : null;
+  const tlsEnabled = !!(tls && tls.enabled === true);
+  const reality = (tls && tls.reality && typeof tls.reality === 'object') ? tls.reality : null;
+  if (reality && reality.enabled === true && !reality.public_key) return null;
+  const utls = (tls && tls.utls && typeof tls.utls === 'object') ? tls.utls : null;
+  const transport = (ob.transport && typeof ob.transport === 'object') ? ob.transport : {};
+  const tHeaders = (transport.headers && typeof transport.headers === 'object') ? transport.headers : {};
+  return {
+    name: String(tag), proto, host: String(server), port, cred: String(cred),
+    user: ob.username ? String(ob.username) : '',
+    tls: proto === 'anytls' || proto === 'hysteria2' || proto === 'tuic' || proto === 'trojan' || tlsEnabled,
+    sni: String((tls && tls.server_name) || ''),
+    network: String(transport.type || 'tcp'), wsPath: String(transport.path || ''),
+    wsHost: String(tHeaders.Host || tHeaders.host || ''), method: String(ob.method || ''),
+    flow: String(ob.flow || ''), fp: String((utls && utls.fingerprint) || ''),
+    reality: !!(reality && reality.enabled === true && reality.public_key),
+    pbk: String((reality && reality.public_key) || ''),
+    sid: String((reality && reality.short_id) || ''),
+    alpn: scFirst(tls && tls.alpn), cc: String(ob.congestion_control || ''),
+    hop: (proto === 'hysteria2' || proto === 'tuic') ? String(ob.hop_ports || '') : '',
+    obfs: '', obfsPassword: '', grpc: String(transport.service_name || ''),
+  };
+}
+function scParseSingbox(text) {
+  let doc;
+  try { doc = JSON.parse(text); } catch (e) { return { error: 'sing-box JSON 解析失败' }; }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { error: 'sing-box JSON 顶层不是对象' };
+  const outbounds = doc.outbounds;
+  if (!Array.isArray(outbounds)) return { error: 'sing-box JSON 没有 outbounds 数组' };
+  const nodes = [];
+  let failed = 0;
+  const seen = new Set();
+  outbounds.forEach((ob) => {
+    if (!ob || typeof ob !== 'object' || Array.isArray(ob)) { failed++; return; }
+    const n = scNodeFromSingboxOutbound(ob);
+    if (n === 'skip') return; // selector/urltest/direct/block/dns 组出站不是节点，不计失败
+    if (!n) {
+      failed++;
+      nodes.push({ name: (ob.tag ? String(ob.tag) : '(未知节点)'), proto: (ob.type ? String(ob.type).toUpperCase() : 'UNKNOWN'), host: ob.server ? String(ob.server) : '', port: Number(ob.server_port) || 0, link: '', parsed: false, fail: '解析失败', duplicate: false });
+      return;
+    }
+    n.built = true; n.parsed = true; n.fail = '';
+    n.link = scBuildLink(n);
+    nodes.push(scMarkDup(n, seen));
+  });
+  return { format: 'singbox', nodes, failed };
+}
+// 解析入口：HTML（登录页／验证页）明报错，不静默失败。
+function scParseContent(content) {
+  const text = String(content == null ? '' : content);
+  if (!text.trim()) return { error: '内容是空的' };
+  if (scIsHtml(text)) return { error: '拉取到的不是订阅内容' };
+  const format = scDetectFormat(text);
+  if (format === 'singbox') return scParseSingbox(text);
+  if (format === 'clash') return scParseClash(text);
+  return scParseLinkList(text);
+}
+// 字段 → 链接（与面板 backendInboundLinkHost 的模板同款参数顺序与口径）。
+function scBuildLink(n) {
+  const frag = '#' + encodeURIComponent(n.name || '');
+  const hostPort = (String(n.host).indexOf(':') !== -1 ? '[' + n.host + ']' : n.host) + ':' + n.port;
+  const q = (pairs) => pairs.filter((p) => p[1] !== '' && p[1] != null).map((p) => p[0] + '=' + encodeURIComponent(String(p[1]))).join('&');
+  const enc = (s) => { try { return encodeURIComponent(s); } catch (e) { return s; } };
+  if (n.proto === 'vless') {
+    const cred = enc(n.cred);
+    if (n.reality) return 'vless://' + cred + '@' + hostPort + '?' + q([['encryption', 'none'], ['security', 'reality'], ['pbk', n.pbk], ['sid', n.sid], ['sni', n.sni], ['fp', n.fp || 'chrome'], ['type', 'tcp'], ['flow', n.flow || 'xtls-rprx-vision']]) + frag;
+    if (n.tls) {
+      if ((n.network || 'tcp') === 'ws') return 'vless://' + cred + '@' + hostPort + '?' + q([['encryption', 'none'], ['security', 'tls'], ['sni', n.sni], ['type', 'ws'], ['path', n.wsPath], ['host', n.wsHost], ['fp', n.fp]]) + frag;
+      if ((n.network || 'tcp') === 'grpc') return 'vless://' + cred + '@' + hostPort + '?' + q([['encryption', 'none'], ['security', 'tls'], ['sni', n.sni], ['type', 'grpc'], ['serviceName', n.grpc], ['fp', n.fp]]) + frag;
+      return 'vless://' + cred + '@' + hostPort + '?' + q([['encryption', 'none'], ['security', 'tls'], ['sni', n.sni], ['type', 'tcp']]) + frag;
+    }
+    if ((n.network || 'tcp') === 'ws') return 'vless://' + cred + '@' + hostPort + '?' + q([['encryption', 'none'], ['type', 'ws'], ['path', n.wsPath], ['host', n.wsHost]]) + frag;
+    return 'vless://' + cred + '@' + hostPort + '?encryption=none&type=tcp' + frag;
+  }
+  if (n.proto === 'vmess') {
+    const j = { v: '2', ps: n.name, add: n.host, port: String(n.port), id: n.cred, aid: '0', net: n.network || 'tcp', type: 'none', host: n.wsHost || '', path: n.wsPath || '', tls: n.tls ? 'tls' : '', sni: n.sni || '' };
+    if (n.fp) j.fp = n.fp;
+    if (n.alpn) j.alpn = n.alpn;
+    return 'vmess://' + scB64encode(JSON.stringify(j)).replace(/=+$/, '') + frag;
+  }
+  if (n.proto === 'trojan') return 'trojan://' + enc(n.cred) + '@' + hostPort + '?' + q([['security', 'tls'], ['sni', n.sni], ['type', 'tcp'], ['alpn', n.alpn]]) + frag;
+  if (n.proto === 'ss') {
+    const up = scB64encode((n.method || 'none') + ':' + n.cred).replace(/=+$/, '');
+    return 'ss://' + up + '@' + hostPort + frag;
+  }
+  if (n.proto === 'hysteria2') return 'hysteria2://' + enc(n.cred) + '@' + hostPort + '?' + q([['sni', n.sni], ['alpn', n.alpn || 'h3'], ['hop_ports', n.hop], ['obfs', n.obfs], ['obfs-password', n.obfsPassword]]) + frag;
+  if (n.proto === 'tuic') {
+    const parts = String(n.cred).split(':');
+    const uuid = parts.shift(), pw = parts.join(':');
+    return 'tuic://' + enc(uuid) + ':' + enc(pw) + '@' + hostPort + '?' + q([['congestion_control', n.cc || 'bbr'], ['alpn', n.alpn || 'h3'], ['sni', n.sni], ['hop_ports', n.hop]]) + frag;
+  }
+  if (n.proto === 'anytls') return 'anytls://' + enc(n.cred) + '@' + hostPort + '?' + q([['sni', n.sni]]) + frag;
+  if (n.proto === 'socks5') {
+    const userinfo = n.user ? enc(n.user) + ':' + enc(n.cred) + '@' : '';
+    return 'socks5://' + userinfo + hostPort + frag;
+  }
+  return '';
+}
+// 改名：链接列表的行改 # 片段（原链接不动）；Clash/sing-box 的行用字段重拼。
+function scRenameFragment(link, name) {
+  const s = String(link);
+  const i = s.indexOf('#');
+  return (i === -1 ? s : s.slice(0, i)) + '#' + encodeURIComponent(name || '');
+}
+function scFinalLink(n, prefix) {
+  const name = (prefix || '') + (n.name || '');
+  if (n.built) return scBuildLink(Object.assign({}, n, { name }));
+  if (!n.parsed) return n.link; // 透传行：原样发出，不改名
+  return scRenameFragment(n.link, name);
+}
+// ---------- 订阅转换工具页 ----------
+const scState = {
+  tab: 'url', nodes: [], selected: new Set(), info: null, source: '', format: '',
+  failed: 0, prefix: '', to: '', expires: '', generated: null, records: [],
+  nodePage: 1, nodeSearch: '', checking: false, checkResults: {}, busy: false,
+  importError: '', pasteText: '', urlText: '', linkText: '',
+};
+function scResetForNewSource(source, prefixDefault) {
+  scState.nodes = []; scState.selected = new Set(); scState.info = null;
+  scState.source = source || ''; scState.format = ''; scState.failed = 0;
+  scState.prefix = prefixDefault || ''; scState.generated = null;
+  scState.nodePage = 1; scState.nodeSearch = ''; scState.checkResults = {};
+  scState.importError = '';
+}
+function scApplyParseResult(r, source, prefixDefault) {
+  scResetForNewSource(source, prefixDefault);
+  if (r.error) { scState.importError = r.error; renderSubConvert(); return; }
+  scState.nodes = r.nodes || []; scState.format = r.format || ''; scState.failed = r.failed || 0;
+  const total = scState.nodes.length;
+  const usable = scState.nodes.filter((n) => n.parsed && !n.duplicate).length;
+  const dup = scState.nodes.filter((n) => n.duplicate).length;
+  // 失败＝标了 fail 的行（解析失败／未解析、原样导出）＋链接列表里
+  // 没成行的垃圾行；Clash/sing-box 的 failed 行已在 nodes 里，不再加。
+  const fail = scState.nodes.filter((n) => n.fail).length + (r.format === 'linklist' ? (r.failed || 0) : 0);
+  scState.info = { total, usable, dup, fail };
+  scState.nodes.forEach((n, i) => { if ((n.parsed || n.link) && !n.duplicate) scState.selected.add(i); });
+  renderSubConvert();
+}
+function scImportFromText(text, source, prefixDefault) {
+  scApplyParseResult(scParseContent(text), source, prefixDefault);
+}
+function scFetchUrl() {
+  const url = (scState.urlText || '').trim();
+  if (!url) { scState.importError = '先填一个订阅链接'; renderSubConvert(); return; }
+  scState.busy = true; renderSubConvert();
+  apiPost('/api/v1/subconvert/fetch', { url })
+    .then((r) => {
+      scState.busy = false;
+      let host = '';
+      try { host = new URL(url).hostname; } catch (e) { host = url; }
+      scState.userinfo = r && r.userinfo ? r.userinfo : null;
+      scApplyParseResult(scParseContent(r && r.content ? r.content : ''), host, host ? host + '-' : '');
+    })
+    .catch((e) => { scState.busy = false; scState.importError = (e && e.message ? e.message : '拉取失败'); renderSubConvert(); });
+}
+function scReadFile(file) {
+  if (!file) return;
+  if (!/\.(yaml|yml|json|txt)$/i.test(file.name)) { scState.importError = '只支持 .yaml / .yml / .json / .txt 文件'; renderSubConvert(); return; }
+  const rd = new FileReader();
+  rd.onload = () => { scImportFromText(String(rd.result || ''), '导入的文件', ''); };
+  rd.onerror = () => { scState.importError = '读文件失败'; renderSubConvert(); };
+  rd.readAsText(file);
+}
+function scSelectedNodes() {
+  return scState.nodes.filter((n, i) => scState.selected.has(i) && (n.parsed || n.link));
+}
+function scExportLinks() {
+  return scSelectedNodes().map((n) => scFinalLink(n, scState.prefix)).join('\n');
+}
+function scCopyText(t, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(() => toast(okMsg || '已复制'), () => toast('复制失败'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(okMsg || '已复制'); } catch (e) { toast('复制失败'); }
+    document.body.removeChild(ta);
+  }
+}
+function scDownloadTxt() {
+  const links = scExportLinks();
+  if (!links) { toast('先勾选要导出的节点'); return; }
+  const blob = new Blob([links + '\n'], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'subconvert-nodes.txt';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function scCheckSelected() {
+  const targets = [];
+  scState.nodes.forEach((n, i) => {
+    if (scState.selected.has(i) && n.parsed && n.host && n.port) targets.push({ index: i, host: n.host, port: n.port });
+  });
+  if (!targets.length) { toast('先勾选要检测的节点'); return; }
+  scState.checking = true; renderSubConvert();
+  apiPost('/api/v1/subconvert/check', { nodes: targets.map((t) => ({ host: t.host, port: t.port })) })
+    .then((r) => {
+      scState.checking = false;
+      const results = (r && r.results) || [];
+      results.forEach((res, k) => { if (targets[k]) scState.checkResults[targets[k].index] = !!res.ok; });
+      renderSubConvert();
+    })
+    .catch(() => { scState.checking = false; toast('检测失败'); renderSubConvert(); });
+}
+function scGenerate() {
+  const links = scExportLinks();
+  if (!links) { toast('先勾选要导出的节点'); return; }
+  scState.busy = true; renderSubConvert();
+  apiPost('/api/v1/subconvert/generate', { links })
+    .then((r) => {
+      scState.busy = false;
+      scState.generated = r;
+      renderSubConvert();
+    })
+    .catch((e) => { scState.busy = false; toast((e && e.message) || '生成失败'); renderSubConvert(); });
+}
+function scLoadRecords() {
+  api('/api/v1/subconvert/records')
+    .then((r) => { scState.records = (r && r.records) || []; renderSubConvert(); })
+    .catch(() => { scState.records = []; });
+}
+function scSaveRecord() {
+  const to = (scState.to || '').trim();
+  if (!to) { toast('先填分发给谁'); return; }
+  if (!scState.generated || !scState.generated.token) { toast('先点生成订阅链接'); return; }
+  const nodes = scSelectedNodes().map((n) => ({ name: (scState.prefix || '') + (n.name || ''), proto: n.proto, host: n.host, port: n.port, link: scFinalLink(n, scState.prefix) }));
+  if (!nodes.length) { toast('先勾选要分发的节点'); return; }
+  apiPost('/api/v1/subconvert/records', {
+    token: scState.generated.token, to, source: scState.source, expires_at: (scState.expires || '').trim(), nodes,
+  })
+    .then(() => {
+      toast('已记录这次分发');
+      scLoadRecords();
+    })
+    .catch((e) => toast((e && e.message) || '记录失败'));
+}
+function scDeleteRecord(id) {
+  confirmModal('删掉这条分发记录？', '<p>记录里的订阅链接跟着删掉，之前发出去的链接就打不开了。</p>', '删除', true).then((ok) => {
+    if (!ok) return;
+    api('/api/v1/subconvert/records/' + encodeURIComponent(id), { method: 'DELETE' })
+      .then(() => scLoadRecords())
+      .catch((e) => toast((e && e.message) || '删除失败'));
+  });
+}
+function scClearRecords() {
+  confirmModal('清空全部记录？', '<p>所有分发记录和生成的订阅链接都会删掉，之前发出去的链接就都打不开了。</p>', '清空', true).then((ok) => {
+    if (!ok) return;
+    apiPost('/api/v1/subconvert/records/clear', {})
+      .then(() => scLoadRecords())
+      .catch((e) => toast((e && e.message) || '清空失败'));
+  });
+}
+function scNodeQr(index) {
+  const n = scState.nodes[index];
+  if (!n || !n.link) return;
+  const link = scFinalLink(n, scState.prefix);
+  apiPost('/api/v1/subconvert/qr', { url: link })
+    .then((r) => {
+      if (!r || !r.qr) { toast('二维码生成失败'); return; }
+      openModal(
+        '<div class="modal-title">' + esc(n.name || '') + '</div>' +
+        '<div style="text-align:center;padding:12px 0"><img src="' + esc(r.qr) + '" alt="节点二维码" style="width:220px;height:220px;max-width:100%"></div>' +
+        '<div class="hint" style="word-break:break-all">' + esc(link) + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
+        '<button type="button" class="btn" data-sc-copy-img>复制图片</button>' +
+        '<button type="button" class="btn" data-sc-dl-img>下载 PNG</button>' +
+        '<button type="button" class="btn" data-modal-close>关闭</button></div>'
+      );
+      const modal = document.querySelector('.modal');
+      if (!modal) return;
+      const copyBtn = modal.querySelector('[data-sc-copy-img]');
+      if (copyBtn) copyBtn.addEventListener('click', () => {
+        if (navigator.clipboard && window.ClipboardItem) {
+          fetch(r.qr).then((res) => res.blob()).then((b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])).then(() => toast('已复制图片'), () => toast('复制图片失败'));
+        } else toast('当前浏览器不支持复制图片');
+      });
+      const dlBtn = modal.querySelector('[data-sc-dl-img]');
+      if (dlBtn) dlBtn.addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = r.qr; a.download = 'node-qr.png';
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+    })
+    .catch(() => toast('二维码生成失败'));
+}
+function scRecordDetail(id) {
+  const rec = (scState.records || []).find((x) => x.id === id);
+  if (!rec) return;
+  const rows = (rec.nodes || []).map((n, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(n.name || '') + '</td><td>' + esc(n.proto || '') + '</td><td>' + esc(n.host || '') + ':' + esc(String(n.port || '')) + '</td></tr>').join('');
+  openModal(
+    '<div class="modal-title">分发详情</div>' +
+    '<div class="kv"><div>收件人</div><div>' + esc(rec.to || '') + '</div></div>' +
+    '<div class="kv"><div>机场</div><div>' + esc(rec.source || '') + '</div></div>' +
+    '<div class="kv"><div>到期时间</div><div>' + esc(rec.expires_at || '未填') + '</div></div>' +
+    '<div class="kv"><div>分发时间</div><div>' + esc(rec.created_at || '') + '</div></div>' +
+    '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>节点</th><th>协议</th><th>服务器</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
+    '<button type="button" class="btn" data-sc-copy-link>复制订阅链接</button>' +
+    '<button type="button" class="btn" data-modal-close>关闭</button></div>'
+  );
+  const modal = document.querySelector('.modal');
+  if (!modal) return;
+  const cb = modal.querySelector('[data-sc-copy-link]');
+  if (cb) cb.addEventListener('click', () => { if (rec.sub_link) scCopyText(rec.sub_link, '订阅链接已复制'); });
+}
+function scNodeRow(n, i) {
+  const checked = scState.selected.has(i) ? ' checked' : '';
+  const disabled = n.link ? '' : ' disabled';
+  const status = scState.checkResults[i] === true ? '<span class="badge ok">通</span>' : (scState.checkResults[i] === false ? '<span class="badge bad">不通</span>' : '<span class="muted">未测</span>');
+  const badges = [];
+  if (n.duplicate) badges.push('<span class="badge warn">重复</span>');
+  if (n.fail) badges.push('<span class="badge bad">' + esc(n.fail) + '</span>');
+  return '<tr><td><input type="checkbox" data-sc-check="' + i + '"' + checked + disabled + '></td>' +
+    '<td>' + esc(n.name || '') + '</td><td>' + esc(String(n.proto || '').toUpperCase()) + '</td>' +
+    '<td>' + esc(n.host || '') + '</td><td>' + esc(String(n.port || '')) + '</td>' +
+    '<td>' + badges.join(' ') + '</td><td>' + status + '</td>' +
+    '<td><button type="button" class="icon-btn" data-sc-copy="' + i + '" title="复制链接"' + (n.link ? '' : ' disabled') + '>⧉</button> ' +
+    '<button type="button" class="icon-btn" data-sc-qr="' + i + '" title="二维码"' + (n.link ? '' : ' disabled') + '>▦</button></td></tr>';
+}
+// 只重渲染节点列表容器（搜索框在容器外面，不会被销毁重建——
+// 1.4.82 同款教训：搜索框自己在重渲染容器里时，拼音组词会被打断）。
+function scRenderNodeList() {
+  const wrap = document.getElementById('sc-nodes-wrap');
+  if (!wrap) return;
+  const s = scState;
+  const q = (s.nodeSearch || '').trim().toLowerCase();
+  const filtered = s.nodes.map((n, i) => ({ n, i })).filter((x) => !q || (x.n.name || '').toLowerCase().indexOf(q) !== -1 || (x.n.host || '').toLowerCase().indexOf(q) !== -1 || String(x.n.proto || '').toLowerCase().indexOf(q) !== -1);
+  const pg = paginate(filtered, s.nodePage, subTreeStoredPageSize());
+  if (s.nodePage > pg.totalPages) s.nodePage = pg.totalPages;
+  s.nodeTotalPages = pg.totalPages;
+  wrap.innerHTML = '<div class="muted" style="margin:8px 0">已选 ' + s.selected.size + ' 个 · 共 ' + s.nodes.length + ' 个节点</div>' +
+    '<div id="sc-nodes-body"><div class="table-wrap"><table><thead><tr><th></th><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>状态</th><th>连通</th><th>操作</th></tr></thead><tbody>' +
+    pg.slice.map((x) => scNodeRow(x.n, x.i)).join('') + '</tbody></table></div></div>' +
+    pagerHtml(filtered.length, s.nodePage, pg.totalPages, 'scnodes', { size: subTreeStoredPageSize() });
+  $$('#sc-nodes-wrap [data-sc-check]').forEach((c) => c.addEventListener('change', () => {
+    const i = Number(c.getAttribute('data-sc-check'));
+    if (c.checked) scState.selected.add(i); else scState.selected.delete(i);
+    scRenderNodeList();
+  }));
+  $$('#sc-nodes-wrap [data-sc-copy]').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.getAttribute('data-sc-copy'));
+    if (scState.nodes[i]) scCopyText(scFinalLink(scState.nodes[i], scState.prefix), '链接已复制');
+  }));
+  $$('#sc-nodes-wrap [data-sc-qr]').forEach((b) => b.addEventListener('click', () => scNodeQr(Number(b.getAttribute('data-sc-qr')))));
+  wirePager(wrap, 'scnodes', s.nodePage, pg.totalPages, (p) => { s.nodePage = p; scRenderNodeList(); });
+}
+function renderSubConvert() {
+  const body = document.getElementById('subconvert-body');
+  if (!body) return;
+  const s = scState;
+  let h = '<div class="sc-cols"><div>';
+  // 1 导入订阅
+  h += '<div class="card"><div class="card-title">1 · 导入订阅 <button type="button" class="info-btn" data-info="h196" aria-label="查看说明">!</button></div>';
+  h += '<div class="sub-tabs" role="tablist">' +
+    '<button type="button" class="sub-tab' + (s.tab === 'url' ? ' active' : '') + '" data-sc-tab="url">订阅链接</button>' +
+    '<button type="button" class="sub-tab' + (s.tab === 'paste' ? ' active' : '') + '" data-sc-tab="paste">粘贴内容</button>' +
+    '<button type="button" class="sub-tab' + (s.tab === 'file' ? ' active' : '') + '" data-sc-tab="file">导入文件</button>' +
+    '<button type="button" class="sub-tab' + (s.tab === 'links' ? ' active' : '') + '" data-sc-tab="links">节点链接</button></div>';
+  if (s.tab === 'url') {
+    h += '<div class="form-row"><input type="url" class="input" placeholder="https:// 机场订阅链接" value="' + esc(s.urlText || '') + '" data-sc-url></div>' +
+      '<div style="margin-top:8px"><button type="button" class="btn primary" data-sc-fetch' + (s.busy ? ' disabled' : '') + '>拉取并解析</button></div>';
+  } else if (s.tab === 'paste') {
+    h += '<div class="form-row"><textarea class="input" rows="6" placeholder="粘贴订阅内容（base64 / 链接列表 / Clash YAML / sing-box JSON 都可以）" data-sc-paste>' + esc(s.pasteText || '') + '</textarea></div>' +
+      '<div style="margin-top:8px"><button type="button" class="btn primary" data-sc-parse-paste>解析</button></div>';
+  } else if (s.tab === 'file') {
+    h += '<div class="drop-zone" data-sc-drop>把 .yaml / .yml / .json / .txt 文件拖到这里，或 <label class="linklike">点这里选择<input type="file" accept=".yaml,.yml,.json,.txt" data-sc-file hidden></label></div>' +
+      '<div class="hint">文件只在浏览器里读、不上传；完整 Clash / sing-box 配置也能读。</div>';
+  } else {
+    h += '<div class="form-row"><textarea class="input" rows="6" placeholder="粘贴单条或多条节点链接，一行一条" data-sc-links>' + esc(s.linkText || '') + '</textarea></div>' +
+      '<div style="margin-top:8px"><button type="button" class="btn primary" data-sc-parse-links>解析</button></div>';
+  }
+  if (s.importError) h += '<div class="hint warn" style="margin-top:8px">' + esc(s.importError) + '</div>';
+  h += '</div>';
+  // 订阅信息卡
+  if (s.info) {
+    h += '<div class="card"><div class="card-title">订阅信息 <button type="button" class="info-btn" data-info="h197" aria-label="查看说明">!</button></div>';
+    const u = s.userinfo;
+    if (u && (u.total || u.expire)) {
+      const remain = (u.total && u.total > 0) ? (u.total - (u.upload || 0) - (u.download || 0)) : null;
+      const usedPct = (u.total && u.total > 0) ? Math.min(100, Math.round(((u.upload || 0) + (u.download || 0)) / u.total * 100)) : 0;
+      h += '<div class="kv"><div>剩余流量</div><div>' + esc(remain != null ? fmtBytes(remain) : '—') + '</div></div>' +
+        '<div class="kv"><div>总流量</div><div>' + esc(u.total ? fmtBytes(u.total) : '—') + '</div></div>' +
+        '<div class="kv"><div>到期时间</div><div>' + esc(u.expire ? new Date(u.expire * 1000).toISOString().slice(0, 10) : '—') + '</div></div>' +
+        '<div class="progress"><div class="progress-bar" style="width:' + usedPct + '%"></div></div>';
+    }
+    h += '<div class="kv"><div>节点构成</div><div>共 ' + s.info.total + ' · 可用 ' + s.info.usable + ' · 重复 ' + s.info.dup + ' · 失败 ' + s.info.fail + '</div></div>' +
+      '<div class="kv"><div>来源</div><div>' + esc(s.source || '') + '</div></div></div>';
+  }
+  // 2 节点列表
+  h += '<div class="card"><div class="card-title">2 · 节点列表 <button type="button" class="info-btn" data-info="h198" aria-label="查看说明">!</button></div>';
+  if (s.nodes.length) {
+    h += '<div class="form-row" style="display:flex;gap:8px;align-items:center">' +
+      '<input type="text" class="input" placeholder="搜索节点" value="' + esc(s.nodeSearch || '') + '" data-sc-search style="flex:1">' +
+      '<button type="button" class="btn" data-sc-check-all>批量检测连通性</button></div>';
+    h += '<div id="sc-nodes-wrap"></div>';
+  } else {
+    h += '<div class="muted">还没有节点。先从上面导入一个订阅，或粘贴节点链接。</div>';
+  }
+  h += '</div></div><div>';
+  // 3 导出分发
+  h += '<div class="card"><div class="card-title">3 · 导出分发 <button type="button" class="info-btn" data-info="h199" aria-label="查看说明">!</button></div>';
+  h += '<div class="form-row"><label>名字前缀</label><input type="text" class="input" placeholder="例如：机场名-" value="' + esc(s.prefix || '') + '" data-sc-prefix></div>';
+  h += '<div class="form-row"><label>分发给谁</label><input type="text" class="input" placeholder="对方的名字或备注" value="' + esc(s.to || '') + '" data-sc-to></div>';
+  h += '<div class="form-row"><label>到期时间</label><input type="text" class="input" placeholder="2027-01-15" value="' + esc(s.expires || '') + '" data-sc-expires></div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+    '<button type="button" class="btn" data-sc-copy-links>复制选中链接</button>' +
+    '<button type="button" class="btn" data-sc-download>下载 .txt</button>' +
+    '<button type="button" class="btn primary" data-sc-generate' + (s.busy ? ' disabled' : '') + '>生成订阅链接</button>' +
+    '<button type="button" class="btn" data-sc-record>记录这次分发</button></div>';
+  if (s.generated) {
+    h += '<div class="sc-gen-box"><div class="hint" style="word-break:break-all">' + esc(s.generated.sub_link || '') + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">' +
+      '<button type="button" class="btn" data-sc-copy-gen>复制链接</button>' +
+      '<button type="button" class="btn" data-sc-gen-qr>二维码</button></div>' +
+      (s.generated.sub_qr ? '<div style="text-align:center;margin-top:8px"><img src="' + esc(s.generated.sub_qr) + '" alt="订阅二维码" style="width:160px;height:160px;max-width:100%"></div>' : '') +
+      '</div>';
+  }
+  h += '</div>';
+  // 分发记录
+  h += '<div class="card"><div class="card-title">分发记录 <button type="button" class="info-btn" data-info="h200" aria-label="查看说明">!</button> <button type="button" class="btn danger" data-sc-clear style="margin-left:auto">一键清空</button></div>';
+  if (!s.records.length) {
+    h += '<div class="muted">还没有分发记录。</div>';
+  } else {
+    h += '<div class="list">' + s.records.map((r) => '<div class="list-row"><div style="flex:1;min-width:0"><div><strong>' + esc(r.to || '') + '</strong>' + (r.expires_at ? '（' + esc(r.expires_at) + '）' : '') + ' <button type="button" class="icon-btn" data-sc-copy-rec="' + esc(r.id || '') + '" title="复制订阅链接">⧉</button></div>' +
+      '<div class="muted">' + esc(r.source || '') + ' · ' + ((r.nodes || []).length) + ' 个节点 · ' + esc(r.created_at || '') + '</div></div>' +
+      '<button type="button" class="btn" data-sc-detail="' + esc(r.id || '') + '">查看节点</button>' +
+      '<button type="button" class="btn danger" data-sc-del="' + esc(r.id || '') + '">删除</button></div>').join('') + '</div>';
+  }
+  h += '</div></div></div>';
+  h += '<div class="hint" style="margin-top:12px">订阅转换是独立工具页：不写节点库、不动现有订阅、不新增后台任务；拉取只在点击时进行，带超时与大小上限。</div>';
+  body.innerHTML = h;
+  scRenderNodeList();
+  // 绑定
+  $$('#subconvert-body [data-sc-tab]').forEach((b) => b.addEventListener('click', () => { scState.tab = b.getAttribute('data-sc-tab'); renderSubConvert(); }));
+  const urlInput = body.querySelector('[data-sc-url]');
+  if (urlInput) urlInput.addEventListener('input', () => { scState.urlText = urlInput.value; });
+  const pasteInput = body.querySelector('[data-sc-paste]');
+  if (pasteInput) pasteInput.addEventListener('input', () => { scState.pasteText = pasteInput.value; });
+  const linksInput = body.querySelector('[data-sc-links]');
+  if (linksInput) linksInput.addEventListener('input', () => { scState.linkText = linksInput.value; });
+  const fetchBtn = body.querySelector('[data-sc-fetch]');
+  if (fetchBtn) fetchBtn.addEventListener('click', scFetchUrl);
+  const parsePasteBtn = body.querySelector('[data-sc-parse-paste]');
+  if (parsePasteBtn) parsePasteBtn.addEventListener('click', () => scImportFromText(scState.pasteText, '粘贴的订阅', ''));
+  const parseLinksBtn = body.querySelector('[data-sc-parse-links]');
+  if (parseLinksBtn) parseLinksBtn.addEventListener('click', () => scApplyParseResult(scParseLinkList(scState.linkText), '粘贴的链接', ''));
+  const fileInput = body.querySelector('[data-sc-file]');
+  if (fileInput) fileInput.addEventListener('change', () => { if (fileInput.files && fileInput.files[0]) scReadFile(fileInput.files[0]); });
+  const dropZone = body.querySelector('[data-sc-drop]');
+  if (dropZone) {
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); });
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) scReadFile(e.dataTransfer.files[0]); });
+  }
+  const searchInput = body.querySelector('[data-sc-search]');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => { if (e.isComposing) return; scState.nodeSearch = searchInput.value; scState.nodePage = 1; scRenderNodeList(); });
+    searchInput.addEventListener('compositionend', () => { scState.nodeSearch = searchInput.value; scState.nodePage = 1; scRenderNodeList(); });
+  }
+  const checkAllBtn = body.querySelector('[data-sc-check-all]');
+  if (checkAllBtn) checkAllBtn.addEventListener('click', scCheckSelected);
+  const prefixInput = body.querySelector('[data-sc-prefix]');
+  if (prefixInput) prefixInput.addEventListener('input', () => { scState.prefix = prefixInput.value; });
+  const toInput = body.querySelector('[data-sc-to]');
+  if (toInput) toInput.addEventListener('input', () => { scState.to = toInput.value; });
+  const expiresInput = body.querySelector('[data-sc-expires]');
+  if (expiresInput) expiresInput.addEventListener('input', () => { scState.expires = expiresInput.value; });
+  const copyLinksBtn = body.querySelector('[data-sc-copy-links]');
+  if (copyLinksBtn) copyLinksBtn.addEventListener('click', () => { const t = scExportLinks(); if (!t) { toast('先勾选要导出的节点'); return; } scCopyText(t, '链接已复制'); });
+  const dlBtn = body.querySelector('[data-sc-download]');
+  if (dlBtn) dlBtn.addEventListener('click', scDownloadTxt);
+  const genBtn = body.querySelector('[data-sc-generate]');
+  if (genBtn) genBtn.addEventListener('click', scGenerate);
+  const recBtn = body.querySelector('[data-sc-record]');
+  if (recBtn) recBtn.addEventListener('click', scSaveRecord);
+  const copyGenBtn = body.querySelector('[data-sc-copy-gen]');
+  if (copyGenBtn) copyGenBtn.addEventListener('click', () => { if (scState.generated && scState.generated.sub_link) scCopyText(scState.generated.sub_link, '订阅链接已复制'); });
+  const genQrBtn = body.querySelector('[data-sc-gen-qr]');
+  if (genQrBtn) genQrBtn.addEventListener('click', () => {
+    if (!scState.generated) return;
+    const link = scState.generated.sub_link || '';
+    const qr = scState.generated.sub_qr || '';
+    openModal(
+      '<div class="modal-title">订阅链接二维码</div>' +
+      (qr ? '<div style="text-align:center;padding:12px 0"><img src="' + esc(qr) + '" alt="订阅二维码" style="width:240px;height:240px;max-width:100%"></div>' : '') +
+      '<div class="hint" style="word-break:break-all">' + esc(link) + '</div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
+      '<button type="button" class="btn" data-sc-modal-copy>复制链接</button>' +
+      '<button type="button" class="btn" data-modal-close>关闭</button></div>'
+    );
+    const modal = document.querySelector('.modal');
+    if (!modal) return;
+    const cb = modal.querySelector('[data-sc-modal-copy]');
+    if (cb) cb.addEventListener('click', () => scCopyText(link, '订阅链接已复制'));
+  });
+  $$('#subconvert-body [data-sc-copy-rec]').forEach((b) => b.addEventListener('click', () => {
+    const rec = (scState.records || []).find((x) => x.id === b.getAttribute('data-sc-copy-rec'));
+    if (rec && rec.sub_link) scCopyText(rec.sub_link, '订阅链接已复制');
+  }));
+  $$('#subconvert-body [data-sc-detail]').forEach((b) => b.addEventListener('click', () => scRecordDetail(b.getAttribute('data-sc-detail'))));
+  $$('#subconvert-body [data-sc-del]').forEach((b) => b.addEventListener('click', () => scDeleteRecord(b.getAttribute('data-sc-del'))));
+  const clearBtn = body.querySelector('[data-sc-clear]');
+  if (clearBtn) clearBtn.addEventListener('click', scClearRecords);
+}
+async function loadSubConvert() {
+  renderSubConvert();
+  scLoadRecords();
+  return Promise.resolve();
 }
 function drawChart(series, label) {
   const cv = $('#traffic-chart');

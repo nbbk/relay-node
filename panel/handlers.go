@@ -287,6 +287,16 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/firewall", s.requireAuth(s.handleFirewallPost))
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTrafficGet))
 	mux.HandleFunc("GET /api/v1/traffic/dashboard", s.requireAuth(s.handleTrafficDashboard))
+	// v1.4.85：订阅转换工具（独立工具页，不碰现有数据流）。
+	mux.HandleFunc("POST /api/v1/subconvert/fetch", s.requireAuth(s.handleSubConvertFetch))
+	mux.HandleFunc("POST /api/v1/subconvert/check", s.requireAuth(s.handleSubConvertCheck))
+	mux.HandleFunc("POST /api/v1/subconvert/generate", s.requireAuth(s.handleSubConvertGenerate))
+	mux.HandleFunc("POST /api/v1/subconvert/qr", s.requireAuth(s.handleSubConvertQR))
+	mux.HandleFunc("GET /api/v1/subconvert/records", s.requireAuth(s.handleSubConvertRecordsList))
+	mux.HandleFunc("POST /api/v1/subconvert/records", s.requireAuth(s.handleSubConvertRecordsCreate))
+	mux.HandleFunc("DELETE /api/v1/subconvert/records/{id}", s.requireAuth(s.handleSubConvertRecordsDelete))
+	mux.HandleFunc("POST /api/v1/subconvert/records/clear", s.requireAuth(s.handleSubConvertRecordsClear))
+	mux.HandleFunc("GET /sc/{token}", s.handleSubConvertServe)
 	mux.HandleFunc("POST /api/v1/traffic/reset", s.requireAuth(s.handleTrafficReset))
 	// 自动定时备份（v1.3.6；v1.3.18 起唯一的备份入口，旧 /api/v1/backups 已删）
 	mux.HandleFunc("GET /api/v1/settings/backup", s.requireAuth(s.handleBackupSettingsGet))

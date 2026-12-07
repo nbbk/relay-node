@@ -890,3 +890,14 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
 .dash-card:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
 .dash-row.sel td{background:var(--surface-muted)}
 @media (max-width:860px){ .dash-share{display:none} }
+
+/* ---- v1.4.85：订阅转换工具页 ---- */
+/* 两栏：左主右窄；窄屏（≤860px）单列，卡片 min-width:0 防表撑出视口。 */
+.sc-cols{display:grid; grid-template-columns:1fr 340px; gap:12px; align-items:start}
+.sc-cols > *{min-width:0}
+@media (max-width:860px){ .sc-cols{grid-template-columns:1fr} }
+.sc-gen-box{border:1px dashed var(--border); border-radius:10px; padding:10px; margin-top:10px}
+.drop-zone{border:1px dashed var(--border); border-radius:10px; padding:18px 12px; text-align:center; color:var(--muted)}
+.linklike{color:var(--accent); cursor:pointer; text-decoration:underline}
+.progress{height:8px; border-radius:4px; background:var(--surface-muted); overflow:hidden; margin-top:8px}
+.progress-bar{height:100%; background:var(--accent)}

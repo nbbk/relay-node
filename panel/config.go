@@ -963,6 +963,7 @@ type Server struct {
 	traffic               *trafficStore
 	userTraffic           *userTrafficStore     // 每订阅流量累计（v1.3.25，PANEL_HOME/user_traffic.json）
 	trafficDaily          *trafficDailyStore    // 每日流量历史（v1.4.84，PANEL_HOME/traffic_daily.json）
+	subConvert            *subConvertStore      // 订阅转换分发记录与生成的订阅 blob（v1.4.85，PANEL_HOME/subconvert_records.json）
 	nodePushSeen          *nodePushSeenStore    // 节点侧推送去重（v1.3.30，PANEL_HOME/node_push_seen.json）
 	nodeTrafficSeen       *nodeTrafficSeenStore // 后端节点流量窗口去重（v1.4.4，PANEL_HOME/node_traffic_seen.json）
 	nodes                 *nodeBackendStore     // 轻量节点后端（v1.4.0，PANEL_HOME/nodes.json）
@@ -1021,7 +1022,7 @@ func newServer(env Env) (*Server, error) {
 		// 测试环境 REALM_DIR 可能不可写目录已存在则忽略
 		_ = os.MkdirAll(env.RealmDir, 0o755)
 	}
-	s := &Server{env: env, cfgPath: filepath.Join(env.PanelHome, "config.json"), sessions: newSessionStore(), clientSessions: newClientSessionStore(), traffic: newTrafficStore(filepath.Join(env.PanelHome, "traffic.json")), userTraffic: newUserTrafficStore(filepath.Join(env.PanelHome, "user_traffic.json")), nodePushSeen: newNodePushSeenStore(filepath.Join(env.PanelHome, "node_push_seen.json")), nodeTrafficSeen: newNodeTrafficSeenStore(filepath.Join(env.PanelHome, "node_traffic_seen.json")), trafficDaily: newTrafficDailyStore(filepath.Join(env.PanelHome, "traffic_daily.json")), nodes: newNodeBackendStore(env.PanelHome), lastHealthOK: true, monitorAlerts: map[string]*monitorAlertState{}, latency: newLatencyStore(filepath.Join(env.PanelHome, "latency.json")), latencyAlerts: map[string]*latencyAlertState{}, gatewayLast: newGatewayLastCheckStore(filepath.Join(env.PanelHome, "gateway_last_check.json")), gatewayAlerts: map[string]*gatewayAlertState{}, backendHealthAlerts: map[int64]*backendHealthAlertState{}, backendTLS: newBackendTLSStore(filepath.Join(env.PanelHome, "backend_tls.json")), tlsAlerts: map[string]*backendHealthAlertState{}, centralCache: map[string]*RemoteStatusSnapshot{}, centralAlert: map[string]*centralAlertState{}, centralUsersFailAudit: map[string]time.Time{}, centralUserUsage: map[string]*centralUserUsage{}, subFails: map[string]*subFailState{}}
+	s := &Server{env: env, cfgPath: filepath.Join(env.PanelHome, "config.json"), sessions: newSessionStore(), clientSessions: newClientSessionStore(), traffic: newTrafficStore(filepath.Join(env.PanelHome, "traffic.json")), userTraffic: newUserTrafficStore(filepath.Join(env.PanelHome, "user_traffic.json")), nodePushSeen: newNodePushSeenStore(filepath.Join(env.PanelHome, "node_push_seen.json")), nodeTrafficSeen: newNodeTrafficSeenStore(filepath.Join(env.PanelHome, "node_traffic_seen.json")), trafficDaily: newTrafficDailyStore(filepath.Join(env.PanelHome, "traffic_daily.json")), subConvert: newSubConvertStore(filepath.Join(env.PanelHome, "subconvert_records.json")), nodes: newNodeBackendStore(env.PanelHome), lastHealthOK: true, monitorAlerts: map[string]*monitorAlertState{}, latency: newLatencyStore(filepath.Join(env.PanelHome, "latency.json")), latencyAlerts: map[string]*latencyAlertState{}, gatewayLast: newGatewayLastCheckStore(filepath.Join(env.PanelHome, "gateway_last_check.json")), gatewayAlerts: map[string]*gatewayAlertState{}, backendHealthAlerts: map[int64]*backendHealthAlertState{}, backendTLS: newBackendTLSStore(filepath.Join(env.PanelHome, "backend_tls.json")), tlsAlerts: map[string]*backendHealthAlertState{}, centralCache: map[string]*RemoteStatusSnapshot{}, centralAlert: map[string]*centralAlertState{}, centralUsersFailAudit: map[string]time.Time{}, centralUserUsage: map[string]*centralUserUsage{}, subFails: map[string]*subFailState{}}
 	// 每日历史挂到按人账本上：日子翻页时由 addBackendDelta / addAgentDelta
 	// 把完结的那天推进去（v1.4.84）。
 	s.userTraffic.daily = s.trafficDaily
@@ -1037,6 +1038,7 @@ func newServer(env Env) (*Server, error) {
 	s.traffic.load()
 	s.userTraffic.load()
 	s.trafficDaily.load()
+	s.subConvert.load()
 	s.nodePushSeen.load()
 	s.nodeTrafficSeen.load()
 	s.nodes.load()
