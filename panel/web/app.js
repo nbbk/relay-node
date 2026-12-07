@@ -8044,13 +8044,67 @@ async function openSubGroupModal(group) {
   } catch (e) {
     if (memBox) memBox.innerHTML = '<div class="error-box">成员列表加载失败：' + esc(e.message) + '</div>';
   }
+  // v1.4.83：成员列表加搜索＋分页＋跳页＋每页条数（跟勾选树同一套做法：
+  // wirePager／pagerHtml／paginate，条数与树共用同一个 localStorage 键）。
+  // 勾选存在 selectedMemberIds 集合里（事实来源），不在 DOM 里读——
+  // 翻页后别的页的框不在页面上，保存时读 DOM 会丢勾选。集合初值就是
+  // 当前组已有的成员；点框只改集合＋小结文字，不重渲染。
+  const selectedMemberIds = new Set((group ? group.members || [] : []).filter((x) => x.kind === 'user').map((x) => x.id));
+  let memberQuery = '';
+  let memberPage = 1;
+  let memberPageSize = subTreeStoredPageSize();
+  let memberPageInfo = { cur: 1, totalPages: 1 };
+  const memberSummaryText = () => selectedMemberIds.size ? '已选 ' + selectedMemberIds.size + ' 个成员' : '未选任何成员';
   const renderMembers = () => {
     if (!memBox) return;
-    const curUserIds = new Set((group ? group.members || [] : []).filter((x) => x.kind === 'user').map((x) => x.id));
+    const s = memberQuery.trim().toLowerCase();
+    const filtered = s ? members.users.filter((u) => (u.name || '').toLowerCase().indexOf(s) !== -1) : members.users;
+    const pg = paginate(filtered, memberPage, memberPageSize);
+    memberPage = pg.cur;
+    memberPageInfo = { cur: pg.cur, totalPages: pg.totalPages };
     let h = '<p class="small"><b>成员</b></p>';
     h += '<p class="small" style="margin-top:8px"><b>订阅用户</b></p>';
-    h += members.users.length ? members.users.map((u) => '<label class="checkbox-row"><input type="checkbox" data-group-member-user="' + esc(u.id) + '"' + (curUserIds.has(u.id) ? ' checked' : '') + '><span>' + esc(u.name || '') + (u.group_id && u.group_id !== (group ? group.id : '') ? ' <span class="muted small">（在分组「' + esc(u.group_name || '') + '」里）</span>' : '') + '</span></label>').join('') : '<p class="muted small">还没有订阅用户。</p>';
+    h += '<input type="text" data-member-search placeholder="搜索成员（名字）" value="' + esc(memberQuery) + '" aria-label="搜索成员">';
+    h += '<p class="muted small" data-member-summary style="margin:6px 0 0">' + esc(memberSummaryText()) + '</p>';
+    if (!members.users.length) {
+      h += '<p class="muted small">还没有订阅用户。</p>';
+    } else if (!pg.slice.length) {
+      h += '<p class="muted small">没有匹配的成员。</p>';
+    } else {
+      h += pg.slice.map((u) => '<label class="checkbox-row"><input type="checkbox" data-group-member-user="' + esc(u.id) + '"' + (selectedMemberIds.has(u.id) ? ' checked' : '') + '><span>' + esc(u.name || '') + (u.group_id && u.group_id !== (group ? group.id : '') ? ' <span class="muted small">（在分组「' + esc(u.group_name || '') + '」里）</span>' : '') + '</span></label>').join('');
+    }
+    h += pagerHtml(pg.total, pg.cur, pg.totalPages, 'membersub', { size: memberPageSize });
     memBox.innerHTML = h;
+    wireMembers();
+  };
+  const wireMembers = () => {
+    $$('[data-group-member-user]', memBox).forEach((cb) => cb.addEventListener('change', () => {
+      const id = cb.dataset.groupMemberUser;
+      if (cb.checked) selectedMemberIds.add(id); else selectedMemberIds.delete(id);
+      const sum = memBox.querySelector('[data-member-summary]');
+      if (sum) sum.textContent = memberSummaryText();
+    }));
+    // 搜索：输完即过滤（先过滤再分页），重渲染后把焦点与光标还给搜索框。
+    // v1.4.82 同款：输入法组词时 input 事件的 isComposing 为 true，此时不重
+    // 渲染，等 compositionend 后再跑一次过滤，否则中文打不出来。
+    const si = memBox.querySelector('[data-member-search]');
+    if (si) {
+      const applySearch = () => {
+        memberQuery = si.value;
+        memberPage = 1;
+        renderMembers();
+        const ni = memBox.querySelector('[data-member-search]');
+        if (ni) { ni.focus(); try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) { /* 没有这方法就跳过 */ } }
+      };
+      si.addEventListener('input', (e) => {
+        if (e.isComposing) return;
+        applySearch();
+      });
+      si.addEventListener('compositionend', () => { applySearch(); });
+    }
+    // 分页条（命名空间 membersub，沿用 wirePager／pagerHtml；命名空间里
+    // 不能带横线——wirePager 读的是 dataset[ns + 'Page']）。
+    wirePager(memBox, 'membersub', memberPageInfo.cur, memberPageInfo.totalPages, (pg) => { memberPage = pg; renderMembers(); }, (v) => { savePageSize(v); memberPageSize = v; memberPage = 1; renderMembers(); });
   };
   renderMembers();
   onIn(m, '[data-group-cancel]', 'click', closeModal);
@@ -8058,7 +8112,9 @@ async function openSubGroupModal(group) {
     const name = ((m.querySelector('[data-group-name]') || {}).value || '').trim();
     if (!name) { showGroupErr('请先填分组名字'); return; }
     const selection = subEditTreeSelection(checked);
-    const members = $$('[data-group-member-user]', m).filter((cb) => cb.checked).map((cb) => ({ kind: 'user', id: cb.dataset.groupMemberUser }));
+    // v1.4.83：保存读 selectedMemberIds 集合，不读页面上的框——翻页后别的页
+    // 的框不在 DOM 里，读 DOM 会丢勾选；集合就是事实来源。
+    const members = Array.from(selectedMemberIds).map((id) => ({ kind: 'user', id }));
     // v1.4.47：后端节点 id 从树里勾的节点派生（与后端 derivation 一致，
     // 树是唯一事实来源）；不勾节点 = 组级指派下成员上不了任何后端节点。
     const backend_node_ids = subEditTreeNodeIDs(checked);
