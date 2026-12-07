@@ -8235,6 +8235,11 @@ function initSubGroups() {
 // opts.showNodes（v1.4.41，独立合并订阅的编辑树）：每面板再列后端节点
 // （与落地同一套勾选交互，键是 panel:node:<节点 id>）；分组／订阅用户
 // 的树不传这个选项，行为原样。
+// v1.4.81：勾选树每页条数——默认 10（弹窗里 10 行一页刚好）；以前在别的
+// 列表里选过条数就沿用那个记住的值（全站 localStorage 共用一个键）。
+function subTreeStoredPageSize() {
+  try { const v = Number(localStorage.getItem(PAGE_SIZE_KEY)); return PAGE_SIZE_OPTIONS.indexOf(v) !== -1 ? v : 10; } catch (e) { return 10; }
+}
 function renderSubEditTree(container, panels, checked, opts) {
   const showNodes = !!(opts && opts.showNodes);
   if (!container) return;
@@ -8247,40 +8252,128 @@ function renderSubEditTree(container, panels, checked, opts) {
   const total = panels.reduce((n, p) => n + panelItems(p).length, 0);
   const totalLandings = panels.reduce((n, p) => n + (p.landings || []).length, 0);
   const totalNodes = total - totalLandings;
-  let h = '<label class="checkbox-row"><input type="checkbox" data-edit-all><span>全选全部面板（共 ' + (showNodes ? total + ' 项：' + totalLandings + ' 个落地＋' + totalNodes + ' 个后端节点' : total + ' 个落地') + '）</span></label>';
+  // ---- v1.4.81：视图状态（只影响显示，不影响勾选） ----
+  // 展开／页码／条数／搜索记在闭包里，不混进 checked；翻页、收起、搜索都只
+  // 重渲染，不动 checked。分页单位是节点行（入站藏在折叠里不占页数），
+  // 落地行不参与分页（数量少、是老系统遗留）。
+  let pageSize = subTreeStoredPageSize();
+  let query = '';
+  const expandedPanels = new Set();
+  const expandedNodes = new Set();
+  const panelPages = {};
+  let pageInfo = {}; // 面板序号 -> {cur, totalPages}（本次渲染算出来的，供 wirePager 用）
   panels.forEach((p) => {
-    const nodes = showNodes ? (p.nodes || []) : [];
-    h += '<div style="margin-top:10px"><label class="checkbox-row"><input type="checkbox" data-edit-panel="' + esc(p.id) + '"><b>' + esc(p.name) + '</b><span class="muted small">（' + p.landings.length + ' 个落地' + (nodes.length ? '、' + nodes.length + ' 个后端节点' : '') + (p.online === false ? '，离线' : '') + '）</span></label>';
-    if (!p.landings.length) {
-      h += '<p class="muted small" style="margin:4px 0 0 28px">没有落地。</p>';
-    } else {
-      p.landings.forEach((l) => {
-        const key = subTreeKey(p.id, l.index);
-        h += '<div style="margin:4px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-landing="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(l.title) + ' <span class="small">#' + esc(l.index) + '</span></span></label></div>';
-      });
-    }
-    if (showNodes) {
-      if (!nodes.length) {
-        h += '<p class="muted small" style="margin:4px 0 0 28px">没有后端节点。</p>';
+    panelPages[p.id] = 1;
+    if (panelItems(p).some((it) => checked[it.key])) expandedPanels.add(p.id);
+    if (showNodes) (p.nodes || []).forEach((n) => {
+      if ((n.inbounds || []).some((ib) => checked[subTreeInboundKey(p.id, n.id, ib.tag)])) expandedNodes.add(subTreeNodeKey(p.id, n.id));
+    });
+  });
+  const q = () => query.trim().toLowerCase();
+  const nodeNameMatches = (n) => {
+    const s = q();
+    if (!s) return true;
+    return (n.name || '').toLowerCase().indexOf(s) !== -1 || (n.address || '').toLowerCase().indexOf(s) !== -1;
+  };
+  const nodeMatches = (n) => {
+    if (nodeNameMatches(n)) return true;
+    const s = q();
+    return (n.inbounds || []).some((ib) => (ib.tag || '').toLowerCase().indexOf(s) !== -1);
+  };
+  const landingMatches = (l) => {
+    const s = q();
+    if (!s) return true;
+    return (l.title || '').toLowerCase().indexOf(s) !== -1;
+  };
+  const panelVisible = (p) => {
+    if (!q()) return true;
+    return (p.landings || []).some(landingMatches) || (showNodes && (p.nodes || []).some(nodeMatches));
+  };
+  const nodeInboundChecked = (p, n) => (n.inbounds || []).filter((ib) => checked[subTreeInboundKey(p.id, n.id, ib.tag)]).length;
+  const panelCheckedCount = (p) => panelItems(p).filter((it) => checked[it.key]).length;
+  const treeSummaryText = () => {
+    let nl = 0, nn = 0, ni = 0;
+    Object.keys(checked).forEach((k) => {
+      if (!isSubTreeItemKey(k)) {
+        const nk = k.slice(0, k.lastIndexOf(':'));
+        if (checked[nk]) ni++;
+        return;
+      }
+      if (k.indexOf(':node:') >= 0) nn++; else nl++;
+    });
+    const parts = [];
+    if (nl) parts.push(nl + ' 个落地');
+    if (nn) parts.push(nn + ' 个节点');
+    if (ni) parts.push(ni + ' 条入站');
+    return parts.length ? '已选' + parts.join('、') : '未选任何内容';
+  };
+  const render = () => {
+    const s = q();
+    pageInfo = {};
+    let h = '<label class="checkbox-row"><input type="checkbox" data-edit-all><span>全选全部面板（共 ' + (showNodes ? total + ' 项：' + totalLandings + ' 个落地＋' + totalNodes + ' 个后端节点' : total + ' 个落地') + '）</span></label>';
+    h += '<input type="text" data-tree-search placeholder="搜索节点（名字／地址／入站）" value="' + esc(query) + '" aria-label="搜索节点">';
+    h += '<p class="muted small" data-tree-summary style="margin:6px 0 0">' + esc(treeSummaryText()) + '</p>';
+    panels.forEach((p, pi) => {
+      if (!panelVisible(p)) return;
+      const nodes = showNodes ? (p.nodes || []) : [];
+      const items = panelItems(p);
+      const expanded = !!s || expandedPanels.has(p.id);
+      h += '<div style="margin-top:10px"><div class="subtree-head"><button type="button" class="subtree-toggle" data-panel-toggle="' + esc(p.id) + '" aria-expanded="' + expanded + '">' + (expanded ? '▾' : '▸') + '</button><label class="checkbox-row"><input type="checkbox" data-edit-panel="' + esc(p.id) + '"><b>' + esc(p.name) + '</b><span class="muted small">（' + p.landings.length + ' 个落地' + (nodes.length ? '、' + nodes.length + ' 个后端节点' : '') + (p.online === false ? '，离线' : '') + '）</span></label>' + (items.length ? '<span class="muted small" data-panel-summary="' + esc(p.id) + '">已选 ' + panelCheckedCount(p) + '/' + items.length + '</span>' : '') + '</div>';
+      if (!expanded) { h += '</div>'; return; }
+      h += '<div data-panel-body="' + esc(p.id) + '">';
+      const landings = (p.landings || []).filter(landingMatches);
+      if (!p.landings.length) {
+        h += '<p class="muted small" style="margin:4px 0 0 28px">没有落地。</p>';
+      } else if (!landings.length) {
+        h += '<p class="muted small" style="margin:4px 0 0 28px">没有匹配的落地。</p>';
       } else {
-        h += '<p class="small" style="margin:8px 0 0 28px"><b>后端节点</b> <span class="muted">（节点下不勾入站 = 该节点全部入站；勾了哪条就只出哪条）</span></p>';
-        nodes.forEach((n) => {
-          const key = subTreeNodeKey(p.id, n.id);
-          const sub = n.address ? esc(n.address) : (n.health ? esc(n.health) : '');
-          h += '<div style="margin:4px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-node="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(n.name) + (sub ? ' <span class="muted small">' + sub + '</span>' : '') + ' <span class="tag">后端节点</span></span></label>';
-          // v1.4.47：节点下的入站（第三级）。入站框不参与面板／全选的
-          // 计数——不勾 = 全部入站，勾了才是收窄。
-          (n.inbounds || []).forEach((ib) => {
-            const ikey = subTreeInboundKey(p.id, n.id, ib.tag);
-            h += '<div style="margin:2px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-inbound="' + esc(ikey) + '"' + (checked[ikey] ? ' checked' : '') + '><span>' + esc(ib.tag) + (ib.protocol ? ' <span class="muted small">' + esc(ib.protocol) + '</span>' : '') + '</span></label></div>';
-          });
-          h += '</div>';
+        landings.forEach((l) => {
+          const key = subTreeKey(p.id, l.index);
+          h += '<div style="margin:4px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-landing="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(l.title) + ' <span class="small">#' + esc(l.index) + '</span></span></label></div>';
         });
       }
-    }
-    h += '</div>';
-  });
-  container.innerHTML = h;
+      if (showNodes) {
+        if (!nodes.length) {
+          h += '<p class="muted small" style="margin:4px 0 0 28px">没有后端节点。</p>';
+        } else {
+          h += '<p class="small" style="margin:8px 0 0 28px"><b>后端节点</b> <span class="muted">（节点下不勾入站 = 该节点全部入站；勾了哪条就只出哪条）</span></p>';
+          const matched = nodes.filter(nodeMatches);
+          if (!matched.length) {
+            h += '<p class="muted small" style="margin:4px 0 0 28px">没有匹配的后端节点。</p>';
+          } else {
+            const pg = paginate(matched, panelPages[p.id] || 1, pageSize);
+            panelPages[p.id] = pg.cur;
+            pageInfo[pi] = { cur: pg.cur, totalPages: pg.totalPages };
+            pg.slice.forEach((n) => {
+              const key = subTreeNodeKey(p.id, n.id);
+              const sub = n.address ? esc(n.address) : (n.health ? esc(n.health) : '');
+              const ibs = n.inbounds || [];
+              const nIn = nodeInboundChecked(p, n);
+              const nodeExpanded = !!s || expandedNodes.has(key);
+              const ibSummary = !ibs.length ? '' : (nIn ? '已选 ' + nIn + '/' + ibs.length + ' 入站' : '全部入站');
+              h += '<div style="margin:4px 0 0 28px"><div class="subtree-head">' +
+                (ibs.length ? '<button type="button" class="subtree-toggle" data-node-toggle="' + esc(key) + '" aria-expanded="' + nodeExpanded + '">' + (nodeExpanded ? '▾' : '▸') + '</button>' : '<span class="subtree-toggle" aria-hidden="true" style="visibility:hidden"></span>') +
+                '<label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-node="' + esc(key) + '"' + (checked[key] ? ' checked' : '') + '><span>' + esc(n.name) + (sub ? ' <span class="muted small">' + sub + '</span>' : '') + ' <span class="tag">后端节点</span></span></label>' +
+                (ibSummary ? '<span class="muted small" data-node-summary="' + esc(key) + '">' + ibSummary + '</span>' : '') + '</div>';
+              if (ibs.length && nodeExpanded) {
+                const showIbs = (s && !nodeNameMatches(n)) ? ibs.filter((ib) => (ib.tag || '').toLowerCase().indexOf(s) !== -1) : ibs;
+                showIbs.forEach((ib) => {
+                  const ikey = subTreeInboundKey(p.id, n.id, ib.tag);
+                  h += '<div style="margin:2px 0 0 28px"><label class="checkbox-row" style="margin:0"><input type="checkbox" data-edit-inbound="' + esc(ikey) + '"' + (checked[ikey] ? ' checked' : '') + '><span>' + esc(ib.tag) + (ib.protocol ? ' <span class="muted small">' + esc(ib.protocol) + '</span>' : '') + '</span></label></div>';
+                });
+              }
+              h += '</div>';
+            });
+            h += pagerHtml(pg.total, pg.cur, pg.totalPages, 'subtreep' + pi, { size: pageSize });
+          }
+        }
+      }
+      h += '</div></div>';
+    });
+    container.innerHTML = h;
+    wireAll();
+    refresh();
+  };
   const refresh = () => {
     $$('[data-edit-panel]', container).forEach((cb) => {
       const pid = cb.dataset.editPanel;
@@ -8294,6 +8387,26 @@ function renderSubEditTree(container, panels, checked, opts) {
     const all = container.querySelector('[data-edit-all]');
     const n = Object.keys(checked).filter(isSubTreeItemKey).length;
     if (all) { all.checked = total > 0 && n === total; all.indeterminate = n > 0 && n < total; }
+    // v1.4.81：小结行（面板“已选 x/y”、节点“全部入站／已选 x/y 入站”、顶部汇总）只改文字，不重渲染。
+    $$('[data-panel-summary]', container).forEach((el) => {
+      const panel = panels.find((p) => p.id === el.dataset.panelSummary);
+      if (!panel) return;
+      const items = panelItems(panel);
+      el.textContent = items.length ? '已选 ' + panelCheckedCount(panel) + '/' + items.length : '';
+    });
+    $$('[data-node-summary]', container).forEach((el) => {
+      const key = el.dataset.nodeSummary;
+      const i = key.indexOf(':node:');
+      if (i < 0) return;
+      const panel = panels.find((p) => p.id === key.slice(0, i));
+      const node = panel ? (panel.nodes || []).find((x) => subTreeNodeKey(panel.id, x.id) === key) : null;
+      if (!node) return;
+      const ibs = node.inbounds || [];
+      const nIn = nodeInboundChecked(panel, node);
+      el.textContent = !ibs.length ? '' : (nIn ? '已选 ' + nIn + '/' + ibs.length + ' 入站' : '全部入站');
+    });
+    const ts = container.querySelector('[data-tree-summary]');
+    if (ts) ts.textContent = treeSummaryText();
   };
   // 清掉某个前缀下的全部入站勾选（v1.4.47）：节点／面板／全选取消时，
   // 它下面的入站框一起取消、键一起删——入站只在节点勾着时才有意义。
@@ -8301,56 +8414,88 @@ function renderSubEditTree(container, panels, checked, opts) {
     Object.keys(checked).forEach((k) => { if (!isSubTreeItemKey(k) && k.startsWith(prefix)) delete checked[k]; });
     $$('[data-edit-inbound]', container).forEach((ib) => { if ((ib.dataset.editInbound || '').startsWith(prefix)) ib.checked = false; });
   };
-  $$('[data-edit-all]', container).forEach((cb) => cb.addEventListener('change', () => {
-    const on = cb.checked;
-    panels.forEach((p) => panelItems(p).forEach((it) => {
-      if (on) checked[it.key] = true;
-      else delete checked[it.key];
+  const wireAll = () => {
+    // 折叠开关（只重渲染，不动 checked）。
+    $$('[data-panel-toggle]', container).forEach((b) => b.addEventListener('click', () => {
+      const pid = b.dataset.panelToggle;
+      if (expandedPanels.has(pid)) expandedPanels.delete(pid); else expandedPanels.add(pid);
+      render();
     }));
-    if (!on) clearInboundKeys('');
-    $$('[data-edit-panel]', container).forEach((c) => { c.checked = on; c.indeterminate = false; });
-    $$('[data-edit-landing],[data-edit-node]', container).forEach((c) => { c.checked = on; });
-    refresh();
-  }));
-  $$('[data-edit-panel]', container).forEach((cb) => cb.addEventListener('change', () => {
-    const pid = cb.dataset.editPanel;
-    const panel = panels.find((p) => p.id === pid);
-    if (!panel) return;
-    panelItems(panel).forEach((it) => {
-      if (cb.checked) checked[it.key] = true;
-      else delete checked[it.key];
+    $$('[data-node-toggle]', container).forEach((b) => b.addEventListener('click', () => {
+      const key = b.dataset.nodeToggle;
+      if (expandedNodes.has(key)) expandedNodes.delete(key); else expandedNodes.add(key);
+      render();
+    }));
+    // 搜索：输完即过滤（先过滤再分页），重渲染后把焦点与光标还给搜索框。
+    const si = container.querySelector('[data-tree-search]');
+    if (si) si.addEventListener('input', () => {
+      query = si.value;
+      panels.forEach((p) => { panelPages[p.id] = 1; });
+      render();
+      const ni = container.querySelector('[data-tree-search]');
+      if (ni) { ni.focus(); try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) { /* 没有这方法就跳过 */ } }
     });
-    if (!cb.checked) clearInboundKeys(pid + ':');
-    $$('[data-edit-landing],[data-edit-node]', container).forEach((lc) => { if ((lc.dataset.editLanding || lc.dataset.editNode || '').startsWith(pid + ':')) lc.checked = cb.checked; });
-    refresh();
-  }));
-  $$('[data-edit-landing],[data-edit-node]', container).forEach((cb) => cb.addEventListener('change', () => {
-    const key = cb.dataset.editLanding || cb.dataset.editNode;
-    if (cb.checked) checked[key] = true;
-    else {
-      delete checked[key];
-      if (cb.dataset.editNode) clearInboundKeys(key + ':');
-    }
-    refresh();
-  }));
-  $$('[data-edit-inbound]', container).forEach((cb) => cb.addEventListener('change', () => {
-    const key = cb.dataset.editInbound;
-    if (cb.checked) {
-      checked[key] = true;
-      // v1.4.48：勾入站自动勾上它的父节点（与“取消节点时清掉它下面
-      // 入站”对称）——入站键只在节点勾着时才收进 selection，只勾入站
-      // 不勾节点时保存会发空集合（前端还弹“已保存”）。父节点勾上后
-      // refresh() 会把面板／全选的半选态一起刷回来。
-      const nodeKey = key.slice(0, key.lastIndexOf(':'));
-      if (!checked[nodeKey]) {
-        checked[nodeKey] = true;
-        $$('[data-edit-node]', container).forEach((nc) => { if (nc.dataset.editNode === nodeKey) nc.checked = true; });
+    // 分页条（每面板一个命名空间 subtreep<序号>，沿用 wirePager／pagerHtml；
+// 命名空间里不能带横线——wirePager 读的是 dataset[ns + 'Page']，带横线
+// 的 data-subtree-p0-page 对应的是 dataset.subtreeP0Page，对不上号）。
+    panels.forEach((p, pi) => {
+      const info = pageInfo[pi];
+      if (!info) return;
+      const ns = 'subtreep' + pi;
+      wirePager(container, ns, info.cur, info.totalPages, (pg) => { panelPages[p.id] = pg; render(); }, (v) => { savePageSize(v); pageSize = v; panelPages[p.id] = 1; render(); });
+    });
+    $$('[data-edit-all]', container).forEach((cb) => cb.addEventListener('change', () => {
+      const on = cb.checked;
+      panels.forEach((p) => panelItems(p).forEach((it) => {
+        if (on) checked[it.key] = true;
+        else delete checked[it.key];
+      }));
+      if (!on) clearInboundKeys('');
+      $$('[data-edit-panel]', container).forEach((c) => { c.checked = on; c.indeterminate = false; });
+      $$('[data-edit-landing],[data-edit-node]', container).forEach((c) => { c.checked = on; });
+      refresh();
+    }));
+    $$('[data-edit-panel]', container).forEach((cb) => cb.addEventListener('change', () => {
+      const pid = cb.dataset.editPanel;
+      const panel = panels.find((p) => p.id === pid);
+      if (!panel) return;
+      panelItems(panel).forEach((it) => {
+        if (cb.checked) checked[it.key] = true;
+        else delete checked[it.key];
+      });
+      if (!cb.checked) clearInboundKeys(pid + ':');
+      $$('[data-edit-landing],[data-edit-node]', container).forEach((lc) => { if ((lc.dataset.editLanding || lc.dataset.editNode || '').startsWith(pid + ':')) lc.checked = cb.checked; });
+      refresh();
+    }));
+    $$('[data-edit-landing],[data-edit-node]', container).forEach((cb) => cb.addEventListener('change', () => {
+      const key = cb.dataset.editLanding || cb.dataset.editNode;
+      if (cb.checked) checked[key] = true;
+      else {
+        delete checked[key];
+        if (cb.dataset.editNode) clearInboundKeys(key + ':');
       }
-    } else delete checked[key];
-    refresh();
-  }));
-  refresh();
+      refresh();
+    }));
+    $$('[data-edit-inbound]', container).forEach((cb) => cb.addEventListener('change', () => {
+      const key = cb.dataset.editInbound;
+      if (cb.checked) {
+        checked[key] = true;
+        // v1.4.48：勾入站自动勾上它的父节点（与“取消节点时清掉它下面
+        // 入站”对称）——入站键只在节点勾着时才收进 selection，只勾入站
+        // 不勾节点时保存会发空集合（前端还弹“已保存”）。父节点勾上后
+        // refresh() 会把面板／全选的半选态一起刷回来。
+        const nodeKey = key.slice(0, key.lastIndexOf(':'));
+        if (!checked[nodeKey]) {
+          checked[nodeKey] = true;
+          $$('[data-edit-node]', container).forEach((nc) => { if (nc.dataset.editNode === nodeKey) nc.checked = true; });
+        }
+      } else delete checked[key];
+      refresh();
+    }));
+  };
+  render();
 }
+
 // 把勾选映射收成后端要的 selection 数组。节点键 panel:node:<id> 收成
 // {panel, node}，节点下勾了入站的再带 inbounds（v1.4.47；不勾入站
 // = 全部入站，inbounds 字段不发）；落地键 panel:<编号> 收成

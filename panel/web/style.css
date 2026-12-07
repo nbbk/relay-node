@@ -874,3 +874,12 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   .ann-table-wrap table{min-width:680px}
   .ann-table-wrap td:nth-child(3){min-width:180px}
 }
+
+/* ---- v1.4.81：勾选树折叠＋搜索＋分页 ---- */
+/* 折叠行：箭头按钮＋复选框行＋小结横排；窄屏（390px）下换行不断字、不溢出。
+   箭头按钮在 label 外面，点箭头不会误触复选框。 */
+.subtree-head{display:flex; align-items:center; gap:2px; flex-wrap:wrap}
+.subtree-head .checkbox-row{flex:1 1 auto; min-width:0; margin:0}
+.subtree-toggle{flex:none; width:26px; height:26px; padding:0; background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--muted); font-size:12px; line-height:1; cursor:pointer}
+.subtree-toggle:hover{background:var(--surface-muted)}
+[data-tree-search]{margin-top:8px}
