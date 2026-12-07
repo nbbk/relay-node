@@ -7244,25 +7244,39 @@ function scDownloadTxt() {
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-function scCheckSelected() {
+// 批量连通性检测：后端一次最多接 50 个（handleSubConvertCheck），勾选多了
+// 就按 50 个一批顺序发、结果逐批合并（1.4.87：74 个一次发过去会被 400 打
+// 回来，整批全灭）。
+const SC_CHECK_BATCH = 50;
+async function scCheckSelected() {
   const targets = [];
   scState.nodes.forEach((n, i) => {
     if (scState.selected.has(i) && n.parsed && n.host && n.port) targets.push({ index: i, host: n.host, port: n.port });
   });
   if (!targets.length) { toast('先勾选要检测的节点'); return; }
   scState.checking = true; renderSubConvert();
-  apiPost('/api/v1/subconvert/check', { nodes: targets.map((t) => ({ host: t.host, port: t.port })) })
-    .then((r) => {
-      scState.checking = false;
+  try {
+    for (let off = 0; off < targets.length; off += SC_CHECK_BATCH) {
+      const batch = targets.slice(off, off + SC_CHECK_BATCH);
+      const r = await apiPost('/api/v1/subconvert/check', { nodes: batch.map((t) => ({ host: t.host, port: t.port })) });
       const results = (r && r.results) || [];
-      results.forEach((res, k) => { if (targets[k]) scState.checkResults[targets[k].index] = !!res.ok; });
-      renderSubConvert();
-    })
-    .catch(() => { scState.checking = false; toast('检测失败'); renderSubConvert(); });
+      results.forEach((res, k) => { if (batch[k]) scState.checkResults[batch[k].index] = !!res.ok; });
+      renderSubConvert(); // 逐批出结果，行上徽标逐步亮起，即是进度
+    }
+  } catch (e) {
+    // 某批失败就停在这一批，已出的结果保留；报错弹服务端原文（1.4.85 把
+    // 原文吞掉、只弹“检测失败”，用户看不出是超 50 个被拒）。
+    toast('检测失败：' + ((e && e.message) || '未知错误'));
+  } finally {
+    scState.checking = false; renderSubConvert();
+  }
 }
 function scGenerate() {
-  const links = scExportLinks();
-  if (!links) { toast('先勾选要导出的节点'); return; }
+  // 后端要的是 links 数组（[]string）；scExportLinks 返回的是换行拼起来的
+  // 整串，直接发过去解码失败、永远报“请求格式不对”（1.4.87）。这里从勾选
+  // 节点直接拼数组；复制链接与下载 .txt 仍用 scExportLinks 的字符串。
+  const links = scSelectedNodes().map((n) => scFinalLink(n, scState.prefix));
+  if (!links.length) { toast('先勾选要导出的节点'); return; }
   scState.busy = true; renderSubConvert();
   apiPost('/api/v1/subconvert/generate', { links })
     .then((r) => {
