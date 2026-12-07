@@ -412,14 +412,14 @@ func TestLocalNodeIDsFromSelection1447(t *testing.T) {
 // ---------- 7. 版本断言 ----------
 
 func TestVersion1447(t *testing.T) {
-	if Version != "1.4.81" {
+	if Version != "1.4.82" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.81" {
+	if strings.TrimSpace(string(vb)) != "1.4.82" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }

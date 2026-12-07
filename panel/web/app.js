@@ -8427,14 +8427,24 @@ function renderSubEditTree(container, panels, checked, opts) {
       render();
     }));
     // 搜索：输完即过滤（先过滤再分页），重渲染后把焦点与光标还给搜索框。
+    // v1.4.82：输入法组词（中文拼音）时 input 事件的 isComposing 为 true，
+    // 此时不重渲染——每敲一个键就销毁重建搜索框会打断组词、候选框消失、
+    // 字打不出来；等 compositionend 后再跑一次过滤。
     const si = container.querySelector('[data-tree-search]');
-    if (si) si.addEventListener('input', () => {
-      query = si.value;
-      panels.forEach((p) => { panelPages[p.id] = 1; });
-      render();
-      const ni = container.querySelector('[data-tree-search]');
-      if (ni) { ni.focus(); try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) { /* 没有这方法就跳过 */ } }
-    });
+    if (si) {
+      const applySearch = () => {
+        query = si.value;
+        panels.forEach((p) => { panelPages[p.id] = 1; });
+        render();
+        const ni = container.querySelector('[data-tree-search]');
+        if (ni) { ni.focus(); try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) { /* 没有这方法就跳过 */ } }
+      };
+      si.addEventListener('input', (e) => {
+        if (e.isComposing) return;
+        applySearch();
+      });
+      si.addEventListener('compositionend', () => { applySearch(); });
+    }
     // 分页条（每面板一个命名空间 subtreep<序号>，沿用 wirePager／pagerHtml；
 // 命名空间里不能带横线——wirePager 读的是 dataset[ns + 'Page']，带横线
 // 的 data-subtree-p0-page 对应的是 dataset.subtreeP0Page，对不上号）。
