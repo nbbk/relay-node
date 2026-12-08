@@ -1161,7 +1161,11 @@ func (s *Server) sampleRelayRouteTraffic() {
 func (s *Server) rollUserPeriods(now time.Time) bool {
 	changed := false
 	needApply := false
-	rolled := map[string]bool{}
+	// resumed 本次翻周期后用户记录已不再停用（没停过、或刚因流量恢复）：
+	// 只有这些用户的本地转发才跟着恢复；"both" 降级成 "expired"、"expired"、
+	// "手动停用"的转发保持停用（v1.4.91；原来只看 rolled 就清，会把手动
+	// 停用和到期停用的用户转发也放开）。
+	resumed := map[string]bool{}
 	roll := func(limitMode, resetMode string, resetDay int, nextResetAt *string, disabled *bool, disabledReason *string) bool {
 		if limitMode != "monthly" || *nextResetAt == "" {
 			return false
@@ -1174,10 +1178,17 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 			return false
 		}
 		*nextResetAt = nextResetOccurrence(resetDayForMode(resetMode, resetDay, next), now).Format(time.RFC3339)
-		if *disabled && *disabledReason == "traffic" {
-			*disabled = false
-			*disabledReason = ""
-			needApply = true
+		if *disabled {
+			switch *disabledReason {
+			case "traffic":
+				*disabled = false
+				*disabledReason = ""
+				needApply = true
+			case "both":
+				// v1.4.91：流量周期翻了，流量原因消除；到期原因还在，
+				// 降级成 "expired"、保持停用（转发也不恢复，见 1298）。
+				*disabledReason = "expired"
+			}
 		}
 		return true
 	}
@@ -1188,7 +1199,7 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 		}
 		if roll(u.TrafficLimitMode, u.ResetMode, u.ResetDay, &u.NextResetAt, &u.Disabled, &u.DisabledReason) {
 			key := userSubKey("subuser", u.ID)
-			rolled[key] = true
+			resumed[key] = !u.Disabled
 			rec := s.userTraffic.get(key)
 			s.userTraffic.mu.Lock()
 			rec.UpPeriod, rec.DownPeriod = 0, 0
@@ -1211,7 +1222,7 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 		}
 		if roll(ims.TrafficLimitMode, ims.ResetMode, ims.ResetDay, &ims.NextResetAt, &ims.Disabled, &ims.DisabledReason) {
 			key := indMergedSubKey(ims.ID)
-			rolled[key] = true
+			resumed[key] = !ims.Disabled
 			rec := s.userTraffic.get(key)
 			s.userTraffic.mu.Lock()
 			rec.UpPeriod, rec.DownPeriod = 0, 0
@@ -1265,6 +1276,12 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 		for i := range s.cfg.UserForwards {
 			if s.cfg.UserForwards[i].Key == key {
 				s.cfg.UserForwards[i].NextResetAt = newNext
+				// v1.4.91：这里保持翻周期就清停用。远程面板上的转发没有
+				// 对应的订阅记录，原因只存在管理面板的用户记录上，远程
+				// 面板无法做原因感知；管理面板的到期巡检
+				// （enforceUserExpiry）每分钟会重申停用，转发被放开后
+				// 1 分钟内会被重新停用。直接路径不受影响（agent 按用户
+				// 记录的 Disabled 走）。
 				if s.cfg.UserForwards[i].Disabled {
 					s.cfg.UserForwards[i].Disabled = false
 					needApply = true
@@ -1285,7 +1302,9 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 	}
 	if changed {
 		// 转发记录上的 NextResetAt 跟着订阅走（远程面板靠它离线执法）；
-		// 翻了周期的订阅，转发上的停用标志也清掉。
+		// 翻了周期且用户已完全恢复的订阅，转发上的停用标志也清掉。
+		// v1.4.91：只看 resumed（原来只看 rolled 就清，会把到期停用和
+		// 手动停用的用户转发也放开）。
 		for i := range s.cfg.UserForwards {
 			f := &s.cfg.UserForwards[i]
 			if u := findSubUserByID(s.cfg.SubUsers, f.SubID); u != nil && f.SubKind == "subuser" {
@@ -1294,7 +1313,7 @@ func (s *Server) rollUserPeriods(now time.Time) bool {
 			if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, f.SubID); ims != nil && f.SubKind == "indmerged" {
 				f.NextResetAt = ims.NextResetAt
 			}
-			if rolled[f.Key] && f.Disabled {
+			if resumed[f.Key] && f.Disabled {
 				f.Disabled = false
 			}
 		}
@@ -1387,6 +1406,65 @@ func (s *Server) enforceUserTrafficLimits() {
 	// quota 由同节拍跑的落地 enforceTrafficLimits 末尾统一重建
 	// （ensureTrafficChains 里已含用户端口的 quota 规则），这里不
 	// 再单独重建，避免一分钟内刷两次链。
+}
+
+// enforceUserExpiry 订阅用户到期自动停用（v1.4.91）：每分钟跑一次
+// （trafficLoop 里，enforceBackendNodeTrafficLimits 之后、
+// managesLocalRelay 门控之前——管理面板模式也要跑，订阅用户在管理面板上）。
+// 到期日当天仍可用、次日失效（复用 subExpired，与拉订阅 410 同一边界）。
+// 停用走现有停用状态机（原因 "expired"）：本地调 disableUserForwards，
+// 带远程落地的调 disableCentralUser（远程面板同样停用）。
+// 已停用的用户每分钟重申一次停用入口（本地幂等无操作；带远程落地的
+// 重发一遍下发，让失联后回来的远程面板在一个周期内补上——与超量时
+// enforceCentralUserTraffic 每分钟重发同款做法）。Telegram 与审计只在
+// 状态迁移时发（新停用、或 "traffic" 升级成 "both"），重申时不发。
+func (s *Server) enforceUserExpiry(now time.Time) {
+	disable := func(key, name string, sel []SubSelection, notify bool) {
+		display := name
+		if display == "" {
+			display = key
+		}
+		if hasRemoteSelection(sel) {
+			if t, ok := s.centralUserTargetForKey(key); ok {
+				s.disableCentralUser(t, "expired")
+			} else {
+				s.disableUserForwards(key, "expired")
+			}
+		} else {
+			s.disableUserForwards(key, "expired")
+		}
+		if notify {
+			s.sendTelegram("订阅到期：订阅 " + display + " 已自动停用（到期），续期后恢复")
+		}
+	}
+	for i := range s.cfg.SubUsers {
+		u := &s.cfg.SubUsers[i]
+		if !subExpired(u.ExpiresAt, now) {
+			continue
+		}
+		key := userSubKey("subuser", u.ID)
+		switch s.userDisabledReason(key) {
+		case "", "traffic":
+			// 新停用，或 "traffic" 升级成 "both"：到期事件是新信息，发提醒。
+			disable(key, u.Name, u.Selection, true)
+		default:
+			// 已停用（"expired"／"both"／"手动停用"）：幂等重申，不发提醒。
+			disable(key, u.Name, u.Selection, false)
+		}
+	}
+	for i := range s.cfg.IndependentMergedSubs {
+		ims := &s.cfg.IndependentMergedSubs[i]
+		if !subExpired(ims.ExpiresAt, now) {
+			continue
+		}
+		key := indMergedSubKey(ims.ID)
+		switch s.userDisabledReason(key) {
+		case "", "traffic":
+			disable(key, ims.Name, ims.Selection, true)
+		default:
+			disable(key, ims.Name, ims.Selection, false)
+		}
+	}
 }
 
 // userWarned80 / userWarned100 提醒去重标志（存在订阅记录上）。
@@ -1505,28 +1583,53 @@ func (s *Server) disableUserForwardsManual(key, actor string) (bool, error) {
 	return true, err
 }
 
+// upgradeDisabledReason 停用原因升级（v1.4.91）：已因流量停用的又到期、
+// 或已因到期停用的流量又到 100%，原因合成 "both"。已是 "both" 或原因
+// 相同的不动；"手动停用" 不参与合成（管理员手动停用的，自动原因不改写它）。
+func upgradeDisabledReason(cur *string, newReason string) bool {
+	if *cur == "both" || *cur == newReason {
+		return false
+	}
+	if (*cur == "traffic" && newReason == "expired") || (*cur == "expired" && newReason == "traffic") {
+		*cur = "both"
+		return true
+	}
+	return false
+}
+
 // applyDisableUserForwardsLocked 停用的状态机（不审计）：把订阅与转发记成
 // 已停用、保存、撤 endpoints、bump 已指派该用户的节点。返回是否真改了
 // 东西（已停用时返回 false，调用方据此决定要不要记审计）与重建错误。
 // v1.4.4：停用状态先落盘、节点先 bump，重建错误单独返回——调用方按
 // 需决定报不报错；无 relay 时 applyUserForwards 返回 nil，不报错。
+// v1.4.91：已停用的用户再因另一个原因停用时，原因升级成 "both"
+// （只改原因＋落盘，不 bump、不重建转发——已停用，节点早已拿掉这个人）。
 func (s *Server) applyDisableUserForwardsLocked(key, reason string) (bool, error) {
 	kind, id, found := strings.Cut(key, ":")
 	if !found {
 		return false, nil
 	}
 	changed := false
+	reasonUpgraded := false
 	if kind == "subuser" {
-		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil && !u.Disabled {
-			u.Disabled = true
-			u.DisabledReason = reason
-			changed = true
+		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
+			if !u.Disabled {
+				u.Disabled = true
+				u.DisabledReason = reason
+				changed = true
+			} else if upgradeDisabledReason(&u.DisabledReason, reason) {
+				reasonUpgraded = true
+			}
 		}
 	} else if kind == "indmerged" {
-		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil && !ims.Disabled {
-			ims.Disabled = true
-			ims.DisabledReason = reason
-			changed = true
+		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
+			if !ims.Disabled {
+				ims.Disabled = true
+				ims.DisabledReason = reason
+				changed = true
+			} else if upgradeDisabledReason(&ims.DisabledReason, reason) {
+				reasonUpgraded = true
+			}
 		}
 	}
 	for i := range s.cfg.UserForwards {
@@ -1534,6 +1637,12 @@ func (s *Server) applyDisableUserForwardsLocked(key, reason string) (bool, error
 			s.cfg.UserForwards[i].Disabled = true
 			changed = true
 		}
+	}
+	if reasonUpgraded && !changed {
+		// 纯原因升级：只落盘。返回 true，让 wrapper 记一条“自动停用订阅”
+		// 审计（原因写新原因，记录的是新到的那个停用事件本身）。
+		_ = s.saveConfig()
+		return true, nil
 	}
 	if !changed {
 		return false, nil
@@ -1559,6 +1668,25 @@ func (s *Server) userDisabledReason(key string) string {
 	} else if kind == "indmerged" {
 		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
 			return ims.DisabledReason
+		}
+	}
+	return ""
+}
+
+// userExpiresAtForKey 一条订阅的到期时间（"" = 永不过期或不存在）。
+// v1.4.91：resumeSub 的到期门用。
+func (s *Server) userExpiresAtForKey(key string) string {
+	kind, id, found := strings.Cut(key, ":")
+	if !found {
+		return ""
+	}
+	if kind == "subuser" {
+		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
+			return u.ExpiresAt
+		}
+	} else if kind == "indmerged" {
+		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
+			return ims.ExpiresAt
 		}
 	}
 	return ""
@@ -1667,44 +1795,95 @@ func (s *Server) syncUserForwardsWarning(kind, id, name string, sel []SubSelecti
 	return "订阅已保存，但" + strings.Join(warnings, "；") + "。没建起来的那部分暂时走共享端口、不限流，请处理后重新保存一次。"
 }
 
-// clearUserDisabled 解除一个订阅的停用（编辑调高上限、周期翻转后调用）：
-// 订阅记录与转发记录上的停用标志都清掉，下次 apply 时 endpoints 加
-// 回去。只改内存里的配置字段，保存由调用方负责。
-// 切片 3：停用解除同样改变节点上的有效用户集合，bump 已指派该用户的
-// 节点（调用方须持有 opMu；bump 自己拿 nodes.mu 落盘）。
-func (s *Server) clearUserDisabled(key string) {
+// clearDisabledCauseOnRecord 对一条订阅记录清掉其中一个停用原因：
+// sole 是 cause → 全清（Disabled=false、原因=""），返回 true；
+// "both" → 降级成 other、保持停用，返回 false；未停用、原因是另一个或
+// "手动停用" → 不动，返回 false。清 "traffic" 原因时一并清
+// TrafficWarned100（流量事件结束了，下次到 100% 还能再提醒）；清
+// "expired" 时不碰它（流量状态与到期无关）。
+func clearDisabledCauseOnRecord(disabled *bool, reason *string, warned100 *bool, cause, other string) bool {
+	if !*disabled {
+		return false
+	}
+	if *reason == cause {
+		*disabled = false
+		*reason = ""
+		if cause == "traffic" {
+			*warned100 = false
+		}
+		return true
+	}
+	if *reason == "both" {
+		*reason = other
+		if cause == "traffic" {
+			*warned100 = false
+		}
+		return false
+	}
+	return false
+}
+
+// clearUserDisabled 清掉一个订阅停用的其中一个原因（v1.4.91，原因感知；
+// 原来是全清）：原因 sole 是 cause 时完全恢复（清 Disabled/原因、清转发
+// 停用、bump 节点），返回 true；原因是 "both" 时降级成另一个原因、保持
+// 停用（只改原因，不动转发、不 bump），返回 false；其它情况不动。
+// 只改内存里的配置字段＋bump，保存与转发重建由调用方负责（原契约不变）。
+// 调用方：maybeResumeUser（cause "traffic"，编辑调高上限）、
+// maybeResumeExpiredUser（cause "expired"，编辑续期）。
+func (s *Server) clearUserDisabled(key, cause string) bool {
 	kind, id, found := strings.Cut(key, ":")
 	if !found {
-		return
+		return false
 	}
-	wasDisabled := false
+	other := "traffic"
+	if cause == "traffic" {
+		other = "expired"
+	}
+	resumed := false
 	if kind == "subuser" {
 		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
-			if u.Disabled {
-				wasDisabled = true
-			}
-			u.Disabled = false
-			u.DisabledReason = ""
-			u.TrafficWarned100 = false
+			resumed = clearDisabledCauseOnRecord(&u.Disabled, &u.DisabledReason, &u.TrafficWarned100, cause, other)
 		}
 	} else if kind == "indmerged" {
 		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
-			if ims.Disabled {
-				wasDisabled = true
-			}
-			ims.Disabled = false
-			ims.DisabledReason = ""
-			ims.TrafficWarned100 = false
+			resumed = clearDisabledCauseOnRecord(&ims.Disabled, &ims.DisabledReason, &ims.TrafficWarned100, cause, other)
 		}
+	}
+	if !resumed {
+		return false
 	}
 	for i := range s.cfg.UserForwards {
 		if s.cfg.UserForwards[i].Key == key {
 			s.cfg.UserForwards[i].Disabled = false
 		}
 	}
-	if wasDisabled {
-		s.bumpBackendNodesForUserLocked(key)
+	// 切片 3：停用解除同样改变节点上的有效用户集合，bump 已指派该用户的
+	// 节点（调用方须持有 opMu；bump 自己拿 nodes.mu 落盘）。
+	s.bumpBackendNodesForUserLocked(key)
+	return true
+}
+
+// userDisabledForExpiry 一条订阅当前是否因到期停用（原因 "expired" 或
+// "both"）。central 自动恢复分支用它做门：到期停用的不要恢复。
+func (s *Server) userDisabledForExpiry(key string) bool {
+	reason := s.userDisabledReason(key)
+	if reason != "expired" && reason != "both" {
+		return false
 	}
+	kind, id, found := strings.Cut(key, ":")
+	if !found {
+		return false
+	}
+	if kind == "subuser" {
+		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
+			return u.Disabled
+		}
+	} else if kind == "indmerged" {
+		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
+			return ims.Disabled
+		}
+	}
+	return false
 }
 
 // maybeResumeUser 编辑时调高上限后调用：如果该订阅之前因超量停用，
@@ -1733,8 +1912,33 @@ func (s *Server) maybeResumeUser(key string, limitBytes int64, limitMode string)
 	if userTrafficUsed(rec, limitMode) >= limitBytes {
 		return false
 	}
-	s.clearUserDisabled(key)
-	return true
+	return s.clearUserDisabled(key, "traffic")
+}
+
+// maybeResumeExpiredUser 续期后调用（v1.4.91）：编辑把 ExpiresAt 改到未来
+// 日期后，之前因到期停用的恢复启用；"both" 降级成 "traffic"、保持停用；
+// "traffic"／"手动停用" 不动。只改内存里的停用标志，保存与转发重建由
+// 调用方负责（与 maybeResumeUser 同款契约）；返回是否完全恢复。
+// 调用点在编辑处理器里 ExpiresAt 赋值之后、保存之前，只在改了到期时调。
+func (s *Server) maybeResumeExpiredUser(key string) bool {
+	kind, id, found := strings.Cut(key, ":")
+	if !found {
+		return false
+	}
+	var expiresAt string
+	if kind == "subuser" {
+		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
+			expiresAt = u.ExpiresAt
+		}
+	} else if kind == "indmerged" {
+		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
+			expiresAt = ims.ExpiresAt
+		}
+	}
+	if subExpired(expiresAt, time.Now()) {
+		return false
+	}
+	return s.clearUserDisabled(key, "expired")
 }
 
 // resumeUserForwards 恢复一个订阅的转发（续量/手动恢复）：清掉停用标志，

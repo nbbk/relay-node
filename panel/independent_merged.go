@@ -575,6 +575,9 @@ func (s *Server) handleIndMergedSubsUpdate(w http.ResponseWriter, r *http.Reques
 		}
 		if expiresGiven {
 			ims.ExpiresAt = expiresAt
+			// v1.4.91：续期恢复——到期改到未来日期后，之前因到期停用
+			// 的恢复启用（"both" 降级成 "traffic"、保持停用）。
+			s.maybeResumeExpiredUser(indMergedSubKey(id))
 		}
 		ims.TrafficLimitBytes = limitBytes
 		ims.TrafficLimitMode = limitMode

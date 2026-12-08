@@ -35,6 +35,10 @@ func (s *Server) trafficLoop() {
 		// 不依赖本地 relay），所以放在 managesLocalRelay 门前面；跑在
 		// 已有的 60 秒循环里，不新开后台任务与轮询。
 		s.enforceBackendNodeTrafficLimits()
+		// v1.4.91：订阅用户到期自动停用——挂在门控之前，管理面板模式
+		// 也要跑（订阅用户在管理面板上；enforceUserTrafficLimits 有
+		// managesLocalRelay 门，在管理面板上不跑，挂那对真用户无效）。
+		s.enforceUserExpiry(time.Now())
 		if !s.managesLocalRelay() {
 			continue
 		}

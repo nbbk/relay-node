@@ -2783,6 +2783,9 @@ func (s *Server) handleSubUsersUpdate(w http.ResponseWriter, r *http.Request) {
 		u.NextResetAt = nextResetAt
 		if expiresGiven {
 			u.ExpiresAt = expiresAt
+			// v1.4.91：续期恢复——到期改到未来日期后，之前因到期停用
+			// 的恢复启用（"both" 降级成 "traffic"、保持停用）。
+			s.maybeResumeExpiredUser(userSubKey("subuser", id))
 		}
 		// 登录账号（v1.4.27）：给了非空账号名就改；重设了密码就换哈希，
 		// 保存后吊销该用户的客户端会话。
@@ -3474,6 +3477,12 @@ func remoteLandingDisplayName(l remoteLandingSummary) string {
 // 采样不会再自动停（采样只按超量／到期执法）。
 func (s *Server) resumeSub(kind, id string) error {
 	key := userSubKey(kind, id)
+	// v1.4.91：已到期不要恢复——与流量门同款做法：条件还在就拒绝并指路，
+	// 否则点了启用 1 分钟内又被到期巡检重新停用，还会再发一条 Telegram。
+	// 续期才是正路（编辑里把到期改到未来日期，续期后自动恢复）。
+	if subExpired(s.userExpiresAtForKey(key), time.Now()) {
+		return fmt.Errorf("订阅已到期，恢复了下一分钟也会再停用；请先续期（把到期改到未来日期），续期后会自动恢复")
+	}
 	if s.userDisabledReason(key) != "手动停用" {
 		limit, mode, _, _, _, _, ok := s.userLimitForKey(key)
 		if !ok || limit <= 0 {

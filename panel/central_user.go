@@ -1327,6 +1327,36 @@ type centralUserTarget struct {
 	sel                       []SubSelection
 }
 
+// hasRemoteSelection 订阅勾选里有没有远程面板（非 "local"）。
+func hasRemoteSelection(sel []SubSelection) bool {
+	for _, e := range sel {
+		if e.Panel != "local" {
+			return true
+		}
+	}
+	return false
+}
+
+// centralUserTargetForKey 给一条订阅拼 centralUserTarget（到期巡检用，
+// 不要求开限流——centralUserTargets 只收开了限流的订阅，这里要覆盖
+// 没开限流的过期用户）。不存在返回 false。
+func (s *Server) centralUserTargetForKey(key string) (centralUserTarget, bool) {
+	kind, id, found := strings.Cut(key, ":")
+	if !found {
+		return centralUserTarget{}, false
+	}
+	if kind == "subuser" {
+		if u := findSubUserByID(s.cfg.SubUsers, id); u != nil {
+			return centralUserTarget{key: key, kind: kind, id: id, name: u.Name, sel: u.Selection}, true
+		}
+	} else if kind == "indmerged" {
+		if ims := findIndependentMergedSubByID(s.cfg.IndependentMergedSubs, id); ims != nil {
+			return centralUserTarget{key: key, kind: kind, id: id, name: ims.Name, sel: ims.Selection}, true
+		}
+	}
+	return centralUserTarget{}, false
+}
+
 // centralUserTargets 收集带远程落地的限流订阅（纯本机订阅走
 // enforceUserTrafficLimits，不管这里）。
 func (s *Server) centralUserTargets() []centralUserTarget {
@@ -1386,7 +1416,13 @@ func (s *Server) disableCentralUser(t centralUserTarget, reason string) {
 
 // resumeCentralUser 恢复一个带远程落地的订阅：管理面板记录 + 本地
 // 转发 + 各远程（失联的跳过，下轮重试；远程自己翻周期时也会恢复）。
+// v1.4.91：到期停用的不要恢复（本地记录原因 "expired"／"both" 时跳过
+// 整个恢复；续期后由编辑处理器恢复）。否则 central 循环每分钟会把
+// 到期停用的用户又恢复，与到期巡检打架。
 func (s *Server) resumeCentralUser(t centralUserTarget) {
+	if s.userDisabledForExpiry(t.key) {
+		return
+	}
 	_ = s.resumeUserForwards(t.key)
 	for _, rem := range s.remotePanelsOf(t.sel) {
 		if ok, _ := s.remoteVersionOK(rem.ID, "1.3.25"); !ok {

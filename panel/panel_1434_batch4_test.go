@@ -18,14 +18,14 @@ import (
 // test-1434-batch4.js 覆盖。
 
 func TestVersion1434(t *testing.T) {
-	if Version != "1.4.90" {
+	if Version != "1.4.91" {
 		t.Fatalf("Version 应为 1.4.34，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.90" {
+	if strings.TrimSpace(string(vb)) != "1.4.91" {
 		t.Fatalf("VERSION 文件应为 1.4.34，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -257,7 +257,7 @@ func TestIndMergedForwardKeyNamespace1434(t *testing.T) {
 	if !s.cfg.IndependentMergedSubs[0].Disabled {
 		t.Fatalf("停用后新记录的 Disabled 应为 true")
 	}
-	s.clearUserDisabled(indMergedSubKey("ims-abc123"))
+	s.clearUserDisabled(indMergedSubKey("ims-abc123"), "traffic")
 	if s.cfg.IndependentMergedSubs[0].Disabled {
 		t.Fatalf("clearUserDisabled 后新命名空间应解除停用")
 	}
