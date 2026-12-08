@@ -49,15 +49,15 @@ func TestVersion1489(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
-		t.Fatalf("VERSION 文件应为 1.4.91，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
+		t.Fatalf("VERSION 文件应为 1.4.92，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.91** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.91")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.92** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.92")
 	}
 	if !strings.Contains(string(tut), "生成的订阅链接内容是 base64 编码") {
 		t.Fatal("TUTORIAL.md 订阅转换一节应提到生成的订阅链接是 base64 编码")

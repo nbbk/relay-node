@@ -500,7 +500,7 @@ func (n *nodeBackendStore) ensureNodeCA(panelHome string) error {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "relay-panel node CA"},
+		Subject:               pkix.Name{CommonName: "zhexuexi-panel node CA"},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(time.Duration(nodeBackendCertYears) * 365 * 24 * time.Hour),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,

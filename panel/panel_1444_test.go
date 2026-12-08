@@ -17,14 +17,14 @@ import (
 )
 
 func TestVersion1444(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -77,7 +77,7 @@ func TestHistoryCheckbox1444(t *testing.T) {
 
 // TestSidebarLinkNoBreak1444：侧边栏底部 landing-node 链接 1.4.70 已改成
 // “落地节点，早期停更”，sing-box 二选一那段文字随之取消（nowrap 包裹
-// 跟着取消）；第一条 relay-node 链接不动。
+// 跟着取消）；第一条 zhexuexi-panel 链接不动。
 func TestSidebarLinkNoBreak1444(t *testing.T) {
 	ih, err := os.ReadFile("web/index.html")
 	if err != nil {
@@ -90,8 +90,8 @@ func TestSidebarLinkNoBreak1444(t *testing.T) {
 	if !strings.Contains(html, `landing-node（落地节点，早期停更）`) {
 		t.Fatalf("侧栏 landing-node 链接应是“落地节点，早期停更”")
 	}
-	if !strings.Contains(html, `relay-node（中转 + 面板）`) {
-		t.Fatalf("第一条 relay-node 链接不应动")
+	if !strings.Contains(html, `zhexuexi-panel（中转 + 面板）`) {
+		t.Fatalf("第一条 zhexuexi-panel 链接不应动")
 	}
 }
 

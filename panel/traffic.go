@@ -461,7 +461,7 @@ func (s *Server) ensureTrafficChains(landings []Landing) error {
 
 // ensureTrafficChainsNft：nft 后端下的中转路由端口计数规则（v1.4.88，
 // 方向 A）。nft 下落地／按人转发从来没有建链（以前 ensureTrafficChains
-// 直接报错），本版只补路由端口：表 inet relay-panel、链 in（hook input，
+// 直接报错），本版只补路由端口：表 inet zhexuexi-panel、链 in（hook input，
 // policy accept）与 out（hook output，policy accept），每路由端口一条
 // 计数规则（in：<proto> dport <port> counter；out：<proto> sport <port>
 // counter）。链名 in/out 与 parseNftCounters 的解析口径一致（它只认
@@ -476,12 +476,15 @@ func (s *Server) ensureTrafficChainsNft() error {
 	routes := append([]BackendRelayRoute{}, s.nodes.data.Routes...)
 	s.nodes.mu.Unlock()
 	run := func(args ...string) { _, _ = runCmdOut(nil, 10*time.Second, "nft", args...) }
+	// 1.4.92 改名：旧表 relay-panel 不再建，顺手删掉（没有就报错忽略；
+	// 删表只清旧表的计数器，本次重建本来就要归零重算，不丢累计）。
+	run("delete", "table", "inet", "relay-panel")
 	// 建表建链（已存在则忽略错误）。
-	run("add", "table", "inet", "relay-panel")
-	run("add", "chain", "inet", "relay-panel", "in", "{", "type", "filter", "hook", "input", "priority", "0", ";", "policy", "accept", ";", "}")
-	run("add", "chain", "inet", "relay-panel", "out", "{", "type", "filter", "hook", "output", "priority", "0", ";", "policy", "accept", ";", "}")
-	run("flush", "chain", "inet", "relay-panel", "in")
-	run("flush", "chain", "inet", "relay-panel", "out")
+	run("add", "table", "inet", "zhexuexi-panel")
+	run("add", "chain", "inet", "zhexuexi-panel", "in", "{", "type", "filter", "hook", "input", "priority", "0", ";", "policy", "accept", ";", "}")
+	run("add", "chain", "inet", "zhexuexi-panel", "out", "{", "type", "filter", "hook", "output", "priority", "0", ";", "policy", "accept", ";", "}")
+	run("flush", "chain", "inet", "zhexuexi-panel", "in")
+	run("flush", "chain", "inet", "zhexuexi-panel", "out")
 	for _, rt := range routes {
 		if !rt.Enabled {
 			continue
@@ -494,8 +497,8 @@ func (s *Server) ensureTrafficChainsNft() error {
 		if routeIsUDP(rt) {
 			proto = "udp"
 		}
-		run("add", "rule", "inet", "relay-panel", "in", proto, "dport", strconv.Itoa(port), "counter")
-		run("add", "rule", "inet", "relay-panel", "out", proto, "sport", strconv.Itoa(port), "counter")
+		run("add", "rule", "inet", "zhexuexi-panel", "in", proto, "dport", strconv.Itoa(port), "counter")
+		run("add", "rule", "inet", "zhexuexi-panel", "out", proto, "sport", strconv.Itoa(port), "counter")
 	}
 	s.trafficDaily.resetRelayBaselines()
 	s.setTrafficErr(nil)

@@ -76,7 +76,7 @@ func TestUpsertTwinLinksNewFile(t *testing.T) {
 
 func TestUpsertTwinLinksExistingGroup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nodes.txt")
-	seed := "# relay-node 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
+	seed := "# zhexuexi-panel 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestUpsertTwinLinksExistingGroup(t *testing.T) {
 
 func TestUpsertTwinLinksDoorAndNewIP(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nodes.txt")
-	seed := "# relay-node 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n\n## 落地 2：203.0.113.2（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old2\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.2:443?security=tls#old2-直连\n"
+	seed := "# zhexuexi-panel 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n\n## 落地 2：203.0.113.2（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old2\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.2:443?security=tls#old2-直连\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestUpsertTwinLinksDoorAndNewIP(t *testing.T) {
 
 func TestUpsertTwinLinksUpdateTwinGroup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nodes.txt")
-	seed := "# relay-node 双节点\n\n## 落地 2：203.0.113.1（手动 twin）\n# 手动 twin：面板节点链接页生成，install.sh --nodes 不会洗掉\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
+	seed := "# zhexuexi-panel 双节点\n\n## 落地 2：203.0.113.1（手动 twin）\n# 手动 twin：面板节点链接页生成，install.sh --nodes 不会洗掉\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestUpsertTwinLinksUpdateTwinGroup(t *testing.T) {
 
 func TestUpsertTwinLinksMatchRawLanding(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nodes.txt")
-	seed := "# relay-node 双节点\n\n## 落地 1：node.example.com（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
+	seed := "# zhexuexi-panel 双节点\n\n## 落地 1：node.example.com（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#old\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#old-直连\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}

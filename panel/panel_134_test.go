@@ -93,11 +93,11 @@ func TestWorkerCodeIPWarning134(t *testing.T) {
 	}
 }
 
-// TestPanelNameDefault134 新面板默认名是 CP管理；设置接口下发 panel_name。
+// TestPanelNameDefault134 新面板默认名是 哲学系面板；设置接口下发 panel_name。
 func TestPanelNameDefault134(t *testing.T) {
 	s := newTestSubServer(t)
-	if s.panelName() != "CP管理" {
-		t.Fatalf("默认面板名应是 CP管理，实际 %q", s.panelName())
+	if s.panelName() != "哲学系面板" {
+		t.Fatalf("默认面板名应是 哲学系面板，实际 %q", s.panelName())
 	}
 	req := httptest.NewRequest("GET", "/api/v1/settings", nil)
 	rec := httptest.NewRecorder()
@@ -107,8 +107,8 @@ func TestPanelNameDefault134(t *testing.T) {
 	}
 	var resp map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["panel_name"] != "CP管理" {
-		t.Fatalf("设置里的 panel_name 应是 CP管理，实际：%v", resp)
+	if resp["panel_name"] != "哲学系面板" {
+		t.Fatalf("设置里的 panel_name 应是 哲学系面板，实际：%v", resp)
 	}
 }
 
@@ -161,20 +161,20 @@ func TestSubContentDisposition134(t *testing.T) {
 	s := newTestSubServer(t)
 	tok := generateSubToken()
 	subUserForToken1427(t, s, tok)
-	// 默认：文件名留空 → 回落面板名 CP管理（非 ASCII）：filename* 带编码后的
+	// 默认：文件名留空 → 回落面板名 哲学系面板（非 ASCII）：filename* 带编码后的
 	// 面板名，ASCII 兜底仍是通用名 subscription.yaml
 	rec := callSub(t, s, tok, "/sub/"+tok+"?format=clash", "Clash")
 	cd := rec.Header().Get("Content-Disposition")
-	if !strings.Contains(cd, `filename*=UTF-8''CP%E7%AE%A1%E7%90%86.yaml`) || !strings.Contains(cd, `filename="subscription.yaml"`) {
+	if !strings.Contains(cd, `filename*=UTF-8''%E5%93%B2%E5%AD%A6%E7%B3%BB%E9%9D%A2%E6%9D%BF.yaml`) || !strings.Contains(cd, `filename="subscription.yaml"`) {
 		t.Fatalf("默认文件名应回落面板名（RFC 5987 + 通用名兜底），实际：%q", cd)
 	}
-	if strings.Contains(cd, "CP管理") {
+	if strings.Contains(cd, "哲学系面板") {
 		t.Fatalf("文件名里不应出现未编码的中文面板名，实际：%q", cd)
 	}
 	// base64 → 后缀 .txt
 	rec = callSub(t, s, tok, "/sub/"+tok+"?format=base64", "")
 	cd = rec.Header().Get("Content-Disposition")
-	if !strings.Contains(cd, `filename*=UTF-8''CP%E7%AE%A1%E7%90%86.txt`) || !strings.Contains(cd, `filename="subscription.txt"`) {
+	if !strings.Contains(cd, `filename*=UTF-8''%E5%93%B2%E5%AD%A6%E7%B3%BB%E9%9D%A2%E6%9D%BF.txt`) || !strings.Contains(cd, `filename="subscription.txt"`) {
 		t.Fatalf("base64 订阅的文件名后缀应是 .txt，实际：%q", cd)
 	}
 	// 面板名改成 ASCII 后文件名跟着面板名走（留空回落）
@@ -297,7 +297,7 @@ func TestClashGroupOrder134(t *testing.T) {
 	checkOrder(rec.Body.String())
 }
 
-// TestServeIndexPanelName134 首页按当前面板名称渲染：默认 CP管理；
+// TestServeIndexPanelName134 首页按当前面板名称渲染：默认 哲学系面板；
 // 改名后标题/品牌/manifest 都跟着变，占位符不残留。
 func TestServeIndexPanelName134(t *testing.T) {
 	s := newTestAddLandingServer(t, t.TempDir(), t.TempDir())
@@ -313,8 +313,8 @@ func TestServeIndexPanelName134(t *testing.T) {
 		return rec.Body.String()
 	}
 	body := get()
-	if !strings.Contains(body, "CP管理") {
-		t.Fatalf("默认首页应含 CP管理")
+	if !strings.Contains(body, "哲学系面板") {
+		t.Fatalf("默认首页应含 哲学系面板")
 	}
 	if strings.Contains(body, "__PANEL_NAME") {
 		t.Fatalf("首页不应残留面板名称占位符")

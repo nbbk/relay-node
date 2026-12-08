@@ -209,7 +209,7 @@ func TestAuthFailuresStill401(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123","code":"`+good+`"}`); code != 200 || !strings.Contains(cookie, "relay_panel_session") {
+	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123","code":"`+good+`"}`); code != 200 || !strings.Contains(cookie, "zhexuexi_panel_session") {
 		t.Fatalf("登录对验证码应 200 且发会话，实际 %d", code)
 	}
 }

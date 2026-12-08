@@ -2,7 +2,7 @@
 # 落地侧一键检查：落地不用装任何东西，这个脚本只检查 + 打印中转侧安装要填的信息
 # 用法：
 #   本地：bash landing.sh
-#   远程一键：curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/landing.sh | bash
+#   远程一键：curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/landing.sh | bash
 # 可选：把 80/443 收紧到只允许中转机 IP 访问（默认不做，脚本会问你）
 set -uo pipefail
 

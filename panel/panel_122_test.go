@@ -568,7 +568,7 @@ func TestTwinNaming122(t *testing.T) {
 
 // ---------- 历史记录删除 ----------
 
-const test122NodesTxt = `# relay-node 双节点（2026-11-18T00:00:00Z）
+const test122NodesTxt = `# zhexuexi-panel 双节点（2026-11-18T00:00:00Z）
 ## 落地 1：203.0.113.1（手动 twin）
 [第 1 条]
 中转：vless://` + test122UUID + `@example.com:443?security=tls&sni=example.com#one-%E4%B8%AD%E8%BD%AC

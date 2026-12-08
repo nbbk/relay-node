@@ -28,14 +28,14 @@ import (
 // 前端行为由 jsdom test-1439-subtabs.js 覆盖。
 
 func TestVersion1439(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("Version 应为 1.4.39，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
 		t.Fatalf("VERSION 文件应为 1.4.39，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -126,11 +126,11 @@ func TestSubtabs1439(t *testing.T) {
 		}
 	}
 	// JS：五套选项卡函数与 localStorage 键都在；启动处都 safeInit 了。
-	for _, fn := range []string{"SUBWS_TABS", "showSubwsTab", "initSubwsTabs", "relay-panel-subscription-tab",
-		"NODES_TABS", "showNodesTab", "initNodesTabs", "relay-panel-nodes-tab",
-		"CERTS_TABS", "showCertsTab", "initCertsTabs", "relay-panel-certs-tab",
-		"MANAGE_TABS", "showManageTab", "initManageTabs", "relay-panel-manage-tab",
-		"TRAFFIC_TABS", "showTrafficTab", "initTrafficTabs", "relay-panel-traffic-tab"} {
+	for _, fn := range []string{"SUBWS_TABS", "showSubwsTab", "initSubwsTabs", "zhexuexi-panel-subscription-tab",
+		"NODES_TABS", "showNodesTab", "initNodesTabs", "zhexuexi-panel-nodes-tab",
+		"CERTS_TABS", "showCertsTab", "initCertsTabs", "zhexuexi-panel-certs-tab",
+		"MANAGE_TABS", "showManageTab", "initManageTabs", "zhexuexi-panel-manage-tab",
+		"TRAFFIC_TABS", "showTrafficTab", "initTrafficTabs", "zhexuexi-panel-traffic-tab"} {
 		if !strings.Contains(js, fn) {
 			t.Fatalf("app.js 里没有 %s", fn)
 		}

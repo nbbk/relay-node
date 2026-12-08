@@ -110,7 +110,7 @@ func TestDoorMapPorts(t *testing.T) {
 }
 
 func TestParseNodesTxtDoor(t *testing.T) {
-	data := "# relay-node 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n任意门：vless://11111111-2222-3333-4444-555555555555@example.com:20443?security=tls#test\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#test-直连\n"
+	data := "# zhexuexi-panel 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n任意门：vless://11111111-2222-3333-4444-555555555555@example.com:20443?security=tls#test\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#test-直连\n"
 	groups := parseNodesTxt([]byte(data))
 	if len(groups) != 1 {
 		t.Fatalf("groups=%d want 1", len(groups))
@@ -241,7 +241,7 @@ func TestRebuildRelayConfAfterDeletePreservesMode(t *testing.T) {
 
 // ---------- 任意门地址设置 ----------
 
-const doorNodesTxt = `# relay-node 双节点
+const doorNodesTxt = `# zhexuexi-panel 双节点
 
 ## 落地 1：203.0.113.1（tiktok-node）
 

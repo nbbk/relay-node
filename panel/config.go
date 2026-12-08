@@ -165,7 +165,8 @@ type PanelConfig struct {
 	// 本地落地/服务/端口管理全部隐藏，只显示集中管理、合并订阅与设置。
 	// 数据保留，切回 false 就恢复完整面板。安装时选模式写入，设置页可切换。
 	ManagerOnly bool `json:"manager_only"`
-	// 面板名称（v1.3.4）：设置页可改，默认 CP管理（1.3.3 之前写死的名字）。
+	// 面板名称（v1.3.4）：设置页可改，默认 哲学系面板（1.4.92 起；之前默认
+	// CP管理，旧配置里存着 CP管理时也按新默认显示，见 panelName）。
 	// 登录页标题/品牌、侧边栏品牌、manifest 与订阅导入后的配置名都跟着它变；
 	// 旧 config.json 里没有这个字段时按默认值处理，不用迁移。
 	PanelName string `json:"panel_name"`
@@ -299,12 +300,14 @@ func (s *Server) hopPortsSettings() string {
 	return defaultHopPorts
 }
 
-// panelName 面板显示名称：设置里可改，空着（旧配置）默认 CP管理。
+// panelName 面板显示名称：设置里可改，空着（旧配置）或仍是旧默认 CP管理
+// 时默认 哲学系面板（1.4.92 改名迁移；管理员后来自己改回 CP管理也会
+// 显示成新默认，CP管理这个名字不再作为可选项保留）。
 func (s *Server) panelName() string {
-	if n := strings.TrimSpace(s.cfg.PanelName); n != "" {
+	if n := strings.TrimSpace(s.cfg.PanelName); n != "" && n != "CP管理" {
 		return n
 	}
-	return "CP管理"
+	return "哲学系面板"
 }
 
 // validPanelName 校验面板名称：1–24 个字；不能含控制字符与

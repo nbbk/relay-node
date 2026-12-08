@@ -138,7 +138,7 @@ func TestLoginTOTPFlow(t *testing.T) {
 	if s.cfg.TOTPEnabled || s.cfg.LoginAlert {
 		t.Fatal("新字段默认应为关闭")
 	}
-	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123"}`); code != 200 || !strings.Contains(cookie, "relay_panel_session") {
+	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123"}`); code != 200 || !strings.Contains(cookie, "zhexuexi_panel_session") {
 		t.Fatalf("默认关时密码登录应成功发会话：code=%d cookie=%q", code, cookie)
 	}
 
@@ -153,7 +153,7 @@ func TestLoginTOTPFlow(t *testing.T) {
 	if code != 200 || !strings.Contains(body, "need_totp") {
 		t.Fatalf("没传验证码应返回 need_totp：code=%d body=%s", code, body)
 	}
-	if strings.Contains(cookie, "relay_panel_session") {
+	if strings.Contains(cookie, "zhexuexi_panel_session") {
 		t.Fatal("need_totp 时不应发会话 cookie")
 	}
 	// 密码对了、验证码错了：401，且计入锁定（后面单独测 5 次锁）。
@@ -165,7 +165,7 @@ func TestLoginTOTPFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123","code":"`+good+`"}`); code != 200 || !strings.Contains(cookie, "relay_panel_session") {
+	if code, _, cookie := postLogin(t, h, `{"username":"admin","password":"test-password-123","code":"`+good+`"}`); code != 200 || !strings.Contains(cookie, "zhexuexi_panel_session") {
 		t.Fatalf("正确验证码应登录成功：code=%d cookie=%q", code, cookie)
 	}
 	// 备用码能登录，且用一次就废。

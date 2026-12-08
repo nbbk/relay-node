@@ -2,7 +2,7 @@
 # 中转节点一键安装：realm 纯转发（客户端 -> 中转机 -> 落地机）
 # 用法：
 #   本地：bash install.sh [落地IP或域名] [预设 1/2/3]
-#   远程一键：curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/install.sh | bash
+#   远程一键：curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/install.sh | bash
 #   只补生成双节点链接：bash install.sh --nodes（读 /etc/realm/relay.conf，不重装）
 #   追加一个落地节点：bash install.sh --add（不覆盖已有配置，直接往后加）
 #   只生成一条链接的直连 twin：bash install.sh --twin '<链接>' <落地IP> [sni域名]（面板调用）
@@ -39,13 +39,20 @@ set -euo pipefail
 HOME="${HOME:-/root}"
 
 # 工作目录：本地跑 bash install.sh 时用脚本所在目录；
-# 远程一键（curl | bash）时用 ~/relay-node-kit
+# 远程一键（curl | bash）时用 ~/zhexuexi-panel-kit（旧目录 ~/relay-node-kit 还在就沿用）
 if [ -f "$0" ]; then
   cd "$(dirname "$0")"
-else
-  mkdir -p "$HOME/relay-node-kit"
+elif [ -d "$HOME/relay-node-kit" ] && [ ! -d "$HOME/zhexuexi-panel-kit" ]; then
   cd "$HOME/relay-node-kit"
+else
+  mkdir -p "$HOME/zhexuexi-panel-kit"
+  cd "$HOME/zhexuexi-panel-kit"
 fi
+
+# nodes.txt 落点：新目录优先，旧目录有 nodes.txt 时沿用旧的（面板读两边都认）
+if [ -f "$HOME/zhexuexi-panel-kit/nodes.txt" ]; then KIT_HOME="$HOME/zhexuexi-panel-kit"
+elif [ -f "$HOME/relay-node-kit/nodes.txt" ]; then KIT_HOME="$HOME/relay-node-kit"
+else KIT_HOME="$HOME/zhexuexi-panel-kit"; fi
 
 # 只跑第 7 步：bash install.sh --nodes（下面解析到 --nodes 后跳过 1-6 步）
 NODES_ONLY=0
@@ -82,7 +89,7 @@ RELAY_ADDR="${RELAY_ADDR:-}"     # 任意门模式用的中转地址（IP 或域
 DOOR_PORT_OVERRIDES="${DOOR_PORT_OVERRIDES:-}"  # 任意门转发端口覆盖："落地端口:转发端口"，逗号分隔，如 "443:30443"
 
 REALM_VERSION="${REALM_VERSION:-}"   # 可手动指定，如 REALM_VERSION=v2.9.6
-REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/nbbk/relay-node/main}"
+REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main}"
 LANDING="${1:-${LANDING:-}}"
 PRESET="${2:-${PRESET:-}}"
 DRY_RUN="${DRY_RUN:-0}"
@@ -452,7 +459,7 @@ write_proxy80_config() { # 按 relay.conf 重新生成 nginx 80 分流配置（�
       exit 1
     fi
     {
-      echo "# relay-node 自动生成：80 按域名分流（ACME HTTP-01 续签用）"
+      echo "# zhexuexi-panel 自动生成：80 按域名分流（ACME HTTP-01 续签用）"
       echo "# 各落地按 HTTP 的 Host 分到对应落地的 80；匹配不到的走第 1 个带 80 的落地。"
       echo "# 不要手改：下次加落地/重跑安装会按 relay.conf 重新生成覆盖。"
       echo "# 落地 IP 变了不用改这里：proxy_pass 用变量 + resolver，每次请求现解析域名。"
@@ -532,7 +539,7 @@ write_sni_config() { # 按 relay.conf 重新生成 haproxy 443 SNI 分流配置�
       exit 1
     fi
     {
-      echo "# relay-node 自动生成：443 按 SNI 分流（TLS 透传，不解密）"
+      echo "# zhexuexi-panel 自动生成：443 按 SNI 分流（TLS 透传，不解密）"
       echo "# 各落地按 TLS 握手里的域名（SNI）分到对应落地的 443；匹配不到/没带 SNI 的走第 1 个带 443 的落地。"
       echo "# 不要手改：下次加落地/重跑安装会按 relay.conf 重新生成覆盖。"
       echo "# TLS-ALPN-01 能穿过：分流只读 ClientHello 里的 SNI，不改任何字节，落地 Caddy 自己完成验证。"
@@ -1273,7 +1280,7 @@ step7_nodes() { # 第 7 步：双节点链接（可选；跳过不报错，始�
   if [ -n "$_resolve_note" ]; then
     echo "注意：$landing_ip $_resolve_note"
   fi
-  local nodes_dir="$HOME/relay-node-kit"
+  local nodes_dir="$KIT_HOME"
   mkdir -p "$nodes_dir" 2>/dev/null || true
   local nodes_file="$nodes_dir/nodes.txt"
   {
@@ -1433,15 +1440,15 @@ if [ "$NODES_ONLY" = "1" ]; then
   # nodes.txt 本次运行先截断一次，各落地按分组追加（不互相覆盖）。
   # 但面板 twin 生成的手动分组（分组头带“手动 twin”标记）要原样保留：先抽出来，再生成完追加回去。
   _twin_keep="$(mktemp 2>/dev/null || true)"
-  if [ -n "$_twin_keep" ] && [ -f "$HOME/relay-node-kit/nodes.txt" ]; then
-    awk '/^## 落地 /{twin=($0 ~ /手动 twin/)} twin' "$HOME/relay-node-kit/nodes.txt" > "$_twin_keep" 2>/dev/null || true
+  if [ -n "$_twin_keep" ] && [ -f "$KIT_HOME/nodes.txt" ]; then
+    awk '/^## 落地 /{twin=($0 ~ /手动 twin/)} twin' "$KIT_HOME/nodes.txt" > "$_twin_keep" 2>/dev/null || true
   fi
-  mkdir -p "$HOME/relay-node-kit" 2>/dev/null || true
+  mkdir -p "$KIT_HOME" 2>/dev/null || true
   {
-    echo "# relay-node 双节点（$(date -u +%Y-%m-%dT%H:%M:%SZ)）"
+    echo "# zhexuexi-panel 双节点（$(date -u +%Y-%m-%dT%H:%M:%SZ)）"
     echo "# 中转：原链接按实际监听端口走（监听端口改过时中转链接端口跟着改）；直连：地址换成落地 IP + sni=域名"
     echo "# 任意门：地址换成中转地址、端口换成转发端口；直连：地址换成落地 IP + sni=域名"
-  } > "$HOME/relay-node-kit/nodes.txt" 2>/dev/null || true
+  } > "$KIT_HOME/nodes.txt" 2>/dev/null || true
   _count="${LANDING_COUNT:-1}"
   _idx=1
   while [ "$_idx" -le "$_count" ]; do
@@ -1467,7 +1474,7 @@ if [ "$NODES_ONLY" = "1" ]; then
   done
   # 把前面抽出来的手动 twin 分组原样追加回去（不洗掉面板 twin 的历史）
   if [ -n "${_twin_keep:-}" ] && [ -s "$_twin_keep" ]; then
-    cat "$_twin_keep" >> "$HOME/relay-node-kit/nodes.txt" 2>/dev/null || true
+    cat "$_twin_keep" >> "$KIT_HOME/nodes.txt" 2>/dev/null || true
   fi
   [ -n "${_twin_keep:-}" ] && rm -f "$_twin_keep"
   exit 0
@@ -1780,7 +1787,7 @@ write_config_fresh() { # 第 1 个落地：全新写 config.toml 与 relay.conf
 
   # 落地域名解析：走 TCP + 公共 DNS，不经过本地明文 UDP 53；填 IP 时完全不解析
   cat > /etc/realm/config.toml <<EOF
-# relay-node 自动生成（$(date -u +%Y-%m-%dT%H:%M:%SZ)）：$MODE_NOTE，落地 $LANDING
+# zhexuexi-panel 自动生成（$(date -u +%Y-%m-%dT%H:%M:%SZ)）：$MODE_NOTE，落地 $LANDING
 # 改落地目标：改下面各 remote 的地址后 systemctl restart realm
 [log]
 level = "warn"
@@ -1909,13 +1916,15 @@ EOF
 setup_sysctl_once() { # BBR + fq + 大 TCP 缓冲；已存在就跳过，只建一次
   echo ""
   echo "== 5/6 网络加速（BBR / fq / TCP 缓冲 / TFO） =="
-  if [ -f /etc/sysctl.d/99-relay-node.conf ]; then
-    echo "网络调优已存在（/etc/sysctl.d/99-relay-node.conf），跳过。"
+  if [ -f /etc/sysctl.d/99-zhexuexi-panel.conf ]; then
+    echo "网络调优已存在（/etc/sysctl.d/99-zhexuexi-panel.conf），跳过。"
     return 0
   fi
   if [ "$DRY_RUN" != "1" ]; then
-    cat > /etc/sysctl.d/99-relay-node.conf <<'SYSCTL'
-# relay-node 中转：BBR 加速 + fq + TCP 缓冲 + TFO（中转不碰 IPv6，不禁用）
+    # 旧文件删掉（内容与新文件相同，留着会重复加载同一份调优）
+    rm -f /etc/sysctl.d/99-relay-node.conf 2>/dev/null || true
+    cat > /etc/sysctl.d/99-zhexuexi-panel.conf <<'SYSCTL'
+# zhexuexi-panel 中转：BBR 加速 + fq + TCP 缓冲 + TFO（中转不碰 IPv6，不禁用）
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.core.rmem_max = 67108864
@@ -1929,11 +1938,11 @@ SYSCTL
       modprobe tcp_bbr 2>/dev/null || true
     fi
     if sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null | grep -q bbr; then
-      sysctl -p /etc/sysctl.d/99-relay-node.conf >/dev/null 2>&1 || true
+      sysctl -p /etc/sysctl.d/99-zhexuexi-panel.conf >/dev/null 2>&1 || true
       echo "BBR 已启用：$(sysctl -n net.ipv4.tcp_congestion_control)"
     else
-      sed -i '/tcp_congestion_control/d; /default_qdisc/d' /etc/sysctl.d/99-relay-node.conf
-      sysctl -p /etc/sysctl.d/99-relay-node.conf >/dev/null 2>&1 || true
+      sed -i '/tcp_congestion_control/d; /default_qdisc/d' /etc/sysctl.d/99-zhexuexi-panel.conf
+      sysctl -p /etc/sysctl.d/99-zhexuexi-panel.conf >/dev/null 2>&1 || true
       echo "当前内核不支持 BBR，已跳过 BBR（不影响转发）"
     fi
   else
@@ -1952,7 +1961,7 @@ ensure_service() { # 有 systemd 服务就重启（新落地生效），没有�
     if [ ! -f /etc/systemd/system/realm.service ]; then
       cat > /etc/systemd/system/realm.service <<'UNIT'
 [Unit]
-Description=realm relay (TCP/UDP forwarding for relay-node)
+Description=realm relay (TCP/UDP forwarding for zhexuexi-panel)
 After=network-online.target
 Wants=network-online.target
 
@@ -2253,12 +2262,12 @@ if [ "$DRY_RUN" != "1" ] && [ -f check.sh ]; then
 fi
 
 # ---------- 第 7 步：双节点链接（每个新增落地各跑一次） ----------
-mkdir -p "$HOME/relay-node-kit" 2>/dev/null || true
+mkdir -p "$KIT_HOME" 2>/dev/null || true
 {
-  echo "# relay-node 双节点（$(date -u +%Y-%m-%dT%H:%M:%SZ)）"
+  echo "# zhexuexi-panel 双节点（$(date -u +%Y-%m-%dT%H:%M:%SZ)）"
   echo "# 中转：原链接按实际监听端口走（监听端口改过时中转链接端口跟着改）；直连：地址换成落地 IP + sni=域名"
   echo "# 任意门：地址换成中转地址、端口换成转发端口；直连：地址换成落地 IP + sni=域名"
-} > "$HOME/relay-node-kit/nodes.txt" 2>/dev/null || true
+} > "$KIT_HOME/nodes.txt" 2>/dev/null || true
 _n=0
 for _k in "${!ADDED_LANDING[@]}"; do
   _n=$((_n + 1))
@@ -2273,9 +2282,9 @@ done
 
 # ---------- 最后一步：可视化面板（只在全新安装结束时问一次；--add/--nodes/--twin 不问） ----------
 if [ "$ADD_MODE" = "0" ] && [ "$NODES_ONLY" = "0" ] && [ "$TWIN_MODE" = "0" ] && [ "$DRY_RUN" != "1" ]; then
-  if [ -x /usr/local/bin/relay-panel ]; then
+  if [ -x /usr/local/bin/zhexuexi-panel ] || [ -x /usr/local/bin/relay-panel ]; then
     echo ""
-    echo "可视化面板已装好（/usr/local/bin/relay-panel），SSH 跑 panel-info 可看地址和账号。"
+    echo "可视化面板已装好，SSH 跑 panel-info 可看地址和账号。"
   else
     echo ""
     echo "请输入你的选择："

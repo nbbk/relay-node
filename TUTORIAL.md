@@ -1,7 +1,7 @@
-# 中转节点完整教程（relay-node）
+# 中转节点完整教程（zhexuexi-panel）
 
 > 本教程覆盖**快速上手、部署安装、落地管理、节点与入站、订阅与分组、打包工具、上游代理、中转配置、流量与限流、备份恢复、排查、客户端使用、监控告警、订阅网关**全流程，所有命令都可直接复制跑。
-> 简版说明看 [README.md](README.md)。面板版本现状以 **1.4.91** 为准。新增“订阅转换”工具页（读别家机场的订阅、挑节点单独导出分发，见第 5 章）。
+> 简版说明看 [README.md](README.md)。面板版本现状以 **1.4.92** 为准。新增“订阅转换”工具页（读别家机场的订阅、挑节点单独导出分发，见第 5 章）。
 > 教程与脚本不一致的地方，以脚本为准。
 > 面板里也有同一份教程的精简版：导航栏“教程”页，按主题分 14 个子选项卡（管理面板模式下只显示相关主题），内容与仓库这份 TUTORIAL.md 同源，说法不一样时以仓库这份为准。
 > 仓库是公开的：本文示例一律用 example.com、sub.example.com、TEST-NET 地址（203.0.113.0/24、198.51.100.0/24），不写真实域名与真实服务器 IP；凡是写着“填你自己的值”的地方，留空位给你填自己的。
@@ -26,7 +26,7 @@
 **总流程（照这个顺序做，一步都不要跳）：**
 
 1. 落地机（后端节点机）装后端节点：面板生成一行安装命令，复制到节点服务器上用 root 跑，装完节点自动上线（见第 4 章）。
-2. 中转机装 relay-node（realm＋中转面板），填落地 IP、选预设（见第 2 章）。
+2. 中转机装 zhexuexi-panel（realm＋中转面板），填落地 IP、选预设（见第 2 章）。
 3. 域名 A 记录改指到中转机 IP，等 DNS 生效（见第 2 章）。
 4. 面板里建订阅用户、发订阅链接，客户端导入订阅（见第 5 章、第 12 章）。
 5. 测中转节点能用，再测直连节点能用，两条都留着，互为备份。
@@ -46,7 +46,7 @@
 
 | 仓库 | 管什么 | 装在哪 |
 |---|---|---|
-| relay-node（本仓库） | 中转：realm 纯转发＋可视化面板 | 中转机 |
+| zhexuexi-panel（本仓库） | 中转：realm 纯转发＋可视化面板 | 中转机 |
 | zhexuexi-node-backend（后端节点） | 节点：agent 管 Xray＋sing-box 两个核心，协议在节点机上终止、流量按人计量 | 落地机（后端节点机） |
 | zhexuexi-client（哲学系客户端） | 客户端：Win＋安卓，订阅导入、节点连接、测速、更新 | 手机／电脑 |
 
@@ -107,7 +107,7 @@
 2. **跑中转侧安装脚本：** 在中转机上跑安装命令，脚本会问落地 IP、选预设、问要不要装面板。落地 IP 填后端节点机的 IP（填你自己的值，不要填示例地址）；预设按提示选，默认预设就是常用组合，直接回车就是默认。
 3. **装面板（可选但建议装）：** 安装最后一步问“要不要装可视化面板？”，直接回车就是默认 N（不装），输入 `y` 就装好。已装中转的机器想单独装面板，跑下面这条面板安装命令：
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel-install.sh | bash
    ```
    只装面板、不用先装中转也可以：直接跑上面这条命令，装完打开面板添加第一个落地，中转会自动装好。
 4. **安装时设面板账号密码：** 提示“请填写面板登录用户名（直接回车就是 admin）”：直接回车就是默认用户名 `admin`，输入自己的用户名就用输入的。提示“请填写面板登录密码（直接回车用随机强密码，输入不回显）”：直接回车就是随机强密码，装完最后显示一次；输入自己的密码就用输入的。装完最后显示一次全部信息（地址、端口、账号、密码），**只显示一次**，记下来。
@@ -186,7 +186,7 @@ panel-info
 
 ### 进阶
 
-**编辑／粘贴／续期：** 落地卡片点开后可编辑信息、粘贴新节点链接、续期证书。改配置前面板会在 `/etc/relay-panel/backups/` 与 `/etc/realm/backup/` 各留一份操作前快照（保留最近 10 份），面板里不再列出它们，万一需要可 SSH 到机器上手动拷回。注意：操作前快照只是改配置前的安全网，不能当迁移备份用。
+**编辑／粘贴／续期：** 落地卡片点开后可编辑信息、粘贴新节点链接、续期证书。改配置前面板会在 `/etc/zhexuexi-panel/backups/` 与 `/etc/realm/backup/` 各留一份操作前快照（保留最近 10 份），面板里不再列出它们，万一需要可 SSH 到机器上手动拷回。注意：操作前快照只是改配置前的安全网，不能当迁移备份用。
 
 **删除落地：** 删除是软删除：先进入回收站保留 7 天，期间可以一键恢复；7 天后才真正清除。转发规则会立即撤掉。删除前弹窗会二次确认，并用直白话讲清后果：删掉后这条落地的转发立即停、客户端经中转连不上它，直连那条不受影响。
 
@@ -574,7 +574,7 @@ systemctl status realm --no-pager
 2. **连不上：证书报错**——多半是域名还没指到中转机，或 DNS 还没生效；跑 `bash check.sh`，它会核对经中转的证书指纹与落地是否一致。
 3. **UDP 不通（HY2／TUIC／SS 连不上，但 VLESS 能连）**——先查云厂商安全组有没有放行对应 UDP 端口（TCP 放了不等于 UDP 放了，见第 2 章）。
 4. **订阅拉不到节点**——先看链接是不是被轮换／撤销过、订阅路径是不是改过、订阅是不是到期了、远程面板是不是离线。见本章进阶“订阅拉不到”。
-5. **面板打不开**——先跑 `systemctl status relay-panel --no-pager` 看面板服务在不在跑，再跑 `panel-info` 核对地址、端口与账号；面板不可用时 SSH 加原脚本照常能用，转发不受影响。
+5. **面板打不开**——先跑 `systemctl status zhexuexi-panel --no-pager` 看面板服务在不在跑，再跑 `panel-info` 核对地址、端口与账号；面板不可用时 SSH 加原脚本照常能用，转发不受影响。
 
 ### 进阶
 
@@ -598,7 +598,7 @@ systemctl status realm --no-pager
 
 **流量／限流不对：** 流量统计不动、用量一直是 0，或限流没生效、超量没停用，或订阅里的中转节点连不上。先看是不是直连流量（直连流量不计，见第 9 章）；再看采样是不是在跑（每 60 秒一次）；再看端口段与倍率设置（设置页 → 系统选项卡 → “限流端口与倍率”卡）。
 
-**面板打不开：** 先跑 `systemctl status relay-panel --no-pager` 看面板服务在不在跑，再跑 `panel-info` 核对地址、端口与账号。面板不可用时 SSH 加原脚本照常能用，转发不受影响。
+**面板打不开：** 先跑 `systemctl status zhexuexi-panel --no-pager` 看面板服务在不在跑，再跑 `panel-info` 核对地址、端口与账号。面板不可用时 SSH 加原脚本照常能用，转发不受影响。
 
 **realm 占用异常／内存跑高：** 先跑 `ps -o pid,rss,vsz,cmd -C realm` 看进程与内存；realm 正常只占几 MB，异常跑高时看 `journalctl -u realm -f` 有没有报错循环。
 
@@ -710,7 +710,7 @@ timedatectl set-timezone Asia/Shanghai
 ```
 下面这条命令的作用是重启面板服务、让新时区生效（重启面板服务，不是重启中转）：
 ```bash
-systemctl restart relay-panel
+systemctl restart zhexuexi-panel
 ```
 
 **日志轮转与磁盘：** realm 日志级别是 warn，只记警告和错误，正常运行时不产生日志，日志文件常常是空的；不要为了“想看日志”就把级别长久改成 info，连接一多日志会暴涨，有爆盘风险。面板里的实时日志为空时会显示说明，并回退显示 systemd（journalctl）的 realm 服务记录。备份轮转防爆盘：定时备份保留最近 7 份、操作前快照保留最近 10 份、远程备份每边只留最近 7 份，都是自动轮转，多的删掉。磁盘满了先查什么：先看总览页“机器状态”卡片的根分区使用率与可用空间，再看容器日志与 journal 这类悄悄长大的东西；不要等到磁盘 100% 才知道。
@@ -788,15 +788,15 @@ systemctl restart relay-panel
 | 转发配置 | `/etc/realm/config.toml` |
 | 状态文件（落地、预设、端口表） | `/etc/realm/relay.conf` |
 | systemd 服务 | `/etc/systemd/system/realm.service` |
-| 网络调优 | `/etc/sysctl.d/99-relay-node.conf` |
+| 网络调优 | `/etc/sysctl.d/99-zhexuexi-panel.conf` |
 | 日志 | `/var/log/realm.log`（+ `journalctl -u realm`） |
-| 安装目录 | `~/relay-node-kit/`（远程一键安装时） |
+| 安装目录 | `~/zhexuexi-panel-kit/`（远程一键安装时） |
 | 本仓库脚本 | `install.sh`（中转侧安装）、`landing.sh`（落地侧检查）、`check.sh`（自检）、`stop.sh`（停止／删除）、`proxy.sh`（分流配置管理，面板调用）、`panel-install.sh`（面板安装／卸载） |
-| 面板二进制 | `/usr/local/bin/relay-panel` |
-| 面板服务 | `/etc/systemd/system/relay-panel.service` |
-| 面板数据（账号、配置、流量累计） | `/etc/relay-panel/`（600 权限） |
+| 面板二进制 | `/usr/local/bin/zhexuexi-panel` |
+| 面板服务 | `/etc/systemd/system/zhexuexi-panel.service` |
+| 面板数据（账号、配置、流量累计） | `/etc/zhexuexi-panel/`（600 权限） |
 | 面板安装／卸载脚本 | `panel-install.sh` |
 | 找回面板信息 | `panel-info` |
 | 关闭二次验证 | `panel-totp-reset` |
 | 定时备份 | 面板本机 `scheduled-backups/`（JSON，保留最近 7 份） |
-| 操作前快照 | `/etc/relay-panel/backups/` 与 `/etc/realm/backup/`（各保留最近 10 份，面板里不列出） |
+| 操作前快照 | `/etc/zhexuexi-panel/backups/` 与 `/etc/realm/backup/`（各保留最近 10 份，面板里不列出） |

@@ -1,4 +1,4 @@
-/* relay-node 面板前端：原生 JS，无外部依赖。所有数据走 /api/v1/*（契约 §3）。 */
+/* zhexuexi-panel 面板前端：原生 JS，无外部依赖。所有数据走 /api/v1/*（契约 §3）。 */
 'use strict';
 
 /* ---------- 工具 ---------- */
@@ -172,7 +172,7 @@ function confirmModal(title, bodyHtml, okLabel, danger) {
 /* ---------- 主题 ---------- */
 // v1.4.37：玻璃拟物主题加入，三档循环 玻璃→浅色→深色→玻璃；无保存值时默认
 // 玻璃（不再跟随系统），已保存浅色／深色的老用户继续尊重其选择；与设置页
-// “界面主题”卡片共用同一个 localStorage 键 relay-panel-theme。
+// “界面主题”卡片共用同一个 localStorage 键 zhexuexi-panel-theme。
 const THEMES = ['glass', 'light', 'dark'];
 const THEME_LABELS = { glass: '🥛 玻璃', light: '☀️ 浅色', dark: '🌙 深色' };
 const THEME_TITLES = {
@@ -189,19 +189,19 @@ function applyTheme(mode) {
   updateTopbarScrolled();
 }
 function initTheme() {
-  const saved = localStorage.getItem('relay-panel-theme');
+  const saved = localStorage.getItem('zhexuexi-panel-theme');
   applyTheme(saved || 'glass');
   on('#theme-btn', 'click', () => {
     const cur = document.documentElement.dataset.theme;
     const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
-    localStorage.setItem('relay-panel-theme', next);
+    localStorage.setItem('zhexuexi-panel-theme', next);
     applyTheme(next);
   });
   // 设置页“界面主题”卡片：三选一 radio，选中立即生效并持久化（与 theme-btn 同一键）。
   $$('input[name="ui-theme"]').forEach((r) => {
     r.addEventListener('change', () => {
       if (!r.checked) return;
-      localStorage.setItem('relay-panel-theme', r.value);
+      localStorage.setItem('zhexuexi-panel-theme', r.value);
       applyTheme(r.value);
     });
   });
@@ -282,7 +282,7 @@ function buildNav() {
   applyNavMini(); // v1.4.43：导航重建后恢复收起态（登录后模式定了会再建一次导航）
 }
 // v1.4.43：导航收起——侧边栏只留图标（64px），状态记 localStorage，下次打开还生效。
-const NAV_MINI_KEY = 'relay-panel-nav-mini';
+const NAV_MINI_KEY = 'zhexuexi-panel-nav-mini';
 function navMiniOn() { try { return localStorage.getItem(NAV_MINI_KEY) === '1'; } catch (e) { return false; } }
 function applyNavMini() {
   const bar = $('#sidebar');
@@ -1139,10 +1139,10 @@ let nodesPage = 1;
 let nodesSearch = '';
 let nodesPageSize = 10; // v1.4.12：每页条数，10／20／50／100，默认 10
 // v1.4.14：列表视图切换（卡片↔列表）：节点与证书各记一个选择，
-// localStorage 键与设置页／twin 模式同款 relay-panel-* 前缀；
+// localStorage 键与设置页／twin 模式同款 zhexuexi-panel-* 前缀；
 // 读不到／值不对／隐私模式存不了都回默认卡片视图。
-const NODES_VIEW_KEY = 'relay-panel-nodes-view';
-const CERTS_VIEW_KEY = 'relay-panel-certs-view';
+const NODES_VIEW_KEY = 'zhexuexi-panel-nodes-view';
+const CERTS_VIEW_KEY = 'zhexuexi-panel-certs-view';
 function loadListView(key) {
   try { const v = localStorage.getItem(key); return v === 'list' || v === 'card' ? v : 'card'; } catch (e) { return 'card'; }
 }
@@ -1707,7 +1707,7 @@ async function loadRelayRoutes() {
     let r;
     if (relayPanelId) {
       // 已选好中转机（管理面板）：直接拉那台的路由。
-      r = await api('/api/v1/relay-routes?relay_panel_id=' + encodeURIComponent(relayPanelId));
+      r = await api('/api/v1/relay-routes?zhexuexi_panel_id=' + encodeURIComponent(relayPanelId));
     } else {
       r = await api('/api/v1/relay-routes');
       if (r.local_relay === false && !r.proxied && relayRemotesCache.length) {
@@ -1716,14 +1716,14 @@ async function loadRelayRoutes() {
         const withRealm = relayRemotesCache.find((x) => x.realm) || relayRemotesCache[0];
         relayPanelId = withRealm.id;
         relayPanelName = withRealm.name;
-        r = await api('/api/v1/relay-routes?relay_panel_id=' + encodeURIComponent(relayPanelId));
+        r = await api('/api/v1/relay-routes?zhexuexi_panel_id=' + encodeURIComponent(relayPanelId));
       }
     }
     relayRoutesLocal = r.local_relay !== false;
     relayRoutesHint = r.relay_hint || '';
     if (r.proxied) {
-      relayPanelId = r.relay_panel_id || relayPanelId;
-      relayPanelName = r.relay_panel_name || relayPanelName;
+      relayPanelId = r.zhexuexi_panel_id || r.relay_panel_id || relayPanelId;
+      relayPanelName = r.zhexuexi_panel_name || r.relay_panel_name || relayPanelName;
     }
     relayRoutesCache = r.routes || [];
     renderRelayPanelSel();
@@ -1841,7 +1841,7 @@ function openRelayRouteModal(route) {
       remote_addr: addr, remote_port: port,
       proto: protoSel.value, enabled: enabledSel.value === 'true',
     };
-    if (relayPanelId) payload.relay_panel_id = relayPanelId;
+    if (relayPanelId) payload.zhexuexi_panel_id = relayPanelId;
     try {
       const r = isEdit
         ? await api('/api/v1/relay-routes', { method: 'PUT', body: JSON.stringify(payload) })
@@ -1862,7 +1862,7 @@ async function deleteRelayRoute(relayId, listen) {
   if (!ok) return;
   try {
     const delBody = { relay_id: relayId, listen_addr: listen };
-    if (relayPanelId) delBody.relay_panel_id = relayPanelId;
+    if (relayPanelId) delBody.zhexuexi_panel_id = relayPanelId;
     const r = await api('/api/v1/relay-routes', { method: 'DELETE', body: JSON.stringify(delBody) });
     relayApplyToast(r, '已删除路由');
     loadRelayRoutes();
@@ -3148,7 +3148,7 @@ const INFO_NOTES = {
   "h43": {"title": "落地 IP", "body": "必填", "tut": null},
   "h44": {"title": "SNI / 域名", "body": "可空，自动推断", "tut": null},
   "h45": {"title": "节点名称", "body": "选填；直连备注“&lt;名称&gt;-直连”、中转备注“&lt;名称&gt;-中转”，<span style=\"white-space:nowrap\">空着用原链接备注名</span>", "tut": null},
-  "h46": {"title": "面板名称", "body": "1–24 个字，默认 CP管理", "tut": "start"},
+  "h46": {"title": "面板名称", "body": "1–24 个字，默认 哲学系面板", "tut": "start"},
   "h47": {"title": "签名", "body": "最多 60 字，留空 = 恢复默认", "tut": "start"},
   "h48": {"title": "公告内容", "body": "最多 500 字，留空 = 不显示", "tut": "start"},
   "h49": {"title": "已签名配置全文", "body": "必填：已签名的 client-config.json 全文", "tut": "start"},
@@ -3371,7 +3371,7 @@ function initNodes() {
     const ok = await confirmModal('重新下发中转配置', '<p>确定重新下发中转配置吗？重下发并重启 realm，已建立的中转连接会断开，须重连。</p>', '重新下发');
     if (!ok) return;
     try {
-      const r = await apiPost('/api/v1/relay-routes/apply', relayPanelId ? { relay_panel_id: relayPanelId } : {});
+      const r = await apiPost('/api/v1/relay-routes/apply', relayPanelId ? { zhexuexi_panel_id: relayPanelId } : {});
       relayApplyToast(r, '已重新下发');
       loadRelayRoutes();
     } catch (e) { toast('重新下发失败：' + e.message, 'err'); }
@@ -3980,7 +3980,7 @@ async function addNodeWizard(index) {
 // 节点链接页选项卡（v1.4.35，P1-13）：历史记录／生成 twin 两个选项卡，复用
 // 服务与日志页选项卡模式（原生 button＋aria-selected＋方向键，localStorage 记住上次）。
 const LINKS_TABS = ['history', 'twin'];
-const LINKS_TAB_KEY = 'relay-panel-links-tab';
+const LINKS_TAB_KEY = 'zhexuexi-panel-links-tab';
 function linksTabValid(id) { return LINKS_TABS.indexOf(id) >= 0; }
 function showLinksTab(id) {
   if (!linksTabValid(id)) id = 'history';
@@ -4021,7 +4021,7 @@ function initLinksTabs() {
 // 命名注意：旧设置页订阅二级选项卡的 id 与函数名被 Go 测试断言已删，
 // 这里改用 subws-* 前缀，不撞旧名（旧名见 panel_1436_batch6_test.go 的 gone 清单）。
 const SUBWS_TABS = ['plans', 'groups', 'users', 'settings'];
-const SUBWS_TAB_KEY = 'relay-panel-subscription-tab';
+const SUBWS_TAB_KEY = 'zhexuexi-panel-subscription-tab';
 function subwsTabValid(id) { return SUBWS_TABS.indexOf(id) >= 0; }
 function showSubwsTab(id) {
   if (!subwsTabValid(id)) id = 'plans';
@@ -4065,7 +4065,7 @@ function initSubwsTabs() {
 // 快速上手；键盘方向键只在可见的选项卡之间移动。
 const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];
 const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway'];
-const TUT_TAB_KEY = 'relay-panel-tutorial-tab';
+const TUT_TAB_KEY = 'zhexuexi-panel-tutorial-tab';
 function tutTabValid(id) { return TUT_TABS.indexOf(id) >= 0; }
 function tutTabVisible(id) { return !managerOnly || TUT_MANAGER_TABS.indexOf(id) >= 0; }
 function tutVisibleTabs() { return TUT_TABS.filter((t) => tutTabVisible(t)); }
@@ -4117,7 +4117,7 @@ function initTutorialTabs() {
 }
 /* ---------- 节点页子选项卡（v1.4.39；v1.4.59 加“节点统计”） ---------- */
 const NODES_TABS = ['backend', 'relay', 'certs', 'stats'];
-const NODES_TAB_KEY = 'relay-panel-nodes-tab';
+const NODES_TAB_KEY = 'zhexuexi-panel-nodes-tab';
 let nodesTabCurrent = 'backend'; // 当前切在哪个子选项卡上（节点列表刷新时统计页要不要跟着刷新就读它）
 function nodesTabValid(id) { return NODES_TABS.indexOf(id) >= 0; }
 function showNodesTab(id) {
@@ -4348,7 +4348,7 @@ async function loadNodeStats() {
 }
 /* ---------- 落地证书页子选项卡（v1.4.39） ---------- */
 const CERTS_TABS = ['list', 'guide'];
-const CERTS_TAB_KEY = 'relay-panel-certs-tab';
+const CERTS_TAB_KEY = 'zhexuexi-panel-certs-tab';
 function certsTabValid(id) { return CERTS_TABS.indexOf(id) >= 0; }
 function showCertsTab(id) {
   if (!certsTabValid(id)) id = 'list';
@@ -4387,7 +4387,7 @@ function initCertsTabs() {
 }
 /* ---------- 落地管理页子选项卡（v1.4.39） ---------- */
 const MANAGE_TABS = ['list', 'recycle'];
-const MANAGE_TAB_KEY = 'relay-panel-manage-tab';
+const MANAGE_TAB_KEY = 'zhexuexi-panel-manage-tab';
 function manageTabValid(id) { return MANAGE_TABS.indexOf(id) >= 0; }
 function showManageTab(id) {
   if (!manageTabValid(id)) id = 'list';
@@ -4427,7 +4427,7 @@ function initManageTabs() {
 /* ---------- 流量页时间范围选项卡（v1.4.39） ---------- */
 // 与上面四套不同：这里没有面板，选项卡只切时间范围（trafficRange）并重拉数据。
 const TRAFFIC_TABS = ['day', 'month', 'total'];
-const TRAFFIC_TAB_KEY = 'relay-panel-traffic-tab';
+const TRAFFIC_TAB_KEY = 'zhexuexi-panel-traffic-tab';
 function trafficTabValid(id) { return TRAFFIC_TABS.indexOf(id) >= 0; }
 function showTrafficTab(id, opts) {
   if (!trafficTabValid(id)) id = 'day';
@@ -4603,7 +4603,7 @@ function showLinksGroupModal(ord) {
   openModal('<h2>' + esc(g.name || g.landing || '') + '</h2>' + linksHtml(g.links, g.qr));
 }
 // v1.3.16：节点链接生成方式（三选一），上次的选择记在 localStorage，默认全部。
-const TWIN_MODE_KEY = 'relay-panel-twin-mode';
+const TWIN_MODE_KEY = 'zhexuexi-panel-twin-mode';
 function twinMode() {
   const s = document.querySelector('select[name="twin-mode"]');
   const v = s ? s.value : 'both';
@@ -4703,7 +4703,7 @@ async function loadRenewGuide(landingIndex) {
     const r = await api('/api/v1/certs/renew-guide');
     const steps = r.steps || [];
     if (!steps.length) { list.innerHTML = '<li>暂无续签引导。</li>'; return; }
-    const doneKey = 'relay-panel-renew-' + landingIndex;
+    const doneKey = 'zhexuexi-panel-renew-' + landingIndex;
     let done = [];
     try { done = JSON.parse(localStorage.getItem(doneKey) || '[]'); } catch (e) { done = []; }
     list.innerHTML = steps.map((s, i) =>
@@ -4834,7 +4834,7 @@ function applyManagerSettingsTabs() {
   const domainPanel = document.getElementById('settings-panel-domain');
   if (domainPanel && !domainPanel.hidden) showSettingsTab('basic');
 }
-const SETTINGS_TAB_KEY = 'relay-panel-settings-tab';
+const SETTINGS_TAB_KEY = 'zhexuexi-panel-settings-tab';
 function settingsTabValid(id) { return SETTINGS_TABS.indexOf(id) >= 0; }
 function showSettingsTab(id) {
   const visible = settingsTabsVisible();
@@ -4878,7 +4878,7 @@ function initSettingsTabs() {
 // 异地备份卡片内子选项卡（v1.3.13）：口令设置 / R2 / 七牛云，复用设置页选项卡模式
 //（原生 button＋aria-selected＋方向键，localStorage 记住上次，键与设置页分开）。
 const RB_TABS = ['passphrase', 'r2', 'qiniu', 'update'];
-const RB_TAB_KEY = 'relay-panel-remote-backup-tab';
+const RB_TAB_KEY = 'zhexuexi-panel-remote-backup-tab';
 function rbTabValid(id) { return RB_TABS.indexOf(id) >= 0; }
 function showRemoteBackupTab(id) {
   if (!rbTabValid(id)) id = 'passphrase';
@@ -4920,7 +4920,7 @@ function initRemoteBackupTabs() {
 //（原生 button＋aria-selected＋方向键，localStorage 记住上次，键与设置页分开）。
 // 提交按钮在选项卡之外、一直可见；切选项卡只是显隐，不影响表单取值与提交。
 const ADD_TABS = ['basic', 'cert', 'traffic'];
-const ADD_TAB_KEY = 'relay-panel-add-tab';
+const ADD_TAB_KEY = 'zhexuexi-panel-add-tab';
 function addTabValid(id) { return ADD_TABS.indexOf(id) >= 0; }
 function showAddTab(id) {
   if (!addTabValid(id)) id = 'basic';
@@ -4959,7 +4959,7 @@ function initAddTabs() {
 }
 // 服务与日志页选项卡（v1.3.41）：服务 / 实时日志 / 端口占用，复用设置页选项卡模式。
 const SERVICE_TABS = ['service', 'logs', 'ports'];
-const SERVICE_TAB_KEY = 'relay-panel-service-tab';
+const SERVICE_TAB_KEY = 'zhexuexi-panel-service-tab';
 function serviceTabValid(id) { return SERVICE_TABS.indexOf(id) >= 0; }
 function showServiceTab(id) {
   if (!serviceTabValid(id)) id = 'service';
@@ -4998,7 +4998,7 @@ function initServiceTabs() {
 }
 // 端口管理页选项卡（v1.3.41）：开放端口 / 已开放的端口，复用设置页选项卡模式。
 const FW_TABS = ['open', 'rules'];
-const FW_TAB_KEY = 'relay-panel-firewall-tab';
+const FW_TAB_KEY = 'zhexuexi-panel-firewall-tab';
 function fwTabValid(id) { return FW_TABS.indexOf(id) >= 0; }
 function showFwTab(id) {
   if (!fwTabValid(id)) id = 'open';
@@ -5194,7 +5194,7 @@ async function loadSettingsPage(opts) {
     }
     // 面板名称（v1.3.4）：设置接口下发的当前名填进输入框。
     const pn = $('#panel-name');
-    if (pn) pn.value = st.panel_name || 'CP管理';
+    if (pn) pn.value = st.panel_name || '哲学系面板';
     // 登录页公告与签名（v1.3.21）：设置接口下发的当前值填进输入框。
     const ln = $('#login-notice-text');
     if (ln) ln.value = st.login_notice || '';
@@ -5219,7 +5219,7 @@ async function loadSettingsPage(opts) {
     $('#update-box').innerHTML = '<div class="kv"><span>当前版本</span><b>' + esc(st.version || '—') + '</b></div>' +
       '<div class="kv"><span>最新版本</span><b>' + esc(st.latest_version || '—') + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (st.update_available ? '<span class="badge yellow">有更新</span>' : '<span class="badge green">已是最新</span>') + '</b></div>' +
-      '<div class="kv"><span>仓库</span><b><a href="https://github.com/nbbk/relay-node" target="_blank" rel="noopener">relay-node</a></b></div>';
+      '<div class="kv"><span>仓库</span><b><a href="https://github.com/nbbk/zhexuexi-panel" target="_blank" rel="noopener">zhexuexi-panel</a></b></div>';
     // 目标 agent 版本（v1.4.53）：输入框按 settings 回显填值，留空＝不升级。
     const atv = $('#agent-target-version');
     if (atv) atv.value = st.target_agent_version || '';
@@ -6014,7 +6014,7 @@ function initSettings() {
       const res = await fetch('/api/v1/export');
       if (!res.ok) throw new Error('导出失败（HTTP ' + res.status + '）');
       const text = await res.text();
-      downloadFile('relay-panel-export-' + new Date().toISOString().slice(0, 10) + '.json', text);
+      downloadFile('zhexuexi-panel-export-' + new Date().toISOString().slice(0, 10) + '.json', text);
       toast('导出完成', 'ok');
     } catch (err) { toast(err.message, 'err'); }
   });
@@ -6283,7 +6283,7 @@ function promptMigrationPassphrase() {
 const PAGE_SIZE = 20;
 // 每页条数选择（v1.4.35，P1-8）：10/20/50/100，全站列表共用一个 localStorage 键记住；
 // paginate() 默认就用这个值，节点列表与落地卡片各有自己的条数（不走它）。
-const PAGE_SIZE_KEY = 'relay-panel-page-size';
+const PAGE_SIZE_KEY = 'zhexuexi-panel-page-size';
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 function storedPageSize() {
   try { const v = Number(localStorage.getItem(PAGE_SIZE_KEY)); return PAGE_SIZE_OPTIONS.indexOf(v) !== -1 ? v : 20; } catch (e) { return 20; }
@@ -10244,8 +10244,8 @@ function centralDetailEl() { return $('#central-detail-modal'); }
 // 拉数据，所以切过去永远是最新数据；2 分钟轮询是后端 centralLoop，详情弹窗
 // 照常工作（读 centralRemotes 缓存）。
 const CENTRAL_TABS = ['list', 'add', 'indmerged'];
-const CENTRAL_TAB_KEY = 'relay-panel-central-tab';
-const CENTRAL_SUB_TAB_KEY = 'relay-panel-central-sub-tab';
+const CENTRAL_TAB_KEY = 'zhexuexi-panel-central-tab';
+const CENTRAL_SUB_TAB_KEY = 'zhexuexi-panel-central-sub-tab';
 function centralTabValid(id) { return CENTRAL_TABS.indexOf(id) >= 0; }
 function showCentralTab(id) {
   if (!centralTabValid(id)) id = 'list';
@@ -10473,7 +10473,7 @@ async function loadCentral() {
 // 只是 TCP 握手，标了会误导；远程失联时行上注明“离线，显示上次数据”，
 // 数字是上次拉到的，不清零；从没拉成功过的标“尚未拉取”。
 // v1.4.59：三种样式全做（A 大数字卡片／B 对比表格／C 环形图＋清单），卡片
-// 头右上角三段式切换，默认卡片；选择记 localStorage（relay-panel-*
+// 头右上角三段式切换，默认卡片；选择记 localStorage（zhexuexi-panel-*
 // 前缀，与 1.4.43 导航收起、1.4.14 列表视图同款做法），下次打开还是
 // 上次选的。样式只改排版，不动计数口径：只算登记面板的落地节点
 // （全部／本机／各登记面板 × 中转／直连／其它），后端节点不混进三类数字，
@@ -10482,8 +10482,8 @@ async function loadCentral() {
 // 环形不动。节点页“节点统计”子选项卡复用下面这套切换与环形 helper。
 const STATS_VIEWS = ['card', 'table', 'chart'];
 const STATS_VIEW_LABELS = { card: '卡片', table: '表格', chart: '图表' };
-const CENTRAL_STATS_VIEW_KEY = 'relay-panel-central-stats-view';
-const NODES_STATS_VIEW_KEY = 'relay-panel-nodes-stats-view';
+const CENTRAL_STATS_VIEW_KEY = 'zhexuexi-panel-central-stats-view';
+const NODES_STATS_VIEW_KEY = 'zhexuexi-panel-nodes-stats-view';
 function loadStatsView(key) {
   try { const v = localStorage.getItem(key); return STATS_VIEWS.indexOf(v) >= 0 ? v : 'card'; } catch (e) { return 'card'; }
 }

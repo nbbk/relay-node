@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# relay-node 分流配置管理（从 install.sh 抽取，与 install.sh 同源逻辑）
+# zhexuexi-panel 分流配置管理（从 install.sh 抽取，与 install.sh 同源逻辑）
 #   bash proxy.sh --regen-80        # 按 relay.conf 重生成 nginx 80 分流配置并重载
 #   bash proxy.sh --regen-443       # 按 relay.conf 重生成 haproxy 443 SNI 分流配置并重载
 #   bash proxy.sh --restart-proxies # 重启/重载已启用的分流组件
@@ -256,7 +256,7 @@ write_proxy80_config() { # 按 relay.conf 重新生成 nginx 80 分流配置（�
       exit 1
     fi
     {
-      echo "# relay-node 自动生成：80 按域名分流（ACME HTTP-01 续签用）"
+      echo "# zhexuexi-panel 自动生成：80 按域名分流（ACME HTTP-01 续签用）"
       echo "# 各落地按 HTTP 的 Host 分到对应落地的 80；匹配不到的走第 1 个带 80 的落地。"
       echo "# 不要手改：下次加落地/重跑安装会按 relay.conf 重新生成覆盖。"
       echo "# 落地 IP 变了不用改这里：proxy_pass 用变量 + resolver，每次请求现解析域名。"
@@ -336,7 +336,7 @@ write_sni_config() { # 按 relay.conf 重新生成 haproxy 443 SNI 分流配置�
       exit 1
     fi
     {
-      echo "# relay-node 自动生成：443 按 SNI 分流（TLS 透传，不解密）"
+      echo "# zhexuexi-panel 自动生成：443 按 SNI 分流（TLS 透传，不解密）"
       echo "# 各落地按 TLS 握手里的域名（SNI）分到对应落地的 443；匹配不到/没带 SNI 的走第 1 个带 443 的落地。"
       echo "# 不要手改：下次加落地/重跑安装会按 relay.conf 重新生成覆盖。"
       echo "# TLS-ALPN-01 能穿过：分流只读 ClientHello 里的 SNI，不改任何字节，落地 Caddy 自己完成验证。"

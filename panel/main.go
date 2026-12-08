@@ -1,6 +1,6 @@
-// relay-panel: relay-node 可视化面板后端（Go 单二进制，只用标准库）。
+// zhexuexi-panel: 哲学系面板后端（Go 单二进制，只用标准库）。
 // 契约见 ~/workspace/relay-panel-build/api-contract.md。
-// CLI: relay-panel [serve] | relay-panel version | relay-panel hash-password [密码] | relay-panel totp-disable
+// CLI: zhexuexi-panel [serve] | zhexuexi-panel version | zhexuexi-panel hash-password [密码] | zhexuexi-panel totp-disable
 package main
 
 import (
@@ -61,7 +61,9 @@ func detectKitDir() string {
 	if v := os.Getenv("KIT_DIR"); v != "" {
 		return v
 	}
-	for _, d := range []string{"/usr/local/share/relay-node", filepath.Join(os.Getenv("HOME"), "relay-node-kit"), "/root/relay-node-kit"} {
+	// 1.4.92 改名：新目录优先，旧目录作回落（已装好的面板不用挪目录也能升上去；
+	// 全新安装走新目录名）。
+	for _, d := range []string{"/usr/local/share/zhexuexi-panel", filepath.Join(os.Getenv("HOME"), "zhexuexi-panel-kit"), "/root/zhexuexi-panel-kit", "/usr/local/share/relay-node", filepath.Join(os.Getenv("HOME"), "relay-node-kit"), "/root/relay-node-kit"} {
 		if _, err := os.Stat(filepath.Join(d, "install.sh")); err == nil {
 			return d
 		}
@@ -72,7 +74,23 @@ func detectKitDir() string {
 			_ = d
 		}
 	}
-	return filepath.Join(os.Getenv("HOME"), "relay-node-kit")
+	return filepath.Join(os.Getenv("HOME"), "zhexuexi-panel-kit")
+}
+
+// resolvePanelHome 定数据目录（PANEL_HOME）：环境变量优先；没设时新路径
+// 有配置就用新路径，旧路径有配置就沿用旧路径（已装好的面板不挪数据），
+// 两边都没有才用新路径（全新安装）。
+func resolvePanelHome() string {
+	if v := os.Getenv("PANEL_HOME"); v != "" {
+		return v
+	}
+	if _, err := os.Stat(filepath.Join("/etc/zhexuexi-panel", "config.json")); err == nil {
+		return "/etc/zhexuexi-panel"
+	}
+	if _, err := os.Stat(filepath.Join("/etc/relay-panel", "config.json")); err == nil {
+		return "/etc/relay-panel"
+	}
+	return "/etc/zhexuexi-panel"
 }
 
 func loadEnv() Env {
@@ -81,7 +99,7 @@ func loadEnv() Env {
 		fmt.Sscanf(v, "%d", &port)
 	}
 	return Env{
-		PanelHome: envOr("PANEL_HOME", "/etc/relay-panel"),
+		PanelHome: resolvePanelHome(),
 		RealmDir:  envOr("REALM_DIR", "/etc/realm"),
 		KitDir:    detectKitDir(),
 		Port:      port,
@@ -146,7 +164,7 @@ func main() {
 	if len(args) > 0 {
 		switch args[0] {
 		case "version":
-			fmt.Printf("relay-panel %s\n", Version)
+			fmt.Printf("zhexuexi-panel %s\n", Version)
 			return
 		case "hash-password":
 			pw := ""
@@ -174,16 +192,16 @@ func main() {
 			// SSH 恢复：验证器丢了、备用码也没了时，关掉二次验证。
 			// 只改磁盘上的 config.json；面板正在跑时会用内存里的旧配置覆盖，
 			// 所以必须配合重启（panel-totp-reset 会先停面板再跑这条命令）。
-			disableTOTPInConfig(envOr("PANEL_HOME", "/etc/relay-panel"))
+			disableTOTPInConfig(resolvePanelHome())
 			return
 		default:
-			fmt.Fprintf(os.Stderr, "用法：relay-panel [serve|version|hash-password|totp-disable]\n")
+			fmt.Fprintf(os.Stderr, "用法：zhexuexi-panel [serve|version|hash-password|totp-disable]\n")
 			os.Exit(1)
 		}
 	}
 	env := loadEnv()
 	if os.Geteuid() != 0 && !env.SkipRoot {
-		fmt.Fprintln(os.Stderr, "relay-panel 必须以 root 运行（要改 /etc/realm、管 systemd）；测试时设 PANEL_SKIP_ROOT_CHECK=1")
+		fmt.Fprintln(os.Stderr, "zhexuexi-panel 必须以 root 运行（要改 /etc/realm、管 systemd）；测试时设 PANEL_SKIP_ROOT_CHECK=1")
 		os.Exit(1)
 	}
 	s, err := newServer(env)
@@ -226,13 +244,13 @@ func main() {
 		// 只“要”不“强制”：没证书的浏览器与旧 agent 照常握手，校验在
 		// handleNodeConfigDispatch 里手工做，验不过就走旧接口）。
 		srv = &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, TLSConfig: &tls.Config{ClientAuth: tls.RequestClientCert}}
-		log.Printf("relay-panel %s 监听 https://%s", Version, addr)
+		log.Printf("zhexuexi-panel %s 监听 https://%s", Version, addr)
 		serveWithRetry(srv, tlsCert, tlsKey)
 		return
 	}
 	log.Printf("客户端登录监听未启动：面板未开启 HTTPS（登录接口只走 HTTPS，需先在设置页开启 HTTPS）")
 	srv = &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("relay-panel %s 监听 http://%s", Version, addr)
+	log.Printf("zhexuexi-panel %s 监听 http://%s", Version, addr)
 	serveWithRetry(srv, "", "")
 }
 

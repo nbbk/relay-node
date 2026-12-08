@@ -71,7 +71,7 @@ func domainOrIP(domain string) string {
 	if ips, err := localIPs(); err == nil && len(ips) > 0 {
 		return ips[0].String()
 	}
-	return "relay-panel"
+	return "zhexuexi-panel"
 }
 
 // localIPsFunc 是 localIPs 的包级替身（默认就是真实现）：machineIP

@@ -3,10 +3,10 @@
 #   bash stop.sh            停止中转，保留配置（之后 systemctl start realm 可再启动）
 #   bash stop.sh --remove   彻底删除中转（realm 二进制、配置、服务、sysctl、目录全部删除）
 # 分流组件（80 按域名分流的 nginx、443 按 SNI 分流的 haproxy）也会一起停/删，
-# 但不卸载软件包（nginx/haproxy 可能别处还在用）；只删 relay-node 生成的配置文件。
+# 但不卸载软件包（nginx/haproxy 可能别处还在用）；只删面板生成的配置文件。
 # 远程一键（不用先下载）：
-#   curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/stop.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/stop.sh | bash -s -- --remove
+#   curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/stop.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/stop.sh | bash -s -- --remove
 set -euo pipefail
 
 # 面板（systemd 服务）调脚本时环境里可能没有 HOME；没它下面 $HOME 会触发 set -u 报错，先兜底
@@ -26,7 +26,7 @@ SHARE80=0; SHARE443=0
 
 # 找到安装目录（解析为绝对路径）
 KIT_DIR=""
-for d in "$(dirname "$0")" "$PWD" "$HOME/relay-node-kit"; do
+for d in "$(dirname "$0")" "$PWD" "$HOME/zhexuexi-panel-kit" "$HOME/relay-node-kit"; do
   if [ -f "$d/install.sh" ] || [ -f "$d/stop.sh" ]; then KIT_DIR="$(cd "$d" && pwd)"; break; fi
 done
 
@@ -150,16 +150,16 @@ if [ "$REMOVE" = "1" ]; then
     rm -rf /etc/realm
     echo "  已删除 /etc/realm（config.toml 与 relay.conf）"
   fi
-  if [ -f /etc/sysctl.d/99-relay-node.conf ]; then
-    rm -f /etc/sysctl.d/99-relay-node.conf
+  if [ -f /etc/sysctl.d/99-zhexuexi-panel.conf ] || [ -f /etc/sysctl.d/99-relay-node.conf ]; then
+    rm -f /etc/sysctl.d/99-zhexuexi-panel.conf /etc/sysctl.d/99-relay-node.conf
     sysctl -p >/dev/null 2>&1 || true
-    echo "  已删除 /etc/sysctl.d/99-relay-node.conf（BBR 与网络调优已恢复）"
+    echo "  已删除网络调优文件（BBR 与网络调优已恢复）"
   fi
   if [ -f /var/log/realm.log ]; then
     rm -f /var/log/realm.log
     echo "  已删除 /var/log/realm.log"
   fi
-  # 分流配置（只删 relay-node 生成的；软件包本身不卸载）
+  # 分流配置（只删面板生成的；软件包本身不卸载）
   if [ -f /etc/nginx/conf.d/relay-80.conf ]; then
     rm -f /etc/nginx/conf.d/relay-80.conf
     echo "  已删除 /etc/nginx/conf.d/relay-80.conf（80 分流配置）"
@@ -169,21 +169,22 @@ if [ "$REMOVE" = "1" ]; then
       echo "  已恢复 nginx 自带默认站点"
     fi
   fi
-  if grep -q "relay-node 自动生成" /etc/haproxy/haproxy.cfg 2>/dev/null; then
+  # 新旧两个标记都认（1.4.92 之前生成的配置还是旧标记）
+  if grep -Eq "zhexuexi-panel 自动生成|relay-node 自动生成" /etc/haproxy/haproxy.cfg 2>/dev/null; then
     rm -f /etc/haproxy/haproxy.cfg
-    echo "  已删除 /etc/haproxy/haproxy.cfg（443 SNI 分流配置，relay-node 生成的）"
+    echo "  已删除 /etc/haproxy/haproxy.cfg（443 SNI 分流配置，面板生成的）"
   elif [ "$SHARE443" = "1" ]; then
-    echo "  注意：/etc/haproxy/haproxy.cfg 不是 relay-node 生成的，没动它，请手动检查。"
+    echo "  注意：/etc/haproxy/haproxy.cfg 不是面板生成的，没动它，请手动检查。"
   fi
   if [ -f /etc/realm/config.toml.bak ]; then
     rm -f /etc/realm/config.toml.bak
     echo "  已删除 /etc/realm/config.toml.bak（分流切换时的备份）"
   fi
   echo "  注意：ufw 放行规则不会自动删，如需清理：ufw status numbered，ufw delete <编号>"
-  # 只删名字里带 relay-node-kit 的目录，脚本退出后再删（避免删正在执行的文件）
+  # 只删名字里带 zhexuexi-panel-kit 或 relay-node-kit 的目录，脚本退出后再删（避免删正在执行的文件）
   if [ -n "$KIT_DIR" ]; then
     case "$KIT_DIR" in
-      *relay-node-kit*)
+      *zhexuexi-panel-kit*|*relay-node-kit*)
         trap 'rm -rf "$KIT_DIR"' EXIT
         echo "  中转目录 $KIT_DIR 将在脚本退出后删除"
         ;;
@@ -193,7 +194,7 @@ if [ "$REMOVE" = "1" ]; then
     esac
   fi
   # 可视化面板：问要不要一起删（面板装在同一台机器上时）
-  if [ -x /usr/local/bin/relay-panel ] || [ -f /etc/systemd/system/relay-panel.service ]; then
+  if [ -x /usr/local/bin/zhexuexi-panel ] || [ -x /usr/local/bin/relay-panel ] || [ -f /etc/systemd/system/zhexuexi-panel.service ] || [ -f /etc/systemd/system/relay-panel.service ]; then
     echo ""
     _del_panel=""
     if [ -t 0 ]; then
@@ -203,24 +204,30 @@ if [ "$REMOVE" = "1" ]; then
     fi
     if [ "$_del_panel" = "y" ] || [ "$_del_panel" = "Y" ]; then
       _pi=""
-      for _d in "$KIT_DIR" /usr/local/share/relay-node "$HOME/relay-node-kit"; do
+      for _d in "$KIT_DIR" /usr/local/share/zhexuexi-panel "$HOME/zhexuexi-panel-kit" /usr/local/share/relay-node "$HOME/relay-node-kit"; do
         if [ -f "$_d/panel-install.sh" ]; then _pi="$_d/panel-install.sh"; break; fi
       done
       if [ -n "$_pi" ]; then
         echo "正在删面板..."
         PANEL_REMOVE_DATA=y bash "$_pi" --remove || echo "面板没删干净（不影响中转已删的结果），手动跑 bash panel-install.sh --remove。"
       else
-        # 没找到安装脚本：直接删服务与二进制
+        # 没找到安装脚本：直接删服务与二进制（新旧两个名字都删）
         if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+          systemctl stop zhexuexi-panel 2>/dev/null || true
+          systemctl disable zhexuexi-panel 2>/dev/null || true
           systemctl stop relay-panel 2>/dev/null || true
           systemctl disable relay-panel 2>/dev/null || true
+        fi
+        if pgrep -x zhexuexi-panel >/dev/null 2>&1; then
+          pkill -x zhexuexi-panel 2>/dev/null || true
+          sleep 1
         fi
         if pgrep -x relay-panel >/dev/null 2>&1; then
           pkill -x relay-panel 2>/dev/null || true
           sleep 1
         fi
-        rm -f /etc/systemd/system/relay-panel.service /usr/local/bin/relay-panel /usr/local/bin/panel-info
-        rm -rf /etc/relay-panel
+        rm -f /etc/systemd/system/zhexuexi-panel.service /etc/systemd/system/relay-panel.service /usr/local/bin/zhexuexi-panel /usr/local/bin/relay-panel /usr/local/bin/panel-info
+        rm -rf /etc/zhexuexi-panel /etc/relay-panel
         echo "  面板已删（服务、二进制、panel-info、面板数据）。"
       fi
     fi

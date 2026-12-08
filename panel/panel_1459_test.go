@@ -3,8 +3,8 @@ package main
 // ---------- v1.4.59：两处节点统计做成 A/B/C 三种样式可切换 ----------
 //
 // ① 集中管理页“节点统计”卡：A 大数字卡片／B 对比表格／C 环形图＋清单，
-// 卡片头右上角三段式切换，默认卡片；选择记 localStorage（relay-panel-
-// central-stats-view，与 1.4.43 导航收起、1.4.14 列表视图同款 relay-panel-*
+// 卡片头右上角三段式切换，默认卡片；选择记 localStorage（zhexuexi-panel-
+// central-stats-view，与 1.4.43 导航收起、1.4.14 列表视图同款 zhexuexi-panel-*
 // 前缀），下次打开还是上次选的。只改排版，不动计数口径（只算登记面板的
 // 落地节点：全部／本机／各登记面板 × 中转／直连／其它，后端节点不算进来；
 // 口径仍是 node_stats.go 的 computeNodeStats，本版没动它）。
@@ -24,14 +24,14 @@ import (
 
 // TestVersion1459 版本号与 VERSION 文件都是 1.4.59。
 func TestVersion1459(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -93,7 +93,7 @@ func TestNodesStatsTab1459(t *testing.T) {
 		`function nodeStatsSummarize(nodes) {`,
 		// 入站只读已有接口（入站模板弹窗同一条），不新加 /stats 之类接口。
 		`api('/api/v1/nodes/' + encodeURIComponent(n.id) + '/inbounds')`,
-		`const NODES_STATS_VIEW_KEY = 'relay-panel-nodes-stats-view';`,
+		`const NODES_STATS_VIEW_KEY = 'zhexuexi-panel-nodes-stats-view';`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("app.js 里应有节点统计子选项卡的接线：%s", want)
@@ -105,13 +105,13 @@ func TestNodesStatsTab1459(t *testing.T) {
 }
 
 // TestCentralStatsSwitcher1459 集中管理“节点统计”卡 A/B/C 三种样式可切换：
-// 切换控件与三种渲染函数都在，样式选择记 localStorage（relay-panel-*
+// 切换控件与三种渲染函数都在，样式选择记 localStorage（zhexuexi-panel-*
 // 前缀，默认卡片），渲染仍读 centralNodeStats（口径不动）。
 func TestCentralStatsSwitcher1459(t *testing.T) {
 	js := readWeb1459(t, "app.js")
 	for _, want := range []string{
 		`const STATS_VIEWS = ['card', 'table', 'chart'];`,
-		`const CENTRAL_STATS_VIEW_KEY = 'relay-panel-central-stats-view';`,
+		`const CENTRAL_STATS_VIEW_KEY = 'zhexuexi-panel-central-stats-view';`,
 		`function loadStatsView(key) {`,
 		`function saveStatsView(key, v) {`,
 		`function statsSwitcherHtml(key, current) {`,

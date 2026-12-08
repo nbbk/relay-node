@@ -457,7 +457,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sessions.loginOK(ip)
 	tok := s.sessions.create(req.Username)
-	http.SetCookie(w, &http.Cookie{Name: "relay_panel_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 24 * 3600})
+	http.SetCookie(w, &http.Cookie{Name: "zhexuexi_panel_session", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 24 * 3600})
 	s.audit(req.Username, "登录", "", "成功", "")
 	s.maybeLoginAlert(ip, req.Username)
 	writeJSON(w, 200, okResp(nil))
@@ -465,6 +465,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	s.sessions.destroy(r)
+	http.SetCookie(w, &http.Cookie{Name: "zhexuexi_panel_session", Value: "", Path: "/", MaxAge: -1})
+	// 旧名 cookie 也清掉（1.4.92 之前登录的浏览器里还留着，不清会一直在请求里带着）。
 	http.SetCookie(w, &http.Cookie{Name: "relay_panel_session", Value: "", Path: "/", MaxAge: -1})
 	writeJSON(w, 200, okResp(nil))
 }
@@ -1430,7 +1432,7 @@ func (s *Server) regenShareConfigs(oldShare80, oldShare443, newShare80, newShare
 			return fmt.Errorf("443 分流配置重生成失败：%v", err)
 		}
 	} else if oldShare443 {
-		// 443 分流刚关：haproxy 整个配置都是 relay-node 生成的，停掉它释放 443
+		// 443 分流刚关：haproxy 整个配置都是面板生成的，停掉它释放 443
 		_ = runCmd(nil, 10*time.Second, "systemctl", "stop", "haproxy")
 		_ = runCmd(nil, 10*time.Second, "pkill", "-x", "haproxy")
 	}

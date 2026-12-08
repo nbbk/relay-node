@@ -128,7 +128,9 @@ func (st *sessionStore) create(username string) string {
 }
 
 func (st *sessionStore) get(r *http.Request) (string, bool) {
-	c, err := r.Cookie("relay_panel_session")
+	// 1.4.92：cookie 名改成 zhexuexi_panel_session；升级后旧 cookie 不再认，
+	// 管理员重新登录一次。
+	c, err := r.Cookie("zhexuexi_panel_session")
 	if err != nil || c.Value == "" {
 		return "", false
 	}
@@ -148,7 +150,7 @@ func (st *sessionStore) get(r *http.Request) (string, bool) {
 }
 
 func (st *sessionStore) destroy(r *http.Request) {
-	c, err := r.Cookie("relay_panel_session")
+	c, err := r.Cookie("zhexuexi_panel_session")
 	if err != nil {
 		return
 	}

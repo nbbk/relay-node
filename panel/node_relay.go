@@ -320,8 +320,8 @@ func (n *nodeBackendStore) findRelayRoute(relayID int64, listenAddr string) int 
 // handleRelayRoutesList GET /api/v1/relay-routes：中转路由列表。
 // local_relay 告诉前端本机有没有中转（管理面板上没有，下发按钮要
 // 写明“只保存、未下发”）。管理面板上不列本地的死路由：列表代理到
-// 选中的中转面板（query 里带 relay_panel_id，没带时只有一台就用它），
-// 回包里补上 proxied／relay_panel_id／relay_panel_name；没登记中转
+// 选中的中转面板（query 里带 zhexuexi_panel_id，没带时只有一台就用它），
+// 回包里补上 proxied／zhexuexi_panel_id／zhexuexi_panel_name；没登记中转
 // 面板或远程连不上时回空列表＋relay_hint，前端显示提示、不弹错。
 // 管理面板本地以前存过的死路由（C 之前建的、从未下发过）不再列出，
 // 它们从未生效过，留在 nodes.json 里不动。
@@ -346,9 +346,13 @@ func (s *Server) handleRelayRoutesList(w http.ResponseWriter, r *http.Request) {
 // 没填＝创建时默认 true／改时保持原值）。
 // RelayPanelID 只在管理面板上用：代理到哪台中转面板（远程面板 id），
 // 远程收到后忽略它（路由存在中转面板本机，relay_id 仍是 0）。
+// 1.4.92 改名：参数叫 zhexuexi_panel_id；旧名 relay_panel_id 仍认
+// （升级窗口期内管理面板还是 1.4.91、发来的还是旧名，拒掉会断路由操作）。
 type relayRouteReq struct {
 	RelayID      int64  `json:"relay_id"`
-	RelayPanelID string `json:"relay_panel_id"`
+	RelayPanelID string `json:"zhexuexi_panel_id"`
+	// RelayPanelIDLegacy 旧名兼容字段：只读，解码后并进 RelayPanelID。
+	RelayPanelIDLegacy string `json:"relay_panel_id,omitempty"`
 	ListenAddr   string `json:"listen_addr"`
 	RemoteNodeID int64  `json:"remote_node_id"`
 	RemoteAddr   string `json:"remote_addr"`
@@ -491,11 +495,11 @@ func (s *Server) applyAfterRouteChange() (bool, string) {
 // 一律代理到选中的中转面板（远程面板）的令牌接口
 // /api/v1/central/relay-routes*，中转面板在自己本机上走同一份
 // handler 存路由、下发 realm。列表也代理，并在回包里补上代理信息
-// （proxied／relay_panel_id／relay_panel_name），前端一次拿到、
+// （proxied／zhexuexi_panel_id／zhexuexi_panel_name），前端一次拿到、
 // 不用再猜。路由的目标只填远端 IP:端口、不再要求节点记录存在
 // （validateRelayRoute 的放宽口径），登记那一步就此省掉。
 //
-// 选哪台中转机：请求里带 relay_panel_id（写操作放 body、列表放
+// 选哪台中转机：请求里带 zhexuexi_panel_id（写操作放 body、列表放
 // query）；没带时已登记的远程面板只有一台就用它，多台须指明，
 // 一台没有就回提示。代理走集中式代理同一套 remoteCall（令牌认证），
 // 版本门是本版（远程低于本版时没有这个令牌接口，直接提示升级）。
@@ -512,6 +516,10 @@ func decodeRelayRouteBody(r *http.Request) ([]byte, relayRouteReq, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		return nil, req, fmt.Errorf("请求格式不对")
+	}
+	// 旧名并进新名（新名优先；两个都填了以新名为准）。
+	if strings.TrimSpace(req.RelayPanelID) == "" {
+		req.RelayPanelID = req.RelayPanelIDLegacy
 	}
 	return body, req, nil
 }
@@ -539,10 +547,17 @@ func (s *Server) resolveRelayProxyRemote(id string) (*RemotePanel, string) {
 }
 
 // relayProxyPanelID 取本次代理的中转面板 id：写操作优先 body 里的
-// relay_panel_id，没有就看 query 参数（DELETE 空 body 时用得上）。
+// zhexuexi_panel_id（旧名 relay_panel_id 也认），没有就看 query 参数
+// （DELETE 空 body 时用得上）；新旧两个名字都认，升级窗口期内两边仍能通话。
 func relayProxyPanelID(r *http.Request, req *relayRouteReq) string {
 	if req != nil && strings.TrimSpace(req.RelayPanelID) != "" {
 		return strings.TrimSpace(req.RelayPanelID)
+	}
+	if req != nil && strings.TrimSpace(req.RelayPanelIDLegacy) != "" {
+		return strings.TrimSpace(req.RelayPanelIDLegacy)
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("zhexuexi_panel_id")); v != "" {
+		return v
 	}
 	return strings.TrimSpace(r.URL.Query().Get("relay_panel_id"))
 }
@@ -556,16 +571,24 @@ func (s *Server) proxyRelayRouteWrite(w http.ResponseWriter, r *http.Request, re
 }
 
 // proxyRelayRoutesList 管理面板代理拉一台中转面板的路由列表，并在
-// 回包里补上代理信息（proxied／relay_panel_id／relay_panel_name）。
+// 回包里补上代理信息（proxied／zhexuexi_panel_id／zhexuexi_panel_name）。
 // 远程版本低／连不上时回空列表＋提示（读操作不弹错，前端显示提示）。
 func (s *Server) proxyRelayRoutesList(w http.ResponseWriter, r *http.Request) {
-	rem, hint := s.resolveRelayProxyRemote(r.URL.Query().Get("relay_panel_id"))
+	// query 参数新旧两个名字都认（新名优先），升级窗口期内两边仍能通话。
+	panelID := strings.TrimSpace(r.URL.Query().Get("zhexuexi_panel_id"))
+	if panelID == "" {
+		panelID = strings.TrimSpace(r.URL.Query().Get("relay_panel_id"))
+	}
+	rem, hint := s.resolveRelayProxyRemote(panelID)
 	empty := func(hint string) {
 		m := map[string]any{
 			"routes": []BackendRelayRoute{}, "local_relay": false,
 			"relay_hint": hint,
 		}
 		if rem != nil {
+			// 回包新旧两个字段都带：新前端读新名，1.4.91 的旧前端读旧名。
+			m["zhexuexi_panel_id"] = rem.ID
+			m["zhexuexi_panel_name"] = rem.Name
 			m["relay_panel_id"] = rem.ID
 			m["relay_panel_name"] = rem.Name
 		}
@@ -597,7 +620,8 @@ func (s *Server) proxyRelayRoutesList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, okResp(map[string]any{
 		"routes": remote.Routes, "local_relay": true,
-		"proxied": true, "relay_panel_id": rem.ID, "relay_panel_name": rem.Name,
+		"proxied": true, "zhexuexi_panel_id": rem.ID, "zhexuexi_panel_name": rem.Name,
+		"relay_panel_id": rem.ID, "relay_panel_name": rem.Name,
 	}))
 }
 
@@ -826,7 +850,7 @@ func (s *Server) handleRelayRoutesDelete(w http.ResponseWriter, r *http.Request)
 
 // handleRelayRoutesApply POST /api/v1/relay-routes/apply：按当前路由表
 // 重新下发一次（下发失败后重试用；无变化时不重启）。管理面板上不本地
-// 下发，直接代理到选中的中转面板（body 里可带 relay_panel_id）。
+// 下发，直接代理到选中的中转面板（body 里可带 zhexuexi_panel_id）。
 func (s *Server) handleRelayRoutesApply(w http.ResponseWriter, r *http.Request) {
 	var req relayRouteReq
 	var body []byte

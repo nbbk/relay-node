@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -480,12 +481,12 @@ func (s *Server) latestVersionFresh() (string, bool, error) {
 
 // latestVersionURL 远端 VERSION 地址（包级变量，方便测试指向本地 mock 服务）。
 // 注意：这里的 /main/ 会在取数时换成取到的 commit SHA，见 fetchLatestVersion。
-var latestVersionURL = "https://raw.githubusercontent.com/nbbk/relay-node/main/panel/VERSION"
+var latestVersionURL = "https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel/VERSION"
 
 // latestVersionRefURL main 分支的 ref API（包级变量，测试可替身）：取数先
 // 问它拿 main 的 commit SHA，再用 SHA 钉死的 raw 地址拉 VERSION。commit
 // 钉死的 URL 内容不可变，CDN 缓存再久也是对的。
-var latestVersionRefURL = "https://api.github.com/repos/nbbk/relay-node/git/ref/heads/main"
+var latestVersionRefURL = "https://api.github.com/repos/nbbk/zhexuexi-panel/git/ref/heads/main"
 
 // fetchMainCommitSHA 取 main 分支当前 commit SHA（GitHub API，权威源，
 // 不走文件 CDN）。返回 40 位十六进制 SHA。
@@ -554,8 +555,48 @@ func fetchVersionFile(u string) (string, error) {
 	return v, nil
 }
 
+// latestInstallScriptURL 远端 panel-install.sh 地址（包级变量，方便测试指向本地 mock 服务）。
+var latestInstallScriptURL = "https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel-install.sh"
+
+// fetchLatestInstallScript 拉远端最新 panel-install.sh 存到 dst（原子写，0755）。
+// 脚本超过 512KB 或状态码非 200 都算失败（不覆盖本地那份，调用方回落本地）。
+func fetchLatestInstallScript(dst string) error {
+	ctx, cancel := ctxTimeout(30 * time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", latestInstallScriptURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("远端安装脚本请求失败（HTTP %d）", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 512<<10+1))
+	if err != nil {
+		return err
+	}
+	if len(b) == 0 || len(b) > 512<<10 {
+		return fmt.Errorf("远端安装脚本大小不对（%d 字节）", len(b))
+	}
+	if !strings.HasPrefix(string(b), "#!") {
+		return fmt.Errorf("远端安装脚本不是脚本文件")
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	return writeFileAtomic(dst, b, 0o755)
+}
+
 func fetchLatestVersion() (string, error) {
-	// RELAY_PANEL_VERSION_URL：测试/调试用，覆盖远端 VERSION 地址（单步直取，跳过 ref）。
+	// ZHEXUEXI_PANEL_VERSION_URL：测试/调试用，覆盖远端 VERSION 地址（单步直取，跳过 ref）。
+	// 旧名 RELAY_PANEL_VERSION_URL 仍认（有人还设着旧的），新名优先。
+	if override := os.Getenv("ZHEXUEXI_PANEL_VERSION_URL"); override != "" {
+		return fetchVersionFile(override)
+	}
 	if override := os.Getenv("RELAY_PANEL_VERSION_URL"); override != "" {
 		return fetchVersionFile(override)
 	}
@@ -800,7 +841,7 @@ func (s *Server) handleTelegramTest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp("先填 Bot Token 和 Chat ID 再测试"))
 		return
 	}
-	s.sendTelegram("relay-panel 测试消息：Telegram 提醒已接通。")
+	s.sendTelegram("zhexuexi-panel 测试消息：Telegram 提醒已接通。")
 	writeJSON(w, 200, okResp(map[string]any{"msg": "测试消息已发送，请到 Telegram 查看"}))
 }
 
@@ -1023,9 +1064,15 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	// 后台重跑 panel-install.sh（只重启面板，不动 realm）
 	go func() {
 		script := filepath.Join(s.env.KitDir, "panel-install.sh")
+		// 1.4.92：优先拉远端最新脚本存到本地再跑——本地那份安装时落下后
+		// 再也没同步过，跑它等于跑旧版安装逻辑（改名这类安装期迁移就
+		// 落不到升级里）；拉不到（断网）才回落本地那份。
+		if err := fetchLatestInstallScript(script); err != nil {
+			log.Printf("拉取最新 panel-install.sh 失败，用本地的：%v", err)
+		}
 		if _, err := os.Stat(script); err != nil {
 			// 远程拉取安装脚本跑一次
-			_, _ = runCmdOut(nil, updateTimeout1344, "bash", "-c", "curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.sh | bash")
+			_, _ = runCmdOut(nil, updateTimeout1344, "bash", "-c", "curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel-install.sh | bash")
 			return
 		}
 		// v1.3.44：走 runUpdate1344（有 systemd 时 systemd-run --scope
@@ -1315,7 +1362,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	data := s.buildScheduledBackupData("手动导出")
 	data["kind"] = "manual"
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Disposition", `attachment; filename="relay-panel-export.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="zhexuexi-panel-export.json"`)
 	_ = json.NewEncoder(w).Encode(data)
 }
 

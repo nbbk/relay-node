@@ -1,4 +1,4 @@
-/* relay-node 面板样式：原生 CSS，无外部依赖。深色模式跟随系统 + 手动切换。 */
+/* zhexuexi-panel 面板样式：原生 CSS，无外部依赖。深色模式跟随系统 + 手动切换。 */
 :root{
   --bg:#f4f6fa; --surface:#ffffff; --surface-muted:#eef1f6; --text:#1a2233; --muted:#667085;
   --border:#e3e8f0; --accent:#2563eb; --accent-hover:#1d4ed8; --on-accent:#ffffff;
@@ -762,7 +762,7 @@ html[data-theme="glass"] #overview-stats .card:first-child .small{color:rgba(255
 /* ---- 节点统计 A/B/C 三种样式（v1.4.59） ---- */
 /* 集中管理页“节点统计”卡与节点页“节点统计”子选项卡共用：卡片头右上角
    三段式切换（卡片／表格／图表），默认卡片；选择记 localStorage
-   （relay-panel-*-stats-view），下次打开还是上次选的。排版与玻璃 token
+   （zhexuexi-panel-*-stats-view），下次打开还是上次选的。排版与玻璃 token
    照 ~/workspace/031-invest/mockups/node-stats-mockups.html：亮蓝强调、
    深蓝灰文字、磨砂白大圆角卡片；颜色走 var()，三主题下都通。 */
 .stats-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}

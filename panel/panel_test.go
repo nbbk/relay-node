@@ -287,7 +287,7 @@ func TestExpiryDays(t *testing.T) {
 // ---------- nodes.txt 解析 ----------
 
 func TestParseNodesTxt(t *testing.T) {
-	data := "# relay-node 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#test\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#test-直连\n"
+	data := "# zhexuexi-panel 双节点\n\n## 落地 1：203.0.113.1（tiktok-node）\n\n[第 1 条]\n中转：vless://11111111-2222-3333-4444-555555555555@example.com:443?security=tls#test\n直连：vless://11111111-2222-3333-4444-555555555555@203.0.113.1:443?security=tls#test-直连\n"
 	groups := parseNodesTxt([]byte(data))
 	if len(groups) != 1 || groups[0].Landing != "203.0.113.1" {
 		t.Fatalf("groups=%+v", groups)
@@ -535,7 +535,7 @@ func TestServeEmbeddedWeb(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"CP管理",
+		"哲学系面板",
 		".hidden{display:none!important}",
 		`id="loading-view" class="loading-wrap"`,
 		`id="login-view" class="login-wrap hidden" hidden`,
@@ -587,7 +587,7 @@ func TestServeEmbeddedWeb(t *testing.T) {
 	}
 	// 未知无后缀路径 → SPA 回退 index.html
 	rec = get("/overview", "")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "CP管理") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "哲学系面板") {
 		t.Fatalf("/overview 应回退 index.html：状态=%d", rec.Code)
 	}
 	// 目录穿越：ServeMux 先把路径规范化（301 重定向）；直接调 handler 时含 .. 的路径 404
@@ -664,7 +664,7 @@ func TestMobileDrawerAndUpdatePoll(t *testing.T) {
 	body := get("/").Body.String()
 	for _, want := range []string{
 		`id="menu-btn"`, `id="scrim"`, `id="sidebar-close"`,
-		`https://github.com/nbbk/relay-node`, `https://github.com/nbbk/landing-node`,
+		`https://github.com/nbbk/zhexuexi-panel`, `https://github.com/nbbk/landing-node`,
 		`target="_blank"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -684,7 +684,7 @@ func TestMobileDrawerAndUpdatePoll(t *testing.T) {
 	for _, want := range []string{
 		"initDrawer", "openDrawer", "closeDrawer",
 		"pollUpdateDone", "更新完成，请重新登录", "更新超时，请手动刷新页面", "正在更新…",
-		"https://github.com/nbbk/relay-node",
+		"https://github.com/nbbk/zhexuexi-panel",
 		// 共用前端分页（审计/端口表/各列表）：切页、分页条、绑定、跳页钳制
 		"function clampPage", "function paginate", "function pagerHtml", "function wirePager",
 		// 刷新按钮反馈：转圈 + 成功/失败 toast + 防重复点

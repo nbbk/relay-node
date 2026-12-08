@@ -312,7 +312,7 @@ func (s *Server) handleSubConvertFetch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp("链接格式不对"))
 		return
 	}
-	httpReq.Header.Set("User-Agent", "Mozilla/5.0 (compatible; relay-panel/1.4.85)")
+	httpReq.Header.Set("User-Agent", "Mozilla/5.0 (compatible; zhexuexi-panel/"+Version+")")
 	httpReq.Header.Set("Accept", "*/*")
 	resp, err := subConvertHTTPClient().Do(httpReq)
 	if err != nil {

@@ -55,15 +55,15 @@ func TestVersion1488(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
-		t.Fatalf("VERSION 文件应为 1.4.91，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
+		t.Fatalf("VERSION 文件应为 1.4.92，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.91** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.91")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.92** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.92")
 	}
 }
 
@@ -168,7 +168,7 @@ func TestRelayRouteRulesOrder1488(t *testing.T) {
 	}
 }
 
-// TestRelayRouteRulesNft1488 nft 后端只建路由端口规则：表 inet relay-panel、
+// TestRelayRouteRulesNft1488 nft 后端只建路由端口规则：表 inet zhexuexi-panel、
 // 链 in/out，每路由端口一条计数规则；每次重建先 flush 两条链（路由删了，
 // 下次重建规则跟着消失）；重建后采样基线清零。
 func TestRelayRouteRulesNft1488(t *testing.T) {
@@ -199,10 +199,10 @@ func TestRelayRouteRulesNft1488(t *testing.T) {
 	}
 	log := string(b)
 	for _, want := range []string{
-		"add rule inet relay-panel in tcp dport 30004 counter",
-		"add rule inet relay-panel out tcp sport 30004 counter",
-		"add rule inet relay-panel in udp dport 30005 counter",
-		"add rule inet relay-panel out udp sport 30005 counter",
+		"add rule inet zhexuexi-panel in tcp dport 30004 counter",
+		"add rule inet zhexuexi-panel out tcp sport 30004 counter",
+		"add rule inet zhexuexi-panel in udp dport 30005 counter",
+		"add rule inet zhexuexi-panel out udp sport 30005 counter",
 	} {
 		if !strings.Contains(log, want) {
 			t.Errorf("nft 日志里应有规则：%s\n实际日志：%s", want, log)
@@ -212,8 +212,8 @@ func TestRelayRouteRulesNft1488(t *testing.T) {
 		t.Errorf("停用的路由不应建 nft 规则，实际日志：%s", log)
 	}
 	// 先 flush 再建规则（路由删了下次重建规则跟着消失的前提）。
-	flushIdx := strings.Index(log, "flush chain inet relay-panel in")
-	addIdx := strings.Index(log, "add rule inet relay-panel in tcp dport 30004 counter")
+	flushIdx := strings.Index(log, "flush chain inet zhexuexi-panel in")
+	addIdx := strings.Index(log, "add rule inet zhexuexi-panel in tcp dport 30004 counter")
 	if flushIdx < 0 || addIdx < 0 || flushIdx > addIdx {
 		t.Errorf("应先 flush 再建规则，flush 下标 %d、建规则下标 %d\n实际日志：%s", flushIdx, addIdx, log)
 	}

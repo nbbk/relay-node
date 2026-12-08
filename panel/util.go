@@ -153,7 +153,7 @@ var scopeRunnerAvailable1344 = func() bool {
 
 // updateCommand1344（v1.3.44）：后台更新要跑的命令与超时。有 systemd 时用
 // systemd-run --scope 起 transient scope 跑安装脚本：scope 在面板服务的
-// cgroup 之外，脚本末尾 systemctl restart relay-panel 杀不到它；就算
+// cgroup 之外，脚本末尾 systemctl restart zhexuexi-panel 杀不到它；就算
 // 900 秒超时杀掉的也只是 systemd-run 客户端，scope 里跑着的更新继续跑。
 // 没有 systemd 或 systemd-run 不可用时回退原来的直接跑法。
 func (s *Server) updateCommand1344() (name string, args []string, timeout time.Duration) {
@@ -928,7 +928,7 @@ func writeNodesTxt(path string, data []byte, preamble []string, groups []nodesGr
 	out := sb.String()
 	if len(data) == 0 {
 		// 新文件：先写 install.sh --nodes 同款文件头
-		out = "# relay-node 双节点（" + time.Now().UTC().Format(time.RFC3339) + "）\n" +
+		out = "# zhexuexi-panel 双节点（" + time.Now().UTC().Format(time.RFC3339) + "）\n" +
 			"# 中转：原链接按实际监听端口走（监听端口改过时中转链接端口跟着改）；直连：地址换成落地 IP + sni=域名\n" +
 			"# 任意门：地址换成中转地址、端口换成转发端口；直连：地址换成落地 IP + sni=域名\n" + out
 	}
@@ -1310,8 +1310,9 @@ func decodeSSOpaque(s string) ([]byte, error) {
 }
 
 func (s *Server) nodesFilePath() string {
-	// 优先 KIT_DIR/nodes.txt（install.sh --nodes 写到 $HOME/relay-node-kit/nodes.txt）
-	for _, p := range []string{filepath.Join(s.env.KitDir, "nodes.txt"), filepath.Join(os.Getenv("HOME"), "relay-node-kit", "nodes.txt")} {
+	// 优先 KIT_DIR/nodes.txt（install.sh --nodes 写到 $HOME/zhexuexi-panel-kit/nodes.txt；
+	// 旧路径 $HOME/relay-node-kit/nodes.txt 也认，已装好的面板不用挪文件）
+	for _, p := range []string{filepath.Join(s.env.KitDir, "nodes.txt"), filepath.Join(os.Getenv("HOME"), "zhexuexi-panel-kit", "nodes.txt"), filepath.Join(os.Getenv("HOME"), "relay-node-kit", "nodes.txt")} {
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}

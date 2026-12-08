@@ -1,4 +1,4 @@
-# 中转节点一键包（relay-node，realm 纯转发）
+# 中转节点一键包（zhexuexi-panel，realm 纯转发）
 
 **定位：** 落地线路不好时，加一台中转机提速。中转只做字节转发，不解密、不改协议。
 
@@ -14,7 +14,7 @@ TLS 握手仍是客户端和落地机之间端到端完成，UUID、SNI、WS 路
 
 ## 相关仓库
 
-- [relay-node](https://github.com/nbbk/relay-node)（本仓库）：中转，realm 纯转发，落地线路不好时提速。
+- [zhexuexi-panel](https://github.com/nbbk/zhexuexi-panel)（本仓库）：中转，realm 纯转发，落地线路不好时提速。
 - [landing-node](https://github.com/nbbk/landing-node)：落地节点（早期停更的老一代路线，新落地走“节点”页的后端节点，只留最早那台老落地仍跑它那套），安装第一步先选核心——Xray（VLESS + WS + TLS 单协议）或 sing-box（VLESS/Trojan/VMess/Shadowsocks/Hysteria2/TUIC，6 协议合一）。
 - 旧仓说明：旧的 tiktok-node 与 sing-box-node 两个落地仓库已合并为 landing-node，旧仓只剩一个转发垫片，旧一键命令仍能跑、会自动指到新仓；新装落地一律走“节点”页的后端节点（自研 agent＋Xray/sing-box），不要再用 landing-node 装新落地。
 
@@ -25,19 +25,19 @@ TLS 握手仍是客户端和落地机之间端到端完成，UUID、SNI、WS 路
 **先在落地机上跑检查命令，确认节点在跑、拿到中转安装要填的信息：**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/landing.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/landing.sh | bash
 ```
 
 **再在中转机上跑安装命令，按提示填落地 IP、选预设即可：**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/install.sh | bash
 ```
 
 **只想先装可视化面板、不用先装中转，跑面板安装命令：**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel-install.sh | bash
 ```
 
 装完面板，打开面板添加第一个落地，中转会自动装好。
@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.
 - 选项 2 是 landing-node（sing-box 核心）：TLS 模式转发 80 + 443（TCP）+ 8388（TCP+UDP）+ 8443（UDP）+ 8444（UDP）；明文模式转发 8080–8082 + 8388。适合落地是 sing-box 核心，选完再问 TLS 还是明文，直接回车就是 TLS。
 - 选项 3 是自定义端口：自己输端口，逗号分隔；监听端口默认与落地端口相同，如需改监听端口用 `监听:落地` 的写法，例如 `443,8388,8443:9443`。
 
-装完脚本自动跑一遍自检，最后会问你要不要粘贴原节点链接，粘贴后直接给出中转 + 直连两条链接和二维码，存进 `~/relay-node-kit/nodes.txt`。
+装完脚本自动跑一遍自检，最后会问你要不要粘贴原节点链接，粘贴后直接给出中转 + 直连两条链接和二维码，存进 `~/zhexuexi-panel-kit/nodes.txt`。
 
 ## 域名改指（只做一次）
 

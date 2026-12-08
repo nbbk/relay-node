@@ -1,4 +1,4 @@
-module relay-panel
+module zhexuexi-panel
 
 go 1.22
 

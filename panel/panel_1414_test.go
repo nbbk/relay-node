@@ -8,7 +8,7 @@ package main
 //   - 节点列表与证书列表都可以切列表视图：各加一个切换按钮（卡片视图
 //     ↔ 列表视图），放在列表上方工具条里；列表视图是紧凑行（.list-view
 //     ＋ .list-row），每行一条，关键信息横向排，操作按钮都在；选择记
-//     localStorage（relay-panel-nodes-view／relay-panel-certs-view），
+//     localStorage（zhexuexi-panel-nodes-view／zhexuexi-panel-certs-view），
 //     默认卡片视图。
 //
 // 覆盖：
@@ -24,7 +24,7 @@ import (
 )
 
 func TestVersion1414(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("VERSION 应是 1.4.33，实际 %q", Version)
 	}
 }
@@ -104,8 +104,8 @@ func TestListViewFrontend1414(t *testing.T) {
 	}
 	js := string(jsB)
 	for _, want := range []string{
-		"relay-panel-nodes-view",
-		"relay-panel-certs-view",
+		"zhexuexi-panel-nodes-view",
+		"zhexuexi-panel-certs-view",
 		"function loadListView(",
 		"function saveListView(",
 		"function syncViewToggle(",

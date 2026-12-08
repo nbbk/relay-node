@@ -249,7 +249,7 @@ func TestNodeBackendJoin1400(t *testing.T) {
 		t.Fatalf("节点 CA 证书应存在：%v", err)
 	}
 	caCert := parseCert1400(t, string(caPEM))
-	if !caCert.IsCA || caCert.Subject.CommonName != "relay-panel node CA" {
+	if !caCert.IsCA || caCert.Subject.CommonName != "zhexuexi-panel node CA" {
 		t.Fatalf("节点 CA 不对：IsCA=%v CN=%q", caCert.IsCA, caCert.Subject.CommonName)
 	}
 	pool := x509.NewCertPool()
@@ -531,7 +531,7 @@ func TestNodeConfigTLSHandshake1400(t *testing.T) {
 // ---------- 7. 版本断言 ----------
 
 func TestVersion1400(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("VERSION 应是 1.4.33，实际 %q", Version)
 	}
 }

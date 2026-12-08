@@ -26,14 +26,14 @@ import (
 )
 
 func TestVersion1449(t *testing.T) {
-	if Version != "1.4.91" {
+	if Version != "1.4.92" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.91" {
+	if strings.TrimSpace(string(vb)) != "1.4.92" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -51,7 +51,7 @@ func TestTutorialPageFrontend1449(t *testing.T) {
 		`else if (page === 'tutorial') return loadTutorialPage();`,
 		`const TUT_TABS = ['start', 'deploy', 'landing', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway']`,
 		`const TUT_MANAGER_TABS = ['start', 'nodes', 'subscription', 'brand', 'upstream', 'relay', 'traffic', 'backup', 'troubleshoot', 'client', 'monitor', 'gateway']`,
-		`const TUT_TAB_KEY = 'relay-panel-tutorial-tab'`,
+		`const TUT_TAB_KEY = 'zhexuexi-panel-tutorial-tab'`,
 		`function showTutorialTab(id)`,
 		`function loadTutorialPage()`,
 		`function initTutorialTabs()`,
@@ -206,7 +206,7 @@ func TestReadmeTutorialLink1449(t *testing.T) {
 		"分组勾了节点，订阅还出别的节点",
 		"连不上：UDP 不通（HY2／TUIC／SS 连不上，但 VLESS 能连）",
 		"面板内教程与仓库教程说法不一样",
-		"面板版本现状以 **1.4.91** 为准",
+		"面板版本现状以 **1.4.92** 为准",
 		"勾入站时父节点自动勾上",
 		"组里有节点条目时，订阅只出有条目的节点",
 	} {

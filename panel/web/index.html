@@ -57,7 +57,7 @@
       <div class="nav-mini-wrap" style="margin-bottom:8px"><button class="btn secondary sm" id="nav-mini-btn" type="button" aria-expanded="true" title="收起导航">« 收起导航</button></div>
       <div style="margin-top:8px"><button class="btn secondary sm" id="logout-btn" type="button">退出登录</button></div>
       <div class="repo-links">
-        <a href="https://github.com/nbbk/relay-node" target="_blank" rel="noopener">relay-node（中转 + 面板）</a>
+        <a href="https://github.com/nbbk/zhexuexi-panel" target="_blank" rel="noopener">zhexuexi-panel（中转 + 面板）</a>
         <a href="https://github.com/nbbk/zhexuexi-node-backend" target="_blank" rel="noopener">nbbk/zhexuexi-node-backend（后端节点）</a>
         <a href="https://github.com/nbbk/zhexuexi-client" target="_blank" rel="noopener">zhexuexi-client（客户端）</a>
         <a href="https://github.com/nbbk/landing-node" target="_blank" rel="noopener">landing-node（落地节点，早期停更）</a>
@@ -502,8 +502,8 @@
             <h2>面板名称</h2>
             <p class="muted">登录页标题、品牌和订阅导入客户端后那个配置的名字都用它。改名后页面会刷新一次。</p>
             <form id="panel-name-form">
-              <label for="panel-name">面板名称 <button type="button" class="info-btn" data-info="h46" aria-label="查看说明">!</button><span class="hint" hidden>1–24 个字，默认 CP管理</span></label>
-              <input id="panel-name" maxlength="24" placeholder="CP管理" required>
+              <label for="panel-name">面板名称 <button type="button" class="info-btn" data-info="h46" aria-label="查看说明">!</button><span class="hint" hidden>1–24 个字，默认 哲学系面板</span></label>
+              <input id="panel-name" maxlength="24" placeholder="哲学系面板" required>
               <div class="btn-row"><button class="btn" type="submit">保存名称</button></div>
             </form>
             <p class="small muted">订阅导入客户端后，配置就叫这个名。下载的文件名固定叫 <code>subscription.yaml</code>（Clash 配置）或 <code>subscription.txt</code>（其他格式），不带面板名，避免被认出来是机场订阅。</p>
@@ -1496,7 +1496,7 @@
             <p><b>先定性再动手：</b>连不上先分清是哪一段：客户端到节点（直连／中转）、节点到互联网（上游出口）、面板本身（打不开／订阅拉不到）。一段一段换着测，不要同时改好几处。</p>
             <p><b>分组勾了但订阅还出别的节点／入站：</b>先把订阅链接另存为文件看服务端到底出了什么（订阅内容实时生成、不缓存）。组里没勾节点等于节点范围按后端指派走；成员指派单独设过时与勾选取交集；手机上还看到别的，多半是手机里别的订阅（独立合并订阅／第三方订阅）拼进来的。</p>
             <p><b>入站连不上：</b>REALITY 握不过先看客户端核心是不是打过补丁的版本；HY2／TUIC 先看 UDP 443 有没有被别的启用入站占了、再看安全组放没放 UDP；TLS 类先看域名解析与证书；SS2022 密码须是 base64 定长密钥。</p>
-            <p><b>面板打不开：</b>SSH 上服务器跑 panel-info 找回地址与账号密码；看面板服务在不在（systemctl status relay-panel）；端口被占时装不上，见部署那页。</p>
+            <p><b>面板打不开：</b>SSH 上服务器跑 panel-info 找回地址与账号密码；看面板服务在不在（systemctl status zhexuexi-panel）；端口被占时装不上，见部署那页。</p>
             <p><b>订阅拉不到：</b>先看链接是不是被轮换／撤销过、订阅路径是不是改过、订阅是不是到期了、远程面板是不是离线。令牌异常时客户端会报订阅已失效，修法见订阅与分组一页的令牌异常一段。</p>
             <h3>进阶</h3>
             <p><b>UDP 不通：</b>HY2／TUIC／SS 连不上、但 VLESS 能连时，先查 UDP：安全组里 TCP 和 UDP 分开算，放了 TCP 不等于放了 UDP；再看中转机与节点机上的 UDP 监听是不是真的在；上游商家不支持 UDP 时 HY2／TUIC 过不去，换支持 UDP 的上游或改走 TCP 协议。</p>

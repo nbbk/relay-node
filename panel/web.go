@@ -20,7 +20,7 @@ var webFS embed.FS
 //	  是 HTML 文档，样式和脚本全失效，登录页与后台会堆在一起显示）
 //
 // index.html 里有两处面板名称占位符，返回前按当前设置的面板名称替换
-// （v1.3.4，默认 CP管理）：__PANEL_NAME__（标题、meta、品牌等 HTML 位置，
+// （v1.3.4，默认 哲学系面板）：__PANEL_NAME__（标题、meta、品牌等 HTML 位置，
 // 按 HTML 转义）、__PANEL_NAME_MANIFEST__（内联 data: manifest 里的
 // name/short_name，按 URL 百分号编码，浏览器解码后读到的就是原名）。
 // app.js/style.css 里没有占位符，不受影响。

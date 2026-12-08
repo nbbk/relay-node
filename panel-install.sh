@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# relay-node 可视化面板一键安装（现场编译，不依赖预编译二进制）
-#   新装：curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/panel-install.sh | bash
+# zhexuexi-panel 可视化面板一键安装（现场编译，不依赖预编译二进制）
+#   新装：curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/panel-install.sh | bash
 #   本地：bash panel-install.sh
 #   升级：重跑安装命令，账号密码与配置保留，只换二进制并重启面板（不动 realm，转发不断线）
 #   卸载：bash panel-install.sh --remove
@@ -9,11 +9,25 @@
 # 装完最后显示一次全部信息（地址、端口、账号、密码）；忘了跑 panel-info 找回。
 set -uo pipefail
 
-REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/nbbk/relay-node/main}"
-REPO_TARBALL="${REPO_TARBALL:-https://codeload.github.com/nbbk/relay-node/tar.gz/refs/heads/main}"
-PANEL_HOME="${PANEL_HOME:-/etc/relay-panel}"
-BIN="/usr/local/bin/relay-panel"
-KIT_DIR="${KIT_DIR:-/usr/local/share/relay-node}"
+REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main}"
+REPO_TARBALL="${REPO_TARBALL:-https://codeload.github.com/nbbk/zhexuexi-panel/tar.gz/refs/heads/main}"
+# 数据目录与 kit 目录：新路径优先；新路径没有配置、旧路径有配置时沿用旧路径
+# （面板代码侧也有同样的回落，双保险；已装好的面板不用挪目录也能升上去）。
+resolve_panel_home() {
+  if [ -n "${PANEL_HOME:-}" ]; then printf '%s' "$PANEL_HOME"; return; fi
+  if [ -f /etc/zhexuexi-panel/config.json ]; then printf '%s' "/etc/zhexuexi-panel"; return; fi
+  if [ -f /etc/relay-panel/config.json ]; then printf '%s' "/etc/relay-panel"; return; fi
+  printf '%s' "/etc/zhexuexi-panel"
+}
+resolve_kit_dir() {
+  if [ -n "${KIT_DIR:-}" ]; then printf '%s' "$KIT_DIR"; return; fi
+  if [ -d /usr/local/share/zhexuexi-panel ]; then printf '%s' "/usr/local/share/zhexuexi-panel"; return; fi
+  if [ -d /usr/local/share/relay-node ]; then printf '%s' "/usr/local/share/relay-node"; return; fi
+  printf '%s' "/usr/local/share/zhexuexi-panel"
+}
+PANEL_HOME="$(resolve_panel_home)"
+BIN="/usr/local/bin/zhexuexi-panel"
+KIT_DIR="$(resolve_kit_dir)"
 PANEL_PORT_DEFAULT="${PANEL_PORT:-11111}"
 DRY_RUN="${DRY_RUN:-0}"
 REMOVE=0
@@ -136,18 +150,29 @@ install_official_go() { # 下官方 Go 包（$GO_VER）装到 $GO_INSTALL_DIR，
 if [ "$REMOVE" = "1" ]; then
   echo "卸载可视化面板（不动 realm 转发）..."
   if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl stop zhexuexi-panel 2>/dev/null || true
+    systemctl disable zhexuexi-panel 2>/dev/null || true
+    # 旧服务名也停掉并禁用（1.4.92 之前装的面板还跑在旧服务名下）
     systemctl stop relay-panel 2>/dev/null || true
     systemctl disable relay-panel 2>/dev/null || true
     echo "  已停面板服务"
+  fi
+  if pgrep -x zhexuexi-panel >/dev/null 2>&1; then
+    pkill -x zhexuexi-panel 2>/dev/null || true
+    sleep 1
+    pgrep -x zhexuexi-panel >/dev/null 2>&1 && pkill -9 -x zhexuexi-panel 2>/dev/null || true
+    echo "  已结束面板进程"
   fi
   if pgrep -x relay-panel >/dev/null 2>&1; then
     pkill -x relay-panel 2>/dev/null || true
     sleep 1
     pgrep -x relay-panel >/dev/null 2>&1 && pkill -9 -x relay-panel 2>/dev/null || true
-    echo "  已结束面板进程"
+    echo "  已结束面板进程（旧名）"
   fi
+  [ -f /etc/systemd/system/zhexuexi-panel.service ] && rm -f /etc/systemd/system/zhexuexi-panel.service && systemctl daemon-reload 2>/dev/null || true
   [ -f /etc/systemd/system/relay-panel.service ] && rm -f /etc/systemd/system/relay-panel.service && systemctl daemon-reload 2>/dev/null || true
   [ -x "$BIN" ] && rm -f "$BIN" && echo "  已删除 $BIN"
+  [ -x /usr/local/bin/relay-panel ] && rm -f /usr/local/bin/relay-panel && echo "  已删除 /usr/local/bin/relay-panel"
   [ -f /usr/local/bin/panel-info ] && rm -f /usr/local/bin/panel-info && echo "  已删除 /usr/local/bin/panel-info"
   [ -f /usr/local/bin/panel-totp-reset ] && rm -f /usr/local/bin/panel-totp-reset && echo "  已删除 /usr/local/bin/panel-totp-reset"
   # 面板数据（账号、配置、流量累计）默认保留，免得手滑丢了；想连数据一起删就选 y
@@ -157,7 +182,10 @@ if [ "$REMOVE" = "1" ]; then
   fi
   if [ "$PANEL_REMOVE_DATA" = "y" ] || [ "$PANEL_REMOVE_DATA" = "Y" ]; then
     rm -rf "$PANEL_HOME"
-    echo "  已删除 $PANEL_HOME（面板数据）"
+    # 旧数据目录也一起清（两边都有时才算卸干净）
+    if [ "$PANEL_HOME" != "/etc/relay-panel" ]; then rm -rf /etc/relay-panel 2>/dev/null || true; fi
+    if [ "$PANEL_HOME" != "/etc/zhexuexi-panel" ]; then rm -rf /etc/zhexuexi-panel 2>/dev/null || true; fi
+    echo "  已删除面板数据"
   else
     echo "  面板数据保留在 $PANEL_HOME，重装面板时账号密码还在。"
   fi
@@ -184,12 +212,12 @@ if [ -n "$TMP_DIR" ] && [ "$TMP_DIR" != "/" ]; then
   find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d -name 'tmp.*' -mtime +0 -exec rm -rf {} + 2>/dev/null || true
 fi
 
-echo "安装 relay-node 可视化面板..."
+echo "安装 zhexuexi-panel 可视化面板..."
 echo "（现场编译：下载源码 -> 装 Go -> 编译出单二进制；不需要预编译好的二进制文件）"
 
 # 1. 下载源码包
 SRC_DIR="$(mktemp -d)" || { echo "建临时目录失败：磁盘可能满了（mktemp 在 $TMP_DIR 建不出目录），先腾地方再重跑：df -h 看哪里满了；清 /tmp；清日志 journalctl --vacuum-size=100M。"; exit 1; }
-# TERM/INT/HUP 也清（v1.3.44）：脚本末尾 systemctl restart relay-panel 会连更新
+# TERM/INT/HUP 也清（v1.3.44）：脚本末尾 systemctl restart zhexuexi-panel 会连更新
 # 进程一起 SIGTERM，之前只有 EXIT，重启时清不掉；SIGKILL 仍然 trap 不到，
 # 防不住 SIGKILL 靠的是面板侧 systemd-run --scope 脱钩，这里只是补强。
 trap 'rm -rf "$SRC_DIR"' EXIT TERM INT HUP
@@ -198,7 +226,7 @@ if [ "$DRY_RUN" = "1" ]; then
 else
   echo "下载源码包..."
   if ! curl -fsSL --max-time 60 -o "$SRC_DIR/repo.tar.gz" "$REPO_TARBALL" 2>/dev/null; then
-    if command -v git >/dev/null 2>&1 && git clone --depth 1 https://github.com/nbbk/relay-node.git "$SRC_DIR/repo" 2>/dev/null; then
+    if command -v git >/dev/null 2>&1 && git clone --depth 1 https://github.com/nbbk/zhexuexi-panel.git "$SRC_DIR/repo" 2>/dev/null; then
       echo "tarball 下载失败，已用 git clone 拿到源码。"
     else
       if disk_low "$TMP_DIR" 100; then
@@ -210,7 +238,7 @@ else
     fi
   else
     tar xzf "$SRC_DIR/repo.tar.gz" -C "$SRC_DIR" 2>/dev/null || { echo "源码包解压失败。"; exit 1; }
-    mv "$SRC_DIR"/relay-node-main "$SRC_DIR/repo" 2>/dev/null || true
+    mv "$SRC_DIR"/zhexuexi-panel-main "$SRC_DIR/repo" 2>/dev/null || true
   fi
   [ -d "$SRC_DIR/repo/panel" ] || { echo "源码包里没有 panel/ 目录，下载可能不对。"; exit 1; }
 fi
@@ -260,9 +288,14 @@ fi
 HAS_SYSTEMD=0
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then HAS_SYSTEMD=1; fi
 if [ "$HAS_SYSTEMD" = "1" ] && [ "$DRY_RUN" != "1" ]; then
-  cat > /etc/systemd/system/relay-panel.service <<UNIT
+  # 1.4.92 改名：先禁掉旧服务、删掉旧 unit（不先停：旧面板进程还跑着，
+  # 停它放在第 9 步、起新服务之前，升级不断在半路；旧 unit 留着会让
+  # 下次重启跑回旧二进制）。
+  systemctl disable relay-panel 2>/dev/null || true
+  rm -f /etc/systemd/system/relay-panel.service 2>/dev/null || true
+  cat > /etc/systemd/system/zhexuexi-panel.service <<UNIT
 [Unit]
-Description=relay-node visual panel
+Description=zhexuexi-panel visual panel
 After=network-online.target
 Wants=network-online.target
 
@@ -279,7 +312,7 @@ LimitNOFILE=1048576
 WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
-  echo "systemd 服务 relay-panel 已写好"
+  echo "systemd 服务 zhexuexi-panel 已写好"
 fi
 
 # 6. 账号密码（已装过就保留，只在全新安装时问）
@@ -317,7 +350,7 @@ else
   MANAGER_ONLY="false"
   if [ "$PANEL_MODE" = "2" ]; then MANAGER_ONLY="true"; fi
   if [ "$DRY_RUN" = "1" ]; then
-    echo "[dry-run] 跳过写 $PANEL_HOME/config.json（密码哈希由 relay-panel hash-password 生成）"
+    echo "[dry-run] 跳过写 $PANEL_HOME/config.json（密码哈希由 zhexuexi-panel hash-password 生成）"
   else
     _hash="$("$BIN" hash-password <<<"$PANEL_PASS" 2>/dev/null | tr -d '\n' || true)"
     if [ -z "$_hash" ]; then
@@ -353,7 +386,11 @@ if [ "$DRY_RUN" != "1" ]; then
 #!/usr/bin/env bash
 # 找回面板地址、账号和密码：panel-info
 set -uo pipefail
-PANEL_HOME="${PANEL_HOME:-/etc/relay-panel}"
+# 数据目录：新路径优先，旧路径有配置时沿用旧路径（1.4.92 改名迁移）。
+if [ -n "${PANEL_HOME:-}" ]; then :;
+elif [ -f /etc/zhexuexi-panel/config.json ]; then PANEL_HOME=/etc/zhexuexi-panel;
+elif [ -f /etc/relay-panel/config.json ]; then PANEL_HOME=/etc/relay-panel;
+else PANEL_HOME=/etc/zhexuexi-panel; fi
 CRED="$PANEL_HOME/credentials"
 if [ ! -f "$CRED" ]; then
   echo "没找到面板凭据文件 $CRED：面板可能没装，先跑 panel-install.sh。"
@@ -380,20 +417,26 @@ if [ "$DRY_RUN" != "1" ]; then
   cat > /usr/local/bin/panel-totp-reset <<'RESETEOF'
 #!/usr/bin/env bash
 # 验证器丢了、备用码也没了时，用这条命令关闭二次验证：panel-totp-reset
-# 原理：先停面板（免得内存里的旧配置把改动盖回去），再由 relay-panel totp-disable
+# 原理：先停面板（免得内存里的旧配置把改动盖回去），再由 zhexuexi-panel totp-disable
 # 改 config.json，最后重启面板。重启后登录只需要账号密码。
 set -uo pipefail
-PANEL_HOME="${PANEL_HOME:-/etc/relay-panel}"
-BIN="/usr/local/bin/relay-panel"
+# 数据目录：新路径优先，旧路径有配置时沿用旧路径（1.4.92 改名迁移）。
+if [ -n "${PANEL_HOME:-}" ]; then :;
+elif [ -f /etc/zhexuexi-panel/config.json ]; then PANEL_HOME=/etc/zhexuexi-panel;
+elif [ -f /etc/relay-panel/config.json ]; then PANEL_HOME=/etc/relay-panel;
+else PANEL_HOME=/etc/zhexuexi-panel; fi
+BIN="/usr/local/bin/zhexuexi-panel"
+# 旧路径回落（还没迁移的机器上二进制还在旧路径）
+if [ ! -x "$BIN" ] && [ -x /usr/local/bin/relay-panel ]; then BIN="/usr/local/bin/relay-panel"; fi
 if [ ! -x "$BIN" ]; then
   echo "没找到面板程序 $BIN：面板可能没装，先跑 panel-install.sh。"
   exit 1
 fi
-systemctl stop relay-panel 2>/dev/null || pkill -x relay-panel 2>/dev/null || true
+systemctl stop zhexuexi-panel 2>/dev/null || systemctl stop relay-panel 2>/dev/null || pkill -x zhexuexi-panel 2>/dev/null || pkill -x relay-panel 2>/dev/null || true
 sleep 1
 "$BIN" totp-disable
 rc=$?
-systemctl start relay-panel 2>/dev/null || true
+systemctl start zhexuexi-panel 2>/dev/null || systemctl start relay-panel 2>/dev/null || true
 if [ "$rc" -eq 0 ]; then
   echo "面板已重启，二次验证已关闭，重新登录只需要账号密码。"
 fi
@@ -504,28 +547,33 @@ setup_log_limits
 # 9. 启动面板（只重启面板，不动 realm）
 if [ "$HAS_SYSTEMD" = "1" ]; then
   if [ "$DRY_RUN" = "1" ]; then
-    echo "[dry-run] 跳过 systemctl enable + restart relay-panel"
+    echo "[dry-run] 跳过 systemctl enable + restart zhexuexi-panel"
   else
-    # 升级重装时也必须 restart（enable --now 对已在跑的服务不会重启，旧进程会一直跑着）
-    systemctl enable relay-panel 2>/dev/null || true
-    systemctl restart relay-panel 2>/dev/null || { echo "面板服务启动失败，看日志：journalctl -u relay-panel -n 50"; echo "（中转转发不受影响，realm 还在跑。）"; exit 1; }
+    # 1.4.92 改名：先停旧服务（正在跑的旧面板进程随之退出；安装脚本跑在
+    # systemd-run --scope 里，不受牵连），再起新服务。升级重装时也必须
+    # restart（enable --now 对已在跑的服务不会重启，旧进程会一直跑着）
+    systemctl stop relay-panel 2>/dev/null || true
+    systemctl enable zhexuexi-panel 2>/dev/null || true
+    systemctl restart zhexuexi-panel 2>/dev/null || { echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"; echo "（中转转发不受影响，realm 还在跑。）"; exit 1; }
     sleep 2
-    if systemctl is-active --quiet relay-panel; then
+    if systemctl is-active --quiet zhexuexi-panel; then
       echo "面板服务已启动（开机自启）"
+      # 新服务已起来，旧二进制可以删了（旧服务已禁、旧 unit 已删，不会再被拉起来）
+      rm -f /usr/local/bin/relay-panel 2>/dev/null || true
     else
-      echo "面板服务启动失败，看日志：journalctl -u relay-panel -n 50"
+      echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"
       echo "（中转转发不受影响，realm 还在跑。）"
       exit 1
     fi
   fi
 else
   echo "本机没有 systemd，面板需要手动启动："
-  echo "  nohup $BIN >/var/log/relay-panel.log 2>&1 &"
+  echo "  nohup $BIN >/var/log/zhexuexi-panel.log 2>&1 &"
   echo "注意：无 systemd 的机器重启后需手动再启动面板。"
   if [ "$DRY_RUN" != "1" ]; then
-    PANEL_HOME="$PANEL_HOME" KIT_DIR="$KIT_DIR" nohup "$BIN" >/var/log/relay-panel.log 2>&1 &
+    PANEL_HOME="$PANEL_HOME" KIT_DIR="$KIT_DIR" nohup "$BIN" >/var/log/zhexuexi-panel.log 2>&1 &
     sleep 2
-    kill -0 $! 2>/dev/null && echo "面板已在后台运行（PID $!）" || { echo "面板启动失败，看日志：tail -50 /var/log/relay-panel.log"; exit 1; }
+    kill -0 $! 2>/dev/null && echo "面板已在后台运行（PID $!）" || { echo "面板启动失败，看日志：tail -50 /var/log/zhexuexi-panel.log"; exit 1; }
   fi
 fi
 
@@ -563,7 +611,7 @@ EOF
     echo "以后想切回完整面板：在面板设置 → 面板模式里切回来。"
   elif [ ! -f /etc/realm/relay.conf ]; then
     echo "中转还没装：打开面板添加第一个落地时，中转会自动装好；也可以现在先跑 install.sh 装中转："
-    echo "  curl -fsSL https://raw.githubusercontent.com/nbbk/relay-node/main/install.sh | bash"
+    echo "  curl -fsSL https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main/install.sh | bash"
   fi
   echo "忘了地址或密码：SSH 上服务器跑 panel-info 就能重新看到。"
   echo "验证器丢了、备用码也没了：SSH 跑 panel-totp-reset 关闭二次验证（面板会重启一次）。"

@@ -3040,7 +3040,7 @@ func renderWorkerCode(origin, publicDomain, subPath string) string {
 	if workerOriginIsIP(origin) {
 		warn = "// 注意：下面 ORIGIN 是 IP 地址，Worker 的 fetch() 不能直接用 IP 回源，\n// 部署后订阅会报 Cloudflare error 1003：先在 Cloudflare 里给面板建个\n// 域名（灰云 A 记录指到面板 IP），再填 http://域名:11111 重新生成代码。\n"
 	}
-	return `// relay-panel 订阅反代（Cloudflare Worker）：
+	return `// zhexuexi-panel 订阅反代（Cloudflare Worker）：
 // 部署：Cloudflare 后台 → Workers → 新建 Worker → 粘贴本代码 → 部署；
 // 可选：在 Workers → 触发器（Triggers）里绑一个自定义域名。
 // 部署后订阅链接 = ` + example + `

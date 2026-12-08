@@ -229,25 +229,26 @@ func TestSubCustomPathRouting(t *testing.T) {
 // ASCII 的 filename= 兜底仍是通用名 subscription.yaml/.txt。
 func TestSubContentDispositionFileName1322(t *testing.T) {
 	s := newTestSubServer(t)
+	// 存着旧默认 CP管理也会按新默认 哲学系面板显示（1.4.92 改名迁移）。
 	s.cfg.PanelName = "CP管理"
 	tok := generateSubToken()
 	subUserForToken1427(t, s, tok)
 	// Clash UA → YAML 文件名：filename* 里是编码后的面板名
 	rec := callSub(t, s, tok, "/sub/"+tok+"?format=clash", "Clash")
 	cd := rec.Header().Get("Content-Disposition")
-	if !strings.Contains(cd, `filename*=UTF-8''CP%E7%AE%A1%E7%90%86.yaml`) || !strings.Contains(cd, `filename="subscription.yaml"`) {
+	if !strings.Contains(cd, `filename*=UTF-8''%E5%93%B2%E5%AD%A6%E7%B3%BB%E9%9D%A2%E6%9D%BF.yaml`) || !strings.Contains(cd, `filename="subscription.yaml"`) {
 		t.Fatalf("Clash 下载文件名应回落面板名（RFC 5987 + 通用名兜底），实际 %s", cd)
 	}
-	if strings.Contains(cd, "CP管理") {
+	if strings.Contains(cd, "哲学系面板") {
 		t.Fatalf("下载文件名里不应出现未编码的中文面板名：%s", cd)
 	}
 	// 其他格式 → txt 文件名
 	rec = callSub(t, s, tok, "/sub/"+tok+"?format=plain", "")
 	cd = rec.Header().Get("Content-Disposition")
-	if !strings.Contains(cd, `filename*=UTF-8''CP%E7%AE%A1%E7%90%86.txt`) || !strings.Contains(cd, `filename="subscription.txt"`) {
+	if !strings.Contains(cd, `filename*=UTF-8''%E5%93%B2%E5%AD%A6%E7%B3%BB%E9%9D%A2%E6%9D%BF.txt`) || !strings.Contains(cd, `filename="subscription.txt"`) {
 		t.Fatalf("明文下载文件名应回落面板名、后缀 .txt，实际 %s", cd)
 	}
-	if strings.Contains(cd, "CP管理") {
+	if strings.Contains(cd, "哲学系面板") {
 		t.Fatalf("下载文件名里不应出现未编码的中文面板名：%s", cd)
 	}
 }
