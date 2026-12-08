@@ -433,6 +433,9 @@ async function checkMe() {
     // machine_ip（handleMe），在这里顺手填上；管理面板模式下总览页
     // 隐藏、loadOverview 永远不跑，之前顶栏一直是“—”。
     if (me.machine_ip) { const ipEl = $('#machine-ip'); if (ipEl) ipEl.textContent = me.machine_ip; }
+    // v1.4.90：顶栏机器状态紧凑条同样不依赖总览页——登录时顺手取一次
+    // /api/v1/monitor，管理与完整模式都显示、各页都显示。
+    loadTopbarMachine();
     managerOnly = !!me.manager_only;
     buildNav(); // 模式定了才建导航：管理面板只显示集中管理与设置
     showApp();
@@ -650,6 +653,36 @@ function renderMachineCard(m) {
     row('磁盘（根分区）', st.disk_pct, diskSub, 'disk') +
     row('内存', st.mem_pct, memSub, 'mem') +
     row('CPU 负载（1 分钟平均负载 / 核心数）', st.cpu_pct, cpuSub, 'cpu') + '</div>';
+}
+/* ---------- 顶栏机器状态紧凑条（1.4.90，跟本机 IP 同一行） ---------- */
+// 总览页的三张大卡片放不进 60px 的顶栏，这里只取一行紧凑条：磁盘 % ·
+// 内存 % · CPU 负载（1 分钟平均／核数），圆点颜色按 /api/v1/monitor 返回的
+// 级别标（正常绿／警告黄／严重红，判定与总览卡片同一套）。管理与完整模式
+// 都显示、各页都显示；登录时取一次、点顶栏刷新时再取一次，不新增后台轮询。
+// 取不到就留空、不报错；窄屏下整条隐藏（与本机 IP 同款处理）。
+async function loadTopbarMachine() {
+  const wrap = $('#topbar-machine');
+  if (!wrap) return;
+  try {
+    const m = await api('/api/v1/monitor');
+    renderTopbarMachine(m);
+  } catch (e) { wrap.innerHTML = ''; }
+}
+function renderTopbarMachine(m) {
+  const wrap = $('#topbar-machine');
+  if (!wrap) return;
+  const st = (m && m.stats) || {};
+  const alerts = (m && m.alerts) || {};
+  const pct = (v) => (v == null ? '—' : (Math.round(v * 10) / 10) + '%');
+  const dot = (key) => {
+    const lvl = alerts[key] || 'ok';
+    return '<span class="tm-dot' + (lvl === 'critical' ? ' critical' : lvl === 'warn' ? ' warn' : '') + '"></span>';
+  };
+  const cpu = (st.cpu_load1 == null ? '—' : st.cpu_load1) + '/' + (st.cpu_cores || '—');
+  wrap.innerHTML =
+    '<span class="tm-item" title="磁盘（根分区）：共 ' + esc(fmtBytes(st.disk_total_bytes || 0)) + '，可用 ' + esc(fmtBytes(st.disk_free_bytes || 0)) + '">' + dot('disk') + '磁盘 ' + pct(st.disk_pct) + '</span>' +
+    '<span class="tm-item" title="内存：共 ' + esc(fmtBytes(st.mem_total_bytes || 0)) + '，可用 ' + esc(fmtBytes(st.mem_avail_bytes || 0)) + '">' + dot('mem') + '内存 ' + pct(st.mem_pct) + '</span>' +
+    '<span class="tm-item" title="CPU：1 分钟平均负载 ' + esc(String(st.cpu_load1 == null ? '—' : st.cpu_load1)) + ' / ' + esc(String(st.cpu_cores || '—')) + ' 核">' + dot('cpu') + 'CPU ' + cpu + '</span>';
 }
 // 紧凑卡片分页：每页 12 张（桌面 3 列 × 4 行），与列表分页每页 20 条区分开
 const CARD_PAGE_SIZE = 12;
@@ -7350,6 +7383,32 @@ function scClearRecords() {
       .catch((e) => toast((e && e.message) || '清空失败'));
   });
 }
+// 二维码弹窗（1.4.90：单条节点与分发记录共用）：图片＋复制图片／下载 PNG／关闭。
+function scShowQrModal(title, link, qr, filename) {
+  openModal(
+    '<div class="modal-title">' + esc(title || '') + '</div>' +
+    '<div style="text-align:center;padding:12px 0"><img src="' + esc(qr) + '" alt="二维码" style="width:220px;height:220px;max-width:100%"></div>' +
+    '<div class="hint" style="word-break:break-all">' + esc(link) + '</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
+    '<button type="button" class="btn" data-sc-copy-img>复制图片</button>' +
+    '<button type="button" class="btn" data-sc-dl-img>下载 PNG</button>' +
+    '<button type="button" class="btn" data-modal-close>关闭</button></div>'
+  );
+  const modal = document.querySelector('.modal');
+  if (!modal) return;
+  const copyBtn = modal.querySelector('[data-sc-copy-img]');
+  if (copyBtn) copyBtn.addEventListener('click', () => {
+    if (navigator.clipboard && window.ClipboardItem) {
+      fetch(qr).then((res) => res.blob()).then((b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])).then(() => toast('已复制图片'), () => toast('复制图片失败'));
+    } else toast('当前浏览器不支持复制图片');
+  });
+  const dlBtn = modal.querySelector('[data-sc-dl-img]');
+  if (dlBtn) dlBtn.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = qr; a.download = filename || 'qr.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+}
 function scNodeQr(index) {
   const n = scState.nodes[index];
   if (!n || !n.link) return;
@@ -7357,31 +7416,52 @@ function scNodeQr(index) {
   apiPost('/api/v1/subconvert/qr', { url: link })
     .then((r) => {
       if (!r || !r.qr) { toast('二维码生成失败'); return; }
-      openModal(
-        '<div class="modal-title">' + esc(n.name || '') + '</div>' +
-        '<div style="text-align:center;padding:12px 0"><img src="' + esc(r.qr) + '" alt="节点二维码" style="width:220px;height:220px;max-width:100%"></div>' +
-        '<div class="hint" style="word-break:break-all">' + esc(link) + '</div>' +
-        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
-        '<button type="button" class="btn" data-sc-copy-img>复制图片</button>' +
-        '<button type="button" class="btn" data-sc-dl-img>下载 PNG</button>' +
-        '<button type="button" class="btn" data-modal-close>关闭</button></div>'
-      );
-      const modal = document.querySelector('.modal');
-      if (!modal) return;
-      const copyBtn = modal.querySelector('[data-sc-copy-img]');
-      if (copyBtn) copyBtn.addEventListener('click', () => {
-        if (navigator.clipboard && window.ClipboardItem) {
-          fetch(r.qr).then((res) => res.blob()).then((b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])).then(() => toast('已复制图片'), () => toast('复制图片失败'));
-        } else toast('当前浏览器不支持复制图片');
-      });
-      const dlBtn = modal.querySelector('[data-sc-dl-img]');
-      if (dlBtn) dlBtn.addEventListener('click', () => {
-        const a = document.createElement('a');
-        a.href = r.qr; a.download = 'node-qr.png';
-        document.body.appendChild(a); a.click(); a.remove();
-      });
+      scShowQrModal(n.name || '', link, r.qr, 'node-qr.png');
     })
     .catch(() => toast('二维码生成失败'));
+}
+// 分发记录的二维码（1.4.90）：调现成的 /api/v1/subconvert/qr，
+// 编的是这条记录的订阅链接，弹窗与单条节点共用 scShowQrModal。
+function scRecordQr(id) {
+  const rec = (scState.records || []).find((x) => x.id === id);
+  if (!rec || !rec.sub_link) return;
+  apiPost('/api/v1/subconvert/qr', { url: rec.sub_link })
+    .then((r) => {
+      if (!r || !r.qr) { toast('二维码生成失败'); return; }
+      scShowQrModal(rec.to || '订阅', rec.sub_link, r.qr, 'sub-qr.png');
+    })
+    .catch(() => toast('二维码生成失败'));
+}
+// 修改分发记录的到期时间（1.4.90）：只改日期，节点/链接/token 不动；
+// 空着表示永不过期。成功关弹窗回列表，失败留在弹窗里、保留已填内容与报错。
+function scEditExpiry(id) {
+  const rec = (scState.records || []).find((x) => x.id === id);
+  if (!rec) return;
+  openModal(
+    '<div class="modal-title">修改到期时间</div>' +
+    '<div class="kv"><div>收件人</div><div>' + esc(rec.to || '') + '</div></div>' +
+    '<div class="form-row" style="margin-top:10px"><label>到期时间</label><input type="date" class="input" value="' + esc(rec.expires_at || '') + '" data-sc-exp-edit></div>' +
+    '<div class="hint">空着表示永不过期；到期日当天仍可用，次日失效。</div>' +
+    '<div class="error-box hidden" data-sc-exp-err></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
+    '<button type="button" class="btn" data-sc-exp-save>保存</button>' +
+    '<button type="button" class="btn" data-modal-close>取消</button></div>'
+  );
+  const modal = document.querySelector('.modal');
+  if (!modal) return;
+  const saveBtn = modal.querySelector('[data-sc-exp-save]');
+  const errBox = modal.querySelector('[data-sc-exp-err]');
+  if (!saveBtn) return;
+  saveBtn.addEventListener('click', () => {
+    const v = (modal.querySelector('[data-sc-exp-edit]').value || '').trim();
+    saveBtn.disabled = true;
+    apiPost('/api/v1/subconvert/records/' + encodeURIComponent(id), { expires_at: v })
+      .then(() => { closeModal(); toast('到期时间已修改', 'ok'); scLoadRecords(); })
+      .catch((e) => {
+        saveBtn.disabled = false;
+        if (errBox) { errBox.textContent = (e && e.message) || '保存失败'; errBox.classList.remove('hidden'); }
+      });
+  });
 }
 // 分发记录时间：本地友好格式 YYYY-MM-DD HH:MM（1.4.88，样图口径；
 // 以前直接贴后端存的 RFC3339 原文，如 2026-12-07T20:13:53-05:00）。
@@ -7550,9 +7630,11 @@ function renderSubConvert() {
       const pill = ' <span class="badge ' + (scExpireSoon(exp) ? 'yellow' : 'blue') + '">到期 ' + esc(exp || '—') + '</span>';
       return '<div class="rec"><div class="rec-top"><strong>' + esc(r.to || '') + '</strong>' +
         ' <button type="button" class="icon-btn" data-sc-copy-rec="' + esc(r.id || '') + '" title="复制订阅链接">⧉</button>' + pill +
+        ' <button type="button" class="icon-btn" data-sc-edit-exp="' + esc(r.id || '') + '" title="修改到期时间">✎</button>' +
         '<button type="button" class="rec-del" data-sc-del="' + esc(r.id || '') + '">删除</button></div>' +
         '<div class="rec-meta">' + esc(r.source || '') + ' · ' + ((r.nodes || []).length) + ' 个节点 ' +
-        '<button type="button" class="rec-view" data-sc-detail="' + esc(r.id || '') + '">查看节点</button><br>分发于 ' + esc(scFmtDateTime(r.created_at)) + '</div></div>';
+        '<button type="button" class="rec-view" data-sc-detail="' + esc(r.id || '') + '">查看节点</button>' +
+        ' <button type="button" class="rec-view" data-sc-qr-rec="' + esc(r.id || '') + '">二维码</button><br>分发于 ' + esc(scFmtDateTime(r.created_at)) + '</div></div>';
     }).join('') + '</div>';
   }
   h += '</div></div></div>';
@@ -7624,6 +7706,8 @@ function renderSubConvert() {
     if (rec && rec.sub_link) scCopyText(rec.sub_link, '订阅链接已复制');
   }));
   $$('#subconvert-body [data-sc-detail]').forEach((b) => b.addEventListener('click', () => scRecordDetail(b.getAttribute('data-sc-detail'))));
+  $$('#subconvert-body [data-sc-qr-rec]').forEach((b) => b.addEventListener('click', () => scRecordQr(b.getAttribute('data-sc-qr-rec'))));
+  $$('#subconvert-body [data-sc-edit-exp]').forEach((b) => b.addEventListener('click', () => scEditExpiry(b.getAttribute('data-sc-edit-exp'))));
   $$('#subconvert-body [data-sc-del]').forEach((b) => b.addEventListener('click', () => scDeleteRecord(b.getAttribute('data-sc-del'))));
   const clearBtn = body.querySelector('[data-sc-clear]');
   if (clearBtn) clearBtn.addEventListener('click', scClearRecords);
@@ -11771,6 +11855,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshBtn.disabled = true; refreshBtn.classList.add('spinning');
     try {
       await loadPage(currentPage);
+      loadTopbarMachine(); // v1.4.90：顶栏机器状态随手动刷新再取一次
       toast('已刷新', 'ok');
     } catch (e) {
       toast('刷新失败：' + (e.message || e), 'err');

@@ -547,6 +547,48 @@ func (s *Server) handleSubConvertRecordsCreate(w http.ResponseWriter, r *http.Re
 	writeJSON(w, 200, okResp(map[string]any{"record": rec}))
 }
 
+// handleSubConvertRecordsUpdate 改一条分发记录的到期时间（1.4.90）：
+// 只改 ExpiresAt，不动节点/链接/token；空串表示清空（永不过期）。
+func (s *Server) handleSubConvertRecordsUpdate(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		ExpiresAt string `json:"expires_at"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, 400, errResp("请求格式不对"))
+		return
+	}
+	if req.ExpiresAt != "" {
+		if _, err := time.Parse("2006-01-02", req.ExpiresAt); err != nil {
+			writeJSON(w, 400, errResp("到期时间格式不对，用 2027-01-15 这种"))
+			return
+		}
+	}
+	s.subConvert.mu.Lock()
+	defer s.subConvert.mu.Unlock()
+	var rec *scRecord
+	for i := range s.subConvert.data.Records {
+		if s.subConvert.data.Records[i].ID == id {
+			rec = &s.subConvert.data.Records[i]
+			break
+		}
+	}
+	if rec == nil {
+		writeJSON(w, 404, errResp("记录不存在"))
+		return
+	}
+	rec.ExpiresAt = req.ExpiresAt
+	s.subConvert.saveLocked()
+	detail := "清空到期时间（永不过期）"
+	if req.ExpiresAt != "" {
+		detail = fmt.Sprintf("到期时间改成 %s", req.ExpiresAt)
+	}
+	s.audit("订阅转换", "修改分发记录到期时间", clientIP(r), "成功", fmt.Sprintf("分给「%s」%s", rec.To, detail))
+	writeJSON(w, 200, okResp(map[string]any{"record": rec}))
+}
+
 // handleSubConvertRecordsDelete 删一条分发记录，生成的订阅链接跟着删。
 func (s *Server) handleSubConvertRecordsDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -589,14 +631,34 @@ func (s *Server) handleSubConvertRecordsClear(w http.ResponseWriter, r *http.Req
 // 空的（删记录之前导入的，不是 404），base64 是各客户端都认的格式。
 // blob.Content 本来就是 base64 存的，直接写出，不再解码成明文；
 // 存储内容非法（解不开 base64）仍回 500。Content-Type 保持 text/plain。
+// 1.4.90：到期自动失效——按 token 找分发记录，读它的 ExpiresAt；到期日
+// 当天仍可用，次日失效（按面板本地日期比）；没填到期永不过期；有 blob
+// 但无记录（孤儿）不过期，照常出；过期返回 410“订阅已过期”。
 func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	s.subConvert.mu.Lock()
 	blob, ok := s.subConvert.data.Blobs[token]
+	exp := ""
+	for _, rec := range s.subConvert.data.Records {
+		if rec.Token == token {
+			exp = rec.ExpiresAt
+			break
+		}
+	}
 	s.subConvert.mu.Unlock()
 	if !ok {
 		http.Error(w, "链接不存在或已被清除", http.StatusNotFound)
 		return
+	}
+	if exp != "" {
+		// 存的日期本身就是 YYYY-MM-DD，写坏的忽略、按不过期处理，
+		// 不把以前能用的链接打坏。
+		if d, err := time.Parse("2006-01-02", exp); err == nil {
+			if time.Now().Format("2006-01-02") > d.Format("2006-01-02") {
+				http.Error(w, "订阅已过期", http.StatusGone)
+				return
+			}
+		}
 	}
 	if _, err := base64.StdEncoding.DecodeString(blob.Content); err != nil {
 		http.Error(w, "链接已损坏", http.StatusInternalServerError)

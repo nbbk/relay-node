@@ -86,6 +86,13 @@ p{margin:6px 0}
 .topbar-ip{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); white-space:nowrap}
 .topbar-ip b{color:var(--text); font-weight:600}
 .topbar-ip .icon-btn{padding:4px 8px; font-size:12px}
+/* v1.4.90：顶栏机器状态紧凑条（跟本机 IP 同一行），磁盘 % · 内存 % · CPU 负载；
+   顶栏只有 60px 高，总览页的三张大卡片放不下，只取一行小字＋状态圆点。 */
+.topbar-machine{display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); white-space:nowrap}
+.topbar-machine .tm-item{display:flex; align-items:center; gap:4px}
+.topbar-machine .tm-dot{width:8px; height:8px; border-radius:50%; background:#22c55e; display:inline-block; flex:none}
+.topbar-machine .tm-dot.warn{background:#eab308}
+.topbar-machine .tm-dot.critical{background:#ef4444}
 .icon-btn{
   background:var(--surface-muted); border:1px solid var(--border); color:var(--text);
   border-radius:10px; padding:8px 12px; font-size:14px; white-space:nowrap;
@@ -815,6 +822,7 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
    手机上顶栏只留汉堡／标题／主题／刷新，本机 IP 不在手机顶栏显示。 */
 @media (max-width:640px){
   .topbar-ip{display:none}
+  .topbar-machine{display:none} /* v1.4.90：手机顶栏只留汉堡／标题／主题／刷新，机器状态条同本机 IP 一起隐藏 */
   .topbar{gap:8px}
   /* 共性3：抽屉半透明——玻璃下 sidebar 是 rgba(230,238,248,0.60)＋blur，底下页面
      文字透上来和菜单文字叠在一起。手机抽屉改不透明实色（只收抽屉；

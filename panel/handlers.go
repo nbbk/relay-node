@@ -294,6 +294,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/subconvert/qr", s.requireAuth(s.handleSubConvertQR))
 	mux.HandleFunc("GET /api/v1/subconvert/records", s.requireAuth(s.handleSubConvertRecordsList))
 	mux.HandleFunc("POST /api/v1/subconvert/records", s.requireAuth(s.handleSubConvertRecordsCreate))
+	mux.HandleFunc("POST /api/v1/subconvert/records/{id}", s.requireAuth(s.handleSubConvertRecordsUpdate))
 	mux.HandleFunc("DELETE /api/v1/subconvert/records/{id}", s.requireAuth(s.handleSubConvertRecordsDelete))
 	mux.HandleFunc("POST /api/v1/subconvert/records/clear", s.requireAuth(s.handleSubConvertRecordsClear))
 	mux.HandleFunc("GET /sc/{token}", s.handleSubConvertServe)
