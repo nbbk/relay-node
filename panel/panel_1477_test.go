@@ -19,22 +19,23 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// TestVersion1477 版本号与 VERSION 文件都是 1.4.87（1.4.87 起断言同步到 1.4.87）。
+// TestVersion1477 版本号与 VERSION 文件都是 1.4.88（1.4.88 起断言同步到 1.4.88）。
 func TestVersion1477(t *testing.T) {
-	if Version != "1.4.87" {
-		t.Fatalf("Version 应为 1.4.87，实际 %q", Version)
+	if Version != "1.4.88" {
+		t.Fatalf("Version 应为 1.4.88，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.87" {
-		t.Fatalf("VERSION 文件应为 1.4.87，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.88" {
+		t.Fatalf("VERSION 文件应为 1.4.88，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1477 CHANGELOG 有 v1.4.87 一节（置顶，在 v1.4.86 之上），
-// 写明 1.4.87 的内容（订阅转换、检测、生成）；v1.4.86 一节仍在下面，仍提
+// TestChangelog1477 CHANGELOG 有 v1.4.88 一节（置顶，在 v1.4.87 之上），
+// 写明 1.4.88 的内容（订阅转换、VMess、中转）；v1.4.87 一节仍在下面，仍提
+// 检测、生成（历史不动）；v1.4.86 一节仍在下面，仍提
 // /sc/、Worker（历史不动）；v1.4.85 一节仍在下面，仍提
 // 订阅、转换（历史不动）；v1.4.84 一节仍在下面，仍提
 // 流量、看板（历史不动）；v1.4.83 一节仍在下面，仍提
@@ -51,19 +52,30 @@ func TestChangelog1477(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.87") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.87 一节")
+	if !strings.Contains(s, "### v1.4.88") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.88 一节")
 	}
-	if strings.Index(s, "### v1.4.87") > strings.Index(s, "### v1.4.86") {
-		t.Fatal("CHANGELOG.md 里 v1.4.87 一节应在 v1.4.86 之上（置顶）")
+	if strings.Index(s, "### v1.4.88") > strings.Index(s, "### v1.4.87") {
+		t.Fatal("CHANGELOG.md 里 v1.4.88 一节应在 v1.4.87 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.87"):]
+	sec := s[strings.Index(s, "### v1.4.88"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"检测", "生成"} {
+	for _, want := range []string{"VMess", "中转"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.87 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.88 一节应提到：%s", want)
+		}
+	}
+
+	// v1.4.87 一节仍在下面，历史内容不动：仍提 检测、生成。
+	sec87 := s[strings.Index(s, "### v1.4.87"):]
+	if i := strings.Index(sec87[10:], "\n### v"); i >= 0 {
+		sec87 = sec87[:10+i]
+	}
+	for _, want := range []string{"检测", "生成"} {
+		if !strings.Contains(sec87, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.87 一节应仍提到：%s", want)
 		}
 	}
 
@@ -175,18 +187,18 @@ func TestChangelog1477(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.87（1.4.87 起同步到 1.4.87）。
+// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.88（1.4.88 起同步到 1.4.88）。
 func TestTutorialVersion1477(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.87** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.87")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.88** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.88")
 	}
 }
 
-// TestVersionAssertions1477 旧版写死版本断言已同步到 1.4.87：
+// TestVersionAssertions1477 旧版写死版本断言已同步到 1.4.88：
 // panel/*_test.go 里不应再有旧版号的写死版本比较（Version !=／==），
 // 也不应再有旧版号的教程版本现状句断言。
 // 旧版号字面量拆开写，免得本文件自己含旧版号；报错信息里的旧版号
@@ -194,7 +206,7 @@ func TestTutorialVersion1477(t *testing.T) {
 // 例外：panel_1476_test.go 的 TestChangelog1476 仍在断言 v1.4.76 一节
 // 存在（那是上一版的 CHANGELOG 测试，不是版本断言），不算。
 func TestVersionAssertions1477(t *testing.T) {
-	old := "1.4." + "86"
+	old := "1.4." + "87"
 	ents, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatalf("读 panel 目录失败：%v", err)
@@ -211,10 +223,10 @@ func TestVersionAssertions1477(t *testing.T) {
 		n++
 		for _, ln := range strings.Split(string(b), "\n") {
 			if (strings.Contains(ln, "\""+old+"\"") || strings.Contains(ln, "'"+old+"'")) && (strings.Contains(ln, "!=") || strings.Contains(ln, "==")) {
-				t.Fatalf("%s 里还有旧版号 %s 的写死版本比较，没同步到 1.4.87：%s", e.Name(), old, strings.TrimSpace(ln))
+				t.Fatalf("%s 里还有旧版号 %s 的写死版本比较，没同步到 1.4.88：%s", e.Name(), old, strings.TrimSpace(ln))
 			}
 			if strings.Contains(ln, "面板版本现状以 **"+old+"** 为准") {
-				t.Fatalf("%s 里还有旧版号 %s 的教程版本断言，没同步到 1.4.87：%s", e.Name(), old, strings.TrimSpace(ln))
+				t.Fatalf("%s 里还有旧版号 %s 的教程版本断言，没同步到 1.4.88：%s", e.Name(), old, strings.TrimSpace(ln))
 			}
 		}
 	}

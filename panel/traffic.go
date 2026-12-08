@@ -340,10 +340,14 @@ func detectTrafficBackend() trafficBackend {
 }
 
 // ensureTrafficChains 建链 + 每监听端口计数规则（iptables 方案，契约 §6）。
+// nft 后端走 ensureTrafficChainsNft（只建路由端口规则，见下）。
 func (s *Server) ensureTrafficChains(landings []Landing) error {
 	be := detectTrafficBackend()
+	if be.Kind == "nftables" {
+		return s.ensureTrafficChainsNft()
+	}
 	if be.Kind != "iptables" {
-		err := fmt.Errorf("本机无 iptables，流量统计不可用")
+		err := fmt.Errorf("本机无 iptables/nftables，流量统计不可用")
 		s.setTrafficErr(err)
 		return err
 	}
@@ -417,6 +421,32 @@ func (s *Server) ensureTrafficChains(landings []Landing) error {
 			}
 		}
 	}
+	// 中转路由端口计数（v1.4.88，方向 A）：只计数、不 quota（路由端口是
+	// 全部用户的混合流量，没有按人限流）。采样按路由端口读数
+	// （sampleRelayRouteTraffic）。只在中转面板上建：管理面板本地没有
+	// 生效的路由（只有 C 之前留下的死记录），建了也采不到数。放在落地
+	// 循环外面：中转面板落地是 0 个，放循环里永远建不上。必须放在末尾
+	// 的兜底 RETURN 之前，否则包先被 RETURN 出链、永远走不到计数规则。
+	if s.managesLocalRelay() {
+		s.nodes.mu.Lock()
+		routes := append([]BackendRelayRoute{}, s.nodes.data.Routes...)
+		s.nodes.mu.Unlock()
+		for _, rt := range routes {
+			if !rt.Enabled {
+				continue
+			}
+			port := listenPortOf(rt.ListenAddr)
+			if port <= 0 {
+				continue
+			}
+			proto := "tcp"
+			if routeIsUDP(rt) {
+				proto = "udp"
+			}
+			run("-A", "RELAY-PANEL-IN", "-p", proto, "--dport", strconv.Itoa(port), "-j", "RETURN")
+			run("-A", "RELAY-PANEL-OUT", "-p", proto, "--sport", strconv.Itoa(port), "-j", "RETURN")
+		}
+	}
 	run("-A", "RELAY-PANEL-IN", "-j", "RETURN")
 	run("-A", "RELAY-PANEL-OUT", "-j", "RETURN")
 	// 链被 -F 清掉后计数器归零，采样基线必须跟着清零：不清零的话下次
@@ -424,6 +454,50 @@ func (s *Server) ensureTrafficChains(landings []Landing) error {
 	// 整整一分钟的流量就丢了（v1.3.25 的采样 bug 根因之一）。
 	s.traffic.resetBaselines()
 	s.userTraffic.resetBaselines()
+	s.trafficDaily.resetRelayBaselines()
+	s.setTrafficErr(nil)
+	return nil
+}
+
+// ensureTrafficChainsNft：nft 后端下的中转路由端口计数规则（v1.4.88，
+// 方向 A）。nft 下落地／按人转发从来没有建链（以前 ensureTrafficChains
+// 直接报错），本版只补路由端口：表 inet relay-panel、链 in（hook input，
+// policy accept）与 out（hook output，policy accept），每路由端口一条
+// 计数规则（in：<proto> dport <port> counter；out：<proto> sport <port>
+// counter）。链名 in/out 与 parseNftCounters 的解析口径一致（它只认
+// 这两条链里的计数规则）。每次重建都先 flush 两条链（计数器归零），
+// 再按当前路由表重建——路由删了，下次重建规则跟着消失；重建后清中转
+// 采样基线（与 iptables 路同款）。只在中转面板上建。
+func (s *Server) ensureTrafficChainsNft() error {
+	if !s.managesLocalRelay() {
+		return nil
+	}
+	s.nodes.mu.Lock()
+	routes := append([]BackendRelayRoute{}, s.nodes.data.Routes...)
+	s.nodes.mu.Unlock()
+	run := func(args ...string) { _, _ = runCmdOut(nil, 10*time.Second, "nft", args...) }
+	// 建表建链（已存在则忽略错误）。
+	run("add", "table", "inet", "relay-panel")
+	run("add", "chain", "inet", "relay-panel", "in", "{", "type", "filter", "hook", "input", "priority", "0", ";", "policy", "accept", ";", "}")
+	run("add", "chain", "inet", "relay-panel", "out", "{", "type", "filter", "hook", "output", "priority", "0", ";", "policy", "accept", ";", "}")
+	run("flush", "chain", "inet", "relay-panel", "in")
+	run("flush", "chain", "inet", "relay-panel", "out")
+	for _, rt := range routes {
+		if !rt.Enabled {
+			continue
+		}
+		port := listenPortOf(rt.ListenAddr)
+		if port <= 0 {
+			continue
+		}
+		proto := "tcp"
+		if routeIsUDP(rt) {
+			proto = "udp"
+		}
+		run("add", "rule", "inet", "relay-panel", "in", proto, "dport", strconv.Itoa(port), "counter")
+		run("add", "rule", "inet", "relay-panel", "out", proto, "sport", strconv.Itoa(port), "counter")
+	}
+	s.trafficDaily.resetRelayBaselines()
 	s.setTrafficErr(nil)
 	return nil
 }

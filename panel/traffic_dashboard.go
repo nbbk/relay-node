@@ -11,9 +11,12 @@ package main
 //     7 天会比订阅表汇总少那一部分；当前三台节点都有 agent，不影响。
 //   - 按节点直连：入站每日序列求和（今日／近 7 天）；累计＝
 //     InboundTraffic 求和。原始字节，不乘倍率。
-//   - 按节点中转：relay 序列（中转面板 sampleUserTraffic 喂、每 60 秒
-//     从远程面板合并）；累计＝relay 序列 Total。原始字节，不乘倍率。
-//     远程面板没升到 1.4.84 时没有这路数据，中转列显示“—”。
+//   - 按节点中转：relay 序列（中转面板按路由端口采样
+//     sampleRelayRouteTraffic 喂、每 60 秒从远程面板合并；v1.4.88
+//     方向 A，不走按人转发）；累计＝relay 序列 Total。原始字节，
+//     不乘倍率。远程面板没升到 1.4.88 时没有这路数据，中转列显示“—”。
+//     节点有没有中转路由按各远程快照的 RelayRoutes 判断（路由目标
+//     地址主机＝节点地址），不再按本机按人转发。
 //   - 按入站：同直连（今日／近 7 天／累计）；本期是各用户在本期里走
 //     这条入站的用量之和（本期分桶，v1.4.84 本期补全，自本版上线起攒）。
 //   - 本期口径：用户表取 rec 的本期（按订阅周期）；节点／入站取本期
@@ -214,19 +217,30 @@ func (s *Server) handleTrafficDashboard(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// ---------- 按节点／按入站 ----------
-	// 节点有没有中转路由：管理面板自己的转发里有没有指到这台节点的。
+	// 节点有没有中转路由（v1.4.88，方向 A）：按各远程快照的
+	// RelayRoutes 判断——路由的目标地址主机＝节点地址，即该节点有
+	// 中转路由指过来。以前按本机 UserForwards（按人转发）判断，但
+	// 后端节点名下从来没有按人转发记录，三台节点 has_relay 全是
+	// false。路由摘要随 central/status 每 2 分钟同步，不另起轮询。
 	nodeHasRelay := map[int64]bool{}
-	for _, f := range s.cfg.UserForwards {
-		h := hostOf(f.LandingAddr)
-		if h == "" {
+	s.centralMu.Lock()
+	for _, rsnap := range s.centralCache {
+		if rsnap == nil {
 			continue
 		}
-		for i := range nodes {
-			if hostOf(nodes[i].Address) == h {
-				nodeHasRelay[nodes[i].ID] = true
+		for _, rt := range rsnap.RelayRoutes {
+			h := hostOf(rt.RemoteAddr)
+			if h == "" {
+				continue
+			}
+			for i := range nodes {
+				if hostOf(nodes[i].Address) == h {
+					nodeHasRelay[nodes[i].ID] = true
+				}
 			}
 		}
 	}
+	s.centralMu.Unlock()
 	// 入站每日序列（按节点 id:tag），中转 relay 序列（按落地地址）。
 	inboundSeries := map[string]*dailySeries{}
 	if snap != nil {

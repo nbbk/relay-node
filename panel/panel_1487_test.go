@@ -45,15 +45,15 @@ func TestVersion1487(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.87" {
-		t.Fatalf("VERSION 文件应为 1.4.87，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.88" {
+		t.Fatalf("VERSION 文件应为 1.4.88，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.87** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.87")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.88** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.88")
 	}
 }
 
@@ -91,14 +91,14 @@ func TestSubConvertGenerateArray1487(t *testing.T) {
 		t.Fatalf("读 web/app.js 失败：%v", err)
 	}
 	js := string(aj)
-	if !strings.Contains(js, "const links = scSelectedNodes().map((n) => scFinalLink(n, scState.prefix));") {
+	if !strings.Contains(js, "const links = scSelectedNodes().map((n) => scFinalLink(n));") {
 		t.Fatal("scGenerate 应从勾选节点直接拼 links 数组")
 	}
 	if !strings.Contains(js, "apiPost('/api/v1/subconvert/generate', { links })") {
 		t.Fatal("scGenerate 应把 links 数组 POST 到 /api/v1/subconvert/generate")
 	}
 	// scExportLinks 保持原样：复制选中链接与下载 .txt 还要那个字符串。
-	if !strings.Contains(js, "return scSelectedNodes().map((n) => scFinalLink(n, scState.prefix)).join('\\n');") {
+	if !strings.Contains(js, "return scSelectedNodes().map((n) => scFinalLink(n)).join('\\n');") {
 		t.Fatal("scExportLinks 应仍返回换行拼起来的字符串（复制与下载用）")
 	}
 }

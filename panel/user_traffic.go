@@ -1052,6 +1052,104 @@ func (s *Server) sampleUserTraffic() {
 	}
 }
 
+// routeRelayPeriodUserKey 路由采样在本期分桶里的用户键（v1.4.88，方向 A）：
+// 不是真实订阅——路由端口是全部用户的混合流量，分不到各订阅。
+// routeRelayPeriodID 路由本期分桶的周期号：自然月 YYYYMM，到月自动翻桶
+// （addUserPeriod 的 PeriodID 不一致即清零重攒；mergeUserPeriod 新周期
+// 替换旧桶）。看板节点中转本期＝各订阅中转桶之和＋路由桶（自然月）；
+// h195 已写明这句。
+const routeRelayPeriodUserKey = "route"
+
+func routeRelayPeriodID(now time.Time) int {
+	return now.Year()*100 + int(now.Month())
+}
+
+// findRouteTargetNode 按路由找目标节点：先按 RemoteNodeID，找不到再按
+// RemoteAddr 匹配节点地址（C 方案允许只填远端 IP:端口建路由，
+// RemoteNodeID 可能为 0）。
+func findRouteTargetNode(nodes []*BackendNode, rt BackendRelayRoute) *BackendNode {
+	if rt.RemoteNodeID != 0 {
+		for _, n := range nodes {
+			if n != nil && n.ID == rt.RemoteNodeID {
+				return n
+			}
+		}
+	}
+	for _, n := range nodes {
+		if n != nil && n.Address != "" && hostOf(n.Address) == hostOf(rt.RemoteAddr) {
+			return n
+		}
+	}
+	return nil
+}
+
+// sampleRelayRouteTraffic 中转路由端口采样（v1.4.88，方向 A）：读本机
+// 防火墙计数，按路由监听端口读数，不走按人转发（后端节点名下从来
+// 没有按人转发记录）。路由端口是全部用户的混合流量：不进订阅账本
+// （限流账本由落地 agent 按 UUID 覆盖，重复计入会 double-count），
+// 只喂看板中转列——relay 序列（今日／近 7 天／累计＋每日历史）与
+// 本期分桶（路由键、自然月周期）。倍率按目标节点倍率 × 中转倍率，
+// 与直连 effectiveBackendMultiplier 同口径。管理面板模式不跑
+// （本地没有中转路由）。
+func (s *Server) sampleRelayRouteTraffic() {
+	if !s.managesLocalRelay() {
+		return
+	}
+	s.nodes.mu.Lock()
+	routes := append([]BackendRelayRoute{}, s.nodes.data.Routes...)
+	nodes := append([]*BackendNode{}, s.nodes.data.Nodes...)
+	s.nodes.mu.Unlock()
+	enabled := false
+	for _, rt := range routes {
+		if rt.Enabled {
+			enabled = true
+			break
+		}
+	}
+	if !enabled {
+		return
+	}
+	counters, err := readTrafficCounters()
+	if err != nil {
+		s.setTrafficErr(err)
+		return
+	}
+	s.setTrafficErr(nil)
+	if len(counters) == 0 {
+		return
+	}
+	now := time.Now()
+	for _, rt := range routes {
+		if !rt.Enabled {
+			continue
+		}
+		port := listenPortOf(rt.ListenAddr)
+		if port <= 0 {
+			continue
+		}
+		proto := "tcp"
+		if routeIsUDP(rt) {
+			proto = "udp"
+		}
+		cur, ok := counters[proto+":"+strconv.Itoa(port)]
+		if !ok {
+			continue
+		}
+		if rt.RemoteAddr == "" || rt.RemotePort <= 0 {
+			continue
+		}
+		target := rt.RemoteAddr + ":" + strconv.Itoa(rt.RemotePort)
+		mult := s.relayMultiplier()
+		if n := findRouteTargetNode(nodes, rt); n != nil {
+			mult = s.effectiveBackendMultiplier(n)
+		}
+		upD, downD := s.trafficDaily.addRelayCounter(proto+":"+strconv.Itoa(port), target, cur[0], cur[1], mult, now)
+		if upD != 0 || downD != 0 {
+			s.trafficDaily.addUserPeriod(routeRelayPeriodUserKey, "relay:"+target, routeRelayPeriodID(now), upD, downD)
+		}
+	}
+}
+
 // rollUserPeriods 检查所有开了限流的订阅（monthly 模式）：到了
 // NextResetAt 就翻周期（本期用量清零、周期号 +1、算下一次、清掉
 // 80%/100% 提醒标志）。翻周期 = 新周期开始：之前因超量停用的也一

@@ -65,7 +65,7 @@ func TestVersion1484(t *testing.T) {
 	}
 	js := string(aj)
 	for _, want := range []string{
-		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'tutorial', 'settings']`,
+		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'subconvert', 'tutorial', 'settings']`,
 		`(managerOnly ? 'trafficdash' : 'overview')`,
 		`if (managerOnly && !MANAGER_PAGES.includes(page)) page = 'trafficdash'`,
 		`else if (page === 'trafficdash') return loadTrafficDash();`,
@@ -188,7 +188,11 @@ func TestTrafficDashboard1484(t *testing.T) {
 		InboundTraffic: map[string][2]int64{"reality-443": {400 << 20, 600 << 20}},
 	}}
 	s.nodes.mu.Unlock()
-	s.cfg.UserForwards = []UserForward{{Key: "f1", SubKind: "subuser", SubID: "su-test000", LandingAddr: "23.129.180.189:443", ListenPort: 30004}}
+	// 中转路由摘要（v1.4.88，方向 A）：远程快照的 RelayRoutes 指到美国01，
+	// 看板 has_relay 按它判断，不再按本机按人转发。
+	s.centralMu.Lock()
+	s.centralCache["hk2"] = &RemoteStatusSnapshot{RelayRoutes: []centralRelayRoute{{ListenAddr: "0.0.0.0:30004", RemoteAddr: "23.129.180.189", RemotePort: 443, Proto: "tcp"}}}
+	s.centralMu.Unlock()
 
 	req := httptest.NewRequest("GET", "/api/v1/traffic/dashboard", nil)
 	rec := httptest.NewRecorder()
@@ -340,7 +344,11 @@ func TestTrafficDashboardPeriod1484(t *testing.T) {
 		InboundTraffic: map[string][2]int64{"reality-443": {400 << 20, 600 << 20}, "hy2-443": {100 << 20, 200 << 20}},
 	}}
 	s.nodes.mu.Unlock()
-	s.cfg.UserForwards = []UserForward{{Key: "f1", SubKind: "subuser", SubID: "su-test000", LandingAddr: "23.129.180.189:443", ListenPort: 30004}}
+	// 中转路由摘要（v1.4.88，方向 A）：远程快照的 RelayRoutes 指到美国01，
+	// 看板 has_relay 按它判断，不再按本机按人转发。
+	s.centralMu.Lock()
+	s.centralCache["hk2"] = &RemoteStatusSnapshot{RelayRoutes: []centralRelayRoute{{ListenAddr: "0.0.0.0:30004", RemoteAddr: "23.129.180.189", RemotePort: 443, Proto: "tcp"}}}
+	s.centralMu.Unlock()
 
 	dash := func() map[string]any {
 		t.Helper()

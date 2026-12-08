@@ -516,6 +516,16 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
    （长名字／长地址／引用列表除外，允许换行不断内容）。 */
 .list-view{display:flex; flex-direction:column; gap:8px}
 .list-row{display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:10px 14px; font-size:14px}
+/* 分发记录三行式卡片（v1.4.88，订阅转换样图口径）：第一行名字＋复制图标＋
+   到期药丸＋右侧红色文字删除；第二行来源·节点数＋蓝色查看节点；第三行分发于时间。 */
+.rec{border-bottom:1px solid var(--border); padding:12px 2px}
+.rec:last-child{border-bottom:0}
+.rec-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.rec-top strong{font-weight:900; font-size:14.5px}
+.rec-del{margin-left:auto; border:0; background:none; color:var(--red); font-size:12.5px; font-weight:700; cursor:pointer; padding:2px 3px}
+.rec-view{border:0; background:none; color:var(--accent); font-size:12.5px; font-weight:800; cursor:pointer; padding:2px 3px}
+.rec-view:hover{text-decoration:underline}
+.rec-meta{font-size:12.5px; color:var(--muted); line-height:1.6}
 .list-row .cell{white-space:nowrap}
 .list-row .cell-name{font-weight:600; white-space:normal; word-break:break-all}
 .list-row .cell-wrap{white-space:normal; word-break:break-all}

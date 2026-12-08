@@ -43,6 +43,7 @@ func (s *Server) trafficLoop() {
 		// 下一分钟从 0 起算，不丢数。
 		s.sampleTraffic()
 		s.sampleUserTraffic()
+		s.sampleRelayRouteTraffic()
 		s.enforceTrafficLimits()
 		s.enforceUserTrafficLimits()
 	}

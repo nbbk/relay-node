@@ -299,6 +299,27 @@ func (d *trafficDailyStore) addRelayCounter(counterKey, landingAddr string, curU
 	return upDelta, downDelta
 }
 
+// resetRelayBaselines 清零中转端口采样基线（v1.4.88）：防火墙链被重建
+// （计数器归零）后调用，与 trafficStore/userTrafficStore 的同款复位
+// 一致；不清零的话下次采样读到的新计数小于旧基线，deltaCounter 会
+// 当成计数器回绕返回 0，整整一分钟的中转流量就丢了——链每分钟重建
+// 一次，不清零等于每隔一分钟丢一分钟。1.4.84 的按人采样一直有这个
+// 隐患（RelayLast 从没人清过），方向 A 采样上线前补上。
+func (d *trafficDailyStore) resetRelayBaselines() {
+	if d == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.data.RelayLast == nil {
+		return
+	}
+	for k := range d.data.RelayLast {
+		d.data.RelayLast[k] = [2]int64{0, 0}
+	}
+	d.saveLocked()
+}
+
 // ---------- 本期分桶（v1.4.84 本期补全） ----------
 
 // periodKey 本期分桶的 key："用户key\x00维度"，维度是直连

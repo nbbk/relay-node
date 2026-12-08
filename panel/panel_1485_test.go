@@ -131,7 +131,7 @@ func TestVersion1485(t *testing.T) {
 		"订阅转换工具（1.4.85 起）",
 		"导入四路",
 		"三种格式自动识别",
-		"名字前缀默认原机场名",
+		"导出时节点保持原名",
 		"记录不写节点库、不进订阅",
 	} {
 		if !strings.Contains(string(html), want) {
@@ -153,7 +153,7 @@ func TestVersion1485(t *testing.T) {
 		"订阅转换工具（面板版本 1.4.85 起）",
 		"导入四路",
 		"三种格式自动识别",
-		"名字前缀默认原机场名",
+		"导出时节点保持原名",
 		"记录不写节点库、不进订阅",
 	} {
 		if !strings.Contains(sec5, want) {

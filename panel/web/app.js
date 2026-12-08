@@ -152,6 +152,10 @@ function openModal(html, wide) {
     '<button class="modal-x" type="button" aria-label="关闭弹窗">×</button><div class="modal-body">' + html + '</div></div></div>';
   onIn(root, '.modal-backdrop', 'click', (e) => { if (e.target.classList.contains('modal-backdrop')) closeModal(); });
   onIn(root, '.modal-x', 'click', () => closeModal());
+  // 弹窗里的“关闭”按钮（data-modal-close）：以前没绑过，点了没反应
+  // （1.4.88：分发记录“查看节点”弹窗底部的关闭点了两次都没关上，
+  // 只能点右上角 ×；订阅转换三个带关闭按钮的弹窗同款）。
+  onIn(root, '[data-modal-close]', 'click', () => closeModal());
   return $('.modal', root);
 }
 function closeModal() { const r = $('#modal-root'); if (r) r.innerHTML = ''; }
@@ -3260,11 +3264,11 @@ const INFO_NOTES = {
   "h192": {"title": "累计", "body": "从用户开通到现在全部时间的总用量。周期翻转只清本期，累计一直保留，永远不归零。", "tut": null},
   "h193": {"title": "近 7 天趋势", "body": "这张图始终画近 7 天，不随上面的范围开关变。蓝线是上行、青线是下行；点排行里任意一行，图就切到那一行（只看这个用户／节点／入站）；点“回到全部流量”回到全网。", "tut": null},
   "h194": {"title": "排行说明", "body": "默认按所选范围的用量从多到少排，最多的在最前。切范围开关会重新排：比如切到“今日”，排的就是今天用得最多的。", "tut": null},
-  "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。没有中转路由的节点，中转列显示\"—\"，是因为它没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
+  "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。没有中转路由的节点，中转列显示\"—\"，是因为它没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。中转本期里按路由端口采样的部分按自然月攒（路由端口是全部用户的混合流量，分不到各订阅的周期）。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
   "h196": {"title": "导入订阅", "body": "订阅链接由面板服务端代拉回来，浏览器直接拉会被跨域拦住。只接受公开 http(s) 链接，15 秒超时、2MB 上限，不碰内网地址；拉回来是登录页或验证页会报拉取到的不是订阅内容。粘贴内容与导入文件只在浏览器里解析，不上传；内容只在内存里过一遍。", "tut": null},
   "h197": {"title": "订阅信息", "body": "剩余流量与到期时间读自订阅的 subscription-userinfo 头；没有这条头就不显示。节点构成是这次读进来的节点数：可用、重复、失败。", "tut": null},
   "h198": {"title": "节点列表", "body": "重复是指协议、服务器、端口、凭据全相同。连通性检测只证明端口开着、服务器在，不能证明账号密码对。解析失败的行标出来，好的照常用；未解析、原样导出的行导出时按原链接原样发出。", "tut": null},
-  "h199": {"title": "导出分发", "body": "名字前缀默认是原机场名，可以手动改。生成的订阅链接是现拼的、只含选中的节点；点记录这次分发时链接一并存入记录，删记录时链接跟着删。分出去的节点是别家机场的，可能违反那家机场的规定。", "tut": null},
+  "h199": {"title": "导出分发", "body": "节点保持原名导出，组名是订阅链接的域名。生成的订阅链接是现拼的、只含选中的节点；点记录这次分发时链接一并存入记录，删记录时链接跟着删。分出去的节点是别家机场的，可能违反那家机场的规定。", "tut": null},
   "h200": {"title": "分发记录", "body": "补发时点名字旁边的复制图标。删记录时链接跟着删。记录不写节点库、不进订阅。", "tut": null},
 };
 function showInfoNote(id) {
@@ -6774,7 +6778,8 @@ function scDetectFormat(content) {
 function scUriDecode(s) { try { return decodeURIComponent(s || ''); } catch (e) { return s || ''; } }
 
 // 解析单条节点链接（只取展示、去重、检测要的字段；导出时链接列表
-// 的行用原链接改名、Clash/sing-box 的行用字段重拼，见 scFinalLink）。
+// 的行用原链接改名、Clash/sing-box 的行用字段重拼，见 scFinalLink；
+// VMess 例外：改名改 JSON 里 ps，不拼 #）。
 // 成功 {node}；格式不对 {error}；不认识的协议 {passthrough, proto}。
 function scParseLink(line) {
   const raw = String(line || '').trim();
@@ -7133,7 +7138,10 @@ function scBuildLink(n) {
     const j = { v: '2', ps: n.name, add: n.host, port: String(n.port), id: n.cred, aid: '0', net: n.network || 'tcp', type: 'none', host: n.wsHost || '', path: n.wsPath || '', tls: n.tls ? 'tls' : '', sni: n.sni || '' };
     if (n.fp) j.fp = n.fp;
     if (n.alpn) j.alpn = n.alpn;
-    return 'vmess://' + scB64encode(JSON.stringify(j)).replace(/=+$/, '') + frag;
+    // VMess 的名字在 base64 的 JSON（ps）里，不拼 # 片段：1.4.85–1.4.87
+    // 拼了 #名字，客户端解 base64 时把 # 也算进去、整行失败（1.4.88，
+    // 真数据：34 条 VMess 全带 #、带 # 解码成功 0/34，去掉 # 后 34/34）。
+    return 'vmess://' + scB64encode(JSON.stringify(j)).replace(/=+$/, '');
   }
   if (n.proto === 'trojan') return 'trojan://' + enc(n.cred) + '@' + hostPort + '?' + q([['security', 'tls'], ['sni', n.sni], ['type', 'tcp'], ['alpn', n.alpn]]) + frag;
   if (n.proto === 'ss') {
@@ -7154,33 +7162,50 @@ function scBuildLink(n) {
   return '';
 }
 // 改名：链接列表的行改 # 片段（原链接不动）；Clash/sing-box 的行用字段重拼。
+// VMess 例外：名字在 base64 的 JSON（ps）里，改名改 ps、不拼 #（见下）。
 function scRenameFragment(link, name) {
   const s = String(link);
   const i = s.indexOf('#');
   return (i === -1 ? s : s.slice(0, i)) + '#' + encodeURIComponent(name || '');
 }
-function scFinalLink(n, prefix) {
-  const name = (prefix || '') + (n.name || '');
+// VMess 改名：解 base64 的 JSON、改 ps、重编码，链接后不拼 #。往链接后
+// 拼 #名字 会让客户端解 base64 时把 # 也算进去、整行失败（1.4.88，
+// scBuildLink 同款）；解不出来就原样发出，不造新错。
+function scRenameVmessLink(link, name) {
+  const raw = String(link || '');
+  const b64 = raw.slice('vmess://'.length).split('#')[0].split('?')[0].trim();
+  const json = scB64decodeLoose(b64);
+  if (!json) return raw;
+  let j;
+  try { j = JSON.parse(json); } catch (e) { return raw; }
+  j.ps = name || '';
+  return 'vmess://' + scB64encode(JSON.stringify(j)).replace(/=+$/, '');
+}
+// 导出链接：节点一律用原名，不拼前缀（1.4.88：组名是订阅链接的域名，
+// 客户端导订阅时组名就是域名，节点名上不需要再加前缀）。
+function scFinalLink(n) {
+  const name = n.name || '';
   if (n.built) return scBuildLink(Object.assign({}, n, { name }));
   if (!n.parsed) return n.link; // 透传行：原样发出，不改名
+  if ((n.proto || '') === 'vmess') return scRenameVmessLink(n.link, name);
   return scRenameFragment(n.link, name);
 }
 // ---------- 订阅转换工具页 ----------
 const scState = {
   tab: 'url', nodes: [], selected: new Set(), info: null, source: '', format: '',
-  failed: 0, prefix: '', to: '', expires: '', generated: null, records: [],
-  nodePage: 1, nodeSearch: '', checking: false, checkResults: {}, busy: false,
+  failed: 0, to: '', expires: '', generated: null, records: [],
+  nodePage: 1, nodeSearch: '', checking: false, checkResults: {}, checkDone: 0, checkTotal: 0, busy: false,
   importError: '', pasteText: '', urlText: '', linkText: '',
 };
-function scResetForNewSource(source, prefixDefault) {
+function scResetForNewSource(source) {
   scState.nodes = []; scState.selected = new Set(); scState.info = null;
   scState.source = source || ''; scState.format = ''; scState.failed = 0;
-  scState.prefix = prefixDefault || ''; scState.generated = null;
+  scState.generated = null;
   scState.nodePage = 1; scState.nodeSearch = ''; scState.checkResults = {};
   scState.importError = '';
 }
-function scApplyParseResult(r, source, prefixDefault) {
-  scResetForNewSource(source, prefixDefault);
+function scApplyParseResult(r, source) {
+  scResetForNewSource(source);
   if (r.error) { scState.importError = r.error; renderSubConvert(); return; }
   scState.nodes = r.nodes || []; scState.format = r.format || ''; scState.failed = r.failed || 0;
   const total = scState.nodes.length;
@@ -7193,8 +7218,8 @@ function scApplyParseResult(r, source, prefixDefault) {
   scState.nodes.forEach((n, i) => { if ((n.parsed || n.link) && !n.duplicate) scState.selected.add(i); });
   renderSubConvert();
 }
-function scImportFromText(text, source, prefixDefault) {
-  scApplyParseResult(scParseContent(text), source, prefixDefault);
+function scImportFromText(text, source) {
+  scApplyParseResult(scParseContent(text), source);
 }
 function scFetchUrl() {
   const url = (scState.urlText || '').trim();
@@ -7206,7 +7231,7 @@ function scFetchUrl() {
       let host = '';
       try { host = new URL(url).hostname; } catch (e) { host = url; }
       scState.userinfo = r && r.userinfo ? r.userinfo : null;
-      scApplyParseResult(scParseContent(r && r.content ? r.content : ''), host, host ? host + '-' : '');
+      scApplyParseResult(scParseContent(r && r.content ? r.content : ''), host);
     })
     .catch((e) => { scState.busy = false; scState.importError = (e && e.message ? e.message : '拉取失败'); renderSubConvert(); });
 }
@@ -7214,7 +7239,7 @@ function scReadFile(file) {
   if (!file) return;
   if (!/\.(yaml|yml|json|txt)$/i.test(file.name)) { scState.importError = '只支持 .yaml / .yml / .json / .txt 文件'; renderSubConvert(); return; }
   const rd = new FileReader();
-  rd.onload = () => { scImportFromText(String(rd.result || ''), '导入的文件', ''); };
+  rd.onload = () => { scImportFromText(String(rd.result || ''), '导入的文件'); };
   rd.onerror = () => { scState.importError = '读文件失败'; renderSubConvert(); };
   rd.readAsText(file);
 }
@@ -7222,7 +7247,7 @@ function scSelectedNodes() {
   return scState.nodes.filter((n, i) => scState.selected.has(i) && (n.parsed || n.link));
 }
 function scExportLinks() {
-  return scSelectedNodes().map((n) => scFinalLink(n, scState.prefix)).join('\n');
+  return scSelectedNodes().map((n) => scFinalLink(n)).join('\n');
 }
 function scCopyText(t, okMsg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7254,13 +7279,16 @@ async function scCheckSelected() {
     if (scState.selected.has(i) && n.parsed && n.host && n.port) targets.push({ index: i, host: n.host, port: n.port });
   });
   if (!targets.length) { toast('先勾选要检测的节点'); return; }
-  scState.checking = true; renderSubConvert();
+  // 新一轮先清旧结果（1.4.88：不清的话，旧徽标会在新结果出来前继续显示）。
+  scState.checking = true; scState.checkResults = {}; scState.checkDone = 0; scState.checkTotal = targets.length;
+  renderSubConvert();
   try {
     for (let off = 0; off < targets.length; off += SC_CHECK_BATCH) {
       const batch = targets.slice(off, off + SC_CHECK_BATCH);
       const r = await apiPost('/api/v1/subconvert/check', { nodes: batch.map((t) => ({ host: t.host, port: t.port })) });
       const results = (r && r.results) || [];
       results.forEach((res, k) => { if (batch[k]) scState.checkResults[batch[k].index] = !!res.ok; });
+      scState.checkDone = off + batch.length;
       renderSubConvert(); // 逐批出结果，行上徽标逐步亮起，即是进度
     }
   } catch (e) {
@@ -7268,14 +7296,14 @@ async function scCheckSelected() {
     // 原文吞掉、只弹“检测失败”，用户看不出是超 50 个被拒）。
     toast('检测失败：' + ((e && e.message) || '未知错误'));
   } finally {
-    scState.checking = false; renderSubConvert();
+    scState.checking = false; scState.checkDone = 0; scState.checkTotal = 0; renderSubConvert();
   }
 }
 function scGenerate() {
   // 后端要的是 links 数组（[]string）；scExportLinks 返回的是换行拼起来的
   // 整串，直接发过去解码失败、永远报“请求格式不对”（1.4.87）。这里从勾选
   // 节点直接拼数组；复制链接与下载 .txt 仍用 scExportLinks 的字符串。
-  const links = scSelectedNodes().map((n) => scFinalLink(n, scState.prefix));
+  const links = scSelectedNodes().map((n) => scFinalLink(n));
   if (!links.length) { toast('先勾选要导出的节点'); return; }
   scState.busy = true; renderSubConvert();
   apiPost('/api/v1/subconvert/generate', { links })
@@ -7295,7 +7323,7 @@ function scSaveRecord() {
   const to = (scState.to || '').trim();
   if (!to) { toast('先填分发给谁'); return; }
   if (!scState.generated || !scState.generated.token) { toast('先点生成订阅链接'); return; }
-  const nodes = scSelectedNodes().map((n) => ({ name: (scState.prefix || '') + (n.name || ''), proto: n.proto, host: n.host, port: n.port, link: scFinalLink(n, scState.prefix) }));
+  const nodes = scSelectedNodes().map((n) => ({ name: n.name || '', proto: n.proto, host: n.host, port: n.port, link: scFinalLink(n) }));
   if (!nodes.length) { toast('先勾选要分发的节点'); return; }
   apiPost('/api/v1/subconvert/records', {
     token: scState.generated.token, to, source: scState.source, expires_at: (scState.expires || '').trim(), nodes,
@@ -7325,7 +7353,7 @@ function scClearRecords() {
 function scNodeQr(index) {
   const n = scState.nodes[index];
   if (!n || !n.link) return;
-  const link = scFinalLink(n, scState.prefix);
+  const link = scFinalLink(n);
   apiPost('/api/v1/subconvert/qr', { url: link })
     .then((r) => {
       if (!r || !r.qr) { toast('二维码生成失败'); return; }
@@ -7355,6 +7383,22 @@ function scNodeQr(index) {
     })
     .catch(() => toast('二维码生成失败'));
 }
+// 分发记录时间：本地友好格式 YYYY-MM-DD HH:MM（1.4.88，样图口径；
+// 以前直接贴后端存的 RFC3339 原文，如 2026-12-07T20:13:53-05:00）。
+function scFmtDateTime(s) {
+  const d = new Date(s);
+  if (!s || isNaN(d)) return String(s || '—');
+  const p2 = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+}
+// 到期药丸颜色（1.4.88，样图口径）：到期日在 20 天内（含）变黄，其余蓝。
+// 样图源码是 exp <= '2026-12-27'（以写死的 2026-12-07 起算 20 天），
+// 这里按当前日期动态算 20 天；没填不显示药丸（由调用方判断）。
+function scExpireSoon(exp) {
+  const d = new Date(exp);
+  if (isNaN(d)) return false;
+  return (d.getTime() - Date.now()) <= 20 * 86400000;
+}
 function scRecordDetail(id) {
   const rec = (scState.records || []).find((x) => x.id === id);
   if (!rec) return;
@@ -7364,7 +7408,7 @@ function scRecordDetail(id) {
     '<div class="kv"><div>收件人</div><div>' + esc(rec.to || '') + '</div></div>' +
     '<div class="kv"><div>机场</div><div>' + esc(rec.source || '') + '</div></div>' +
     '<div class="kv"><div>到期时间</div><div>' + esc(rec.expires_at || '未填') + '</div></div>' +
-    '<div class="kv"><div>分发时间</div><div>' + esc(rec.created_at || '') + '</div></div>' +
+    '<div class="kv"><div>分发时间</div><div>' + esc(scFmtDateTime(rec.created_at)) + '</div></div>' +
     '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>节点</th><th>协议</th><th>服务器</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' +
     '<button type="button" class="btn" data-sc-copy-link>复制订阅链接</button>' +
@@ -7378,7 +7422,10 @@ function scRecordDetail(id) {
 function scNodeRow(n, i) {
   const checked = scState.selected.has(i) ? ' checked' : '';
   const disabled = n.link ? '' : ' disabled';
-  const status = scState.checkResults[i] === true ? '<span class="badge ok">通</span>' : (scState.checkResults[i] === false ? '<span class="badge bad">不通</span>' : '<span class="muted">未测</span>');
+  // 检测中：正在测的已勾选行显示“检测中”（1.4.88；以前只有通／不通／未测，
+  // checking 只在代码里记、页面上从来没画出来，点完只看到行直接翻成通）。
+  const checkingRow = scState.checking && scState.selected.has(i) && n.parsed && n.host && n.port;
+  const status = scState.checkResults[i] === true ? '<span class="badge ok">通</span>' : (scState.checkResults[i] === false ? '<span class="badge bad">不通</span>' : (checkingRow ? '<span class="badge blue">检测中</span>' : '<span class="muted">未测</span>'));
   const badges = [];
   if (n.duplicate) badges.push('<span class="badge warn">重复</span>');
   if (n.fail) badges.push('<span class="badge bad">' + esc(n.fail) + '</span>');
@@ -7411,7 +7458,7 @@ function scRenderNodeList() {
   }));
   $$('#sc-nodes-wrap [data-sc-copy]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.getAttribute('data-sc-copy'));
-    if (scState.nodes[i]) scCopyText(scFinalLink(scState.nodes[i], scState.prefix), '链接已复制');
+    if (scState.nodes[i]) scCopyText(scFinalLink(scState.nodes[i]), '链接已复制');
   }));
   $$('#sc-nodes-wrap [data-sc-qr]').forEach((b) => b.addEventListener('click', () => scNodeQr(Number(b.getAttribute('data-sc-qr')))));
   wirePager(wrap, 'scnodes', s.nodePage, pg.totalPages, (p) => { s.nodePage = p; scRenderNodeList(); });
@@ -7463,7 +7510,7 @@ function renderSubConvert() {
   if (s.nodes.length) {
     h += '<div class="form-row" style="display:flex;gap:8px;align-items:center">' +
       '<input type="text" class="input" placeholder="搜索节点" value="' + esc(s.nodeSearch || '') + '" data-sc-search style="flex:1">' +
-      '<button type="button" class="btn" data-sc-check-all>批量检测连通性</button></div>';
+      '<button type="button" class="btn" data-sc-check-all' + (s.checking ? ' disabled' : '') + '>' + (s.checking ? '检测中 ' + (s.checkDone || 0) + '/' + (s.checkTotal || 0) : '批量检测连通性') + '</button></div>';
     h += '<div id="sc-nodes-wrap"></div>';
   } else {
     h += '<div class="muted">还没有节点。先从上面导入一个订阅，或粘贴节点链接。</div>';
@@ -7471,7 +7518,6 @@ function renderSubConvert() {
   h += '</div></div><div>';
   // 3 导出分发
   h += '<div class="card"><div class="card-title">3 · 导出分发 <button type="button" class="info-btn" data-info="h199" aria-label="查看说明">!</button></div>';
-  h += '<div class="form-row"><label>名字前缀</label><input type="text" class="input" placeholder="例如：机场名-" value="' + esc(s.prefix || '') + '" data-sc-prefix></div>';
   h += '<div class="form-row"><label>分发给谁</label><input type="text" class="input" placeholder="对方的名字或备注" value="' + esc(s.to || '') + '" data-sc-to></div>';
   h += '<div class="form-row"><label>到期时间</label><input type="text" class="input" placeholder="2027-01-15" value="' + esc(s.expires || '') + '" data-sc-expires></div>';
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
@@ -7493,10 +7539,21 @@ function renderSubConvert() {
   if (!s.records.length) {
     h += '<div class="muted">还没有分发记录。</div>';
   } else {
-    h += '<div class="list">' + s.records.map((r) => '<div class="list-row"><div style="flex:1;min-width:0"><div><strong>' + esc(r.to || '') + '</strong>' + (r.expires_at ? '（' + esc(r.expires_at) + '）' : '') + ' <button type="button" class="icon-btn" data-sc-copy-rec="' + esc(r.id || '') + '" title="复制订阅链接">⧉</button></div>' +
-      '<div class="muted">' + esc(r.source || '') + ' · ' + ((r.nodes || []).length) + ' 个节点 · ' + esc(r.created_at || '') + '</div></div>' +
-      '<button type="button" class="btn" data-sc-detail="' + esc(r.id || '') + '">查看节点</button>' +
-      '<button type="button" class="btn danger" data-sc-del="' + esc(r.id || '') + '">删除</button></div>').join('') + '</div>';
+    // 三行式卡片（1.4.88，样图口径）：第一行名字＋复制图标＋到期药丸＋
+    // 右侧红色文字“删除”；第二行“机场 · N 个节点”＋蓝色“查看节点”；
+    // 第三行“分发于 YYYY-MM-DD HH:MM”。以前是左右两栏加两个按钮，
+    // 1920 宽屏下也一样挤（标题拆三行、复制图标独占一行、时间是 ISO 原文）。
+    h += '<div class="list">' + s.records.map((r) => {
+      const exp = String(r.expires_at || '').trim();
+      // 到期药丸（样图源码口径）：没填到期也显示蓝色药丸“到期 —”
+      // （样图源码写死渲染，1.4.88 按样图为准）。
+      const pill = ' <span class="badge ' + (scExpireSoon(exp) ? 'yellow' : 'blue') + '">到期 ' + esc(exp || '—') + '</span>';
+      return '<div class="rec"><div class="rec-top"><strong>' + esc(r.to || '') + '</strong>' +
+        ' <button type="button" class="icon-btn" data-sc-copy-rec="' + esc(r.id || '') + '" title="复制订阅链接">⧉</button>' + pill +
+        '<button type="button" class="rec-del" data-sc-del="' + esc(r.id || '') + '">删除</button></div>' +
+        '<div class="rec-meta">' + esc(r.source || '') + ' · ' + ((r.nodes || []).length) + ' 个节点 ' +
+        '<button type="button" class="rec-view" data-sc-detail="' + esc(r.id || '') + '">查看节点</button><br>分发于 ' + esc(scFmtDateTime(r.created_at)) + '</div></div>';
+    }).join('') + '</div>';
   }
   h += '</div></div></div>';
   h += '<div class="hint" style="margin-top:12px">订阅转换是独立工具页：不写节点库、不动现有订阅、不新增后台任务；拉取只在点击时进行，带超时与大小上限。</div>';
@@ -7513,9 +7570,9 @@ function renderSubConvert() {
   const fetchBtn = body.querySelector('[data-sc-fetch]');
   if (fetchBtn) fetchBtn.addEventListener('click', scFetchUrl);
   const parsePasteBtn = body.querySelector('[data-sc-parse-paste]');
-  if (parsePasteBtn) parsePasteBtn.addEventListener('click', () => scImportFromText(scState.pasteText, '粘贴的订阅', ''));
+  if (parsePasteBtn) parsePasteBtn.addEventListener('click', () => scImportFromText(scState.pasteText, '粘贴的订阅'));
   const parseLinksBtn = body.querySelector('[data-sc-parse-links]');
-  if (parseLinksBtn) parseLinksBtn.addEventListener('click', () => scApplyParseResult(scParseLinkList(scState.linkText), '粘贴的链接', ''));
+  if (parseLinksBtn) parseLinksBtn.addEventListener('click', () => scApplyParseResult(scParseLinkList(scState.linkText), '粘贴的链接'));
   const fileInput = body.querySelector('[data-sc-file]');
   if (fileInput) fileInput.addEventListener('change', () => { if (fileInput.files && fileInput.files[0]) scReadFile(fileInput.files[0]); });
   const dropZone = body.querySelector('[data-sc-drop]');
@@ -7530,8 +7587,6 @@ function renderSubConvert() {
   }
   const checkAllBtn = body.querySelector('[data-sc-check-all]');
   if (checkAllBtn) checkAllBtn.addEventListener('click', scCheckSelected);
-  const prefixInput = body.querySelector('[data-sc-prefix]');
-  if (prefixInput) prefixInput.addEventListener('input', () => { scState.prefix = prefixInput.value; });
   const toInput = body.querySelector('[data-sc-to]');
   if (toInput) toInput.addEventListener('input', () => { scState.to = toInput.value; });
   const expiresInput = body.querySelector('[data-sc-expires]');

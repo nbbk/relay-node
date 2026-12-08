@@ -78,7 +78,10 @@ if args[:1] == ["-F"]:
     sys.exit(0)
 if args[:1] == ["-A"]:
     chain = args[1]
-    proto = args[args.index("-p") + 1]
+    # 末尾兜底 RETURN 没有 -p（如 -A RELAY-PANEL-IN -j RETURN，v1.4.88
+    # 路由规则顺序测试要断言它在路由规则之后）：以前这里直接
+    # args.index("-p") 抛错、规则记不下来，调用方静默吞掉、没人发现。
+    proto = args[args.index("-p") + 1] if "-p" in args else ""
     match = "dport" if "--dport" in args else ("sport" if "--sport" in args else "")
     port = args[args.index("--" + match) + 1] if match else "0"
     quota = "0"
