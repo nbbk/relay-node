@@ -364,8 +364,8 @@ func TestGatewayCheckSub404DirectOK1351(t *testing.T) {
 	defer originSrv.Close()
 
 	items := s.runGatewayChecks(gwSrv.URL, originSrv.URL, checkClient1350())
-	if len(items) != 3 {
-		t.Fatalf("应返回 3 条检测，实际 %d 条", len(items))
+	if len(items) != 4 {
+		t.Fatalf("应返回 4 条检测，实际 %d 条", len(items))
 	}
 	sub := items[2]
 	if sub.OK || !strings.Contains(sub.Reason, "网关没配这条订阅路径") || !strings.Contains(sub.Reason, "直连是通的") {

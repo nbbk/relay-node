@@ -330,6 +330,9 @@ type gatewayCheckItem struct {
 	Ms     int64  `json:"ms"`
 	Reason string `json:"reason"`
 	Nodes  int    `json:"nodes,omitempty"`
+	// Skipped 只给 /sc/ 那一项：没有分发记录时跳过（OK=true，不算不通），
+	// 前端显示“跳过”而不是“通”。
+	Skipped bool `json:"skipped,omitempty"`
 	// Subs 只给订阅那一项：三类订阅各一行（通用/每人/合并），每行有自己的
 	// 状态与中转/直连/其它计数；没有令牌的那类 Skipped=true，不算不通。
 	Subs []gatewayCheckSub `json:"subs,omitempty"`
@@ -399,7 +402,65 @@ func (s *Server) runGatewayChecks(base, originBase string, client *http.Client) 
 		s.checkGatewayPublicInfo(base, client),
 		s.checkGatewayClientConfig(base, client),
 		s.checkGatewaySubscription(base, originBase, client),
+		s.checkGatewaySubConvert(base, client),
 	}
+}
+
+// checkGatewaySubConvert 测 /sc/ 路：取第一条未到期的分发记录（有 blob
+// 的那条），经网关拉一次。无分发记录时跳过（OK=true、Skipped=true，
+// 不算失败）；410 说明路由通、记录恰好过期，也算通；200 时还验
+// Content-Type 是不是 text/yaml（面板没升到 1.4.93 时还是 base64）。
+func (s *Server) checkGatewaySubConvert(base string, client *http.Client) gatewayCheckItem {
+	it := gatewayCheckItem{Name: "subconvert"}
+	token := ""
+	s.subConvert.mu.Lock()
+	for _, rec := range s.subConvert.data.Records {
+		if rec.Token == "" {
+			continue
+		}
+		if _, hasBlob := s.subConvert.data.Blobs[rec.Token]; !hasBlob {
+			continue
+		}
+		if rec.ExpiresAt != "" {
+			if d, err := time.Parse("2006-01-02", rec.ExpiresAt); err == nil && time.Now().Format("2006-01-02") > d.Format("2006-01-02") {
+				continue
+			}
+		}
+		token = rec.Token
+		break
+	}
+	s.subConvert.mu.Unlock()
+	if token == "" {
+		it.OK = true
+		it.Skipped = true
+		it.Reason = "无分发记录，跳过"
+		return it
+	}
+	start := time.Now()
+	resp, err := client.Get(base + "/sc/" + token)
+	it.Ms = time.Since(start).Milliseconds()
+	if err != nil {
+		it.Reason = "请求失败：" + err.Error()
+		return it
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	it.Status = resp.StatusCode
+	switch {
+	case resp.StatusCode == 200:
+		if ct := resp.Header.Get("Content-Type"); !strings.Contains(ct, "text/yaml") {
+			it.Reason = "返回的不是 Clash YAML（面板还没升到 1.4.93）"
+			return it
+		}
+		it.OK = true
+		it.Reason = "通"
+	case resp.StatusCode == 410:
+		it.OK = true
+		it.Reason = "路由通，记录已过期"
+	default:
+		it.Reason = fmt.Sprintf("状态码 %d", resp.StatusCode)
+	}
+	return it
 }
 
 func (s *Server) checkGatewayPublicInfo(base string, client *http.Client) gatewayCheckItem {

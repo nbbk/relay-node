@@ -12,6 +12,10 @@ package main
 // 再按行解析）；Worker /sc/ 只透传字节，不用改；网关自检只测 /sub/ 与 /m/
 // 两类，不含 /sc/；前端“复制链接/下载 .txt”走 scExportLinks 明文，不动。
 // 教程同步：TUTORIAL.md 与面板内教程订阅转换一节各补 base64 一句。
+//
+// 1.4.93 已改：/sc/ 改成返回 Clash YAML（分组面板的、规则市面通用），
+// 见 panel_1493_test.go；本文件只保留 1.4.89 的版本断言与改后的
+// 服务端行为断言（404/500 仍在，base64 部分已按新行为重写）。
 
 import (
 	"encoding/base64"
@@ -49,18 +53,18 @@ func TestVersion1489(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.92" {
-		t.Fatalf("VERSION 文件应为 1.4.92，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.93" {
+		t.Fatalf("VERSION 文件应为 1.4.93，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.92** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.92")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.93** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.93")
 	}
-	if !strings.Contains(string(tut), "生成的订阅链接内容是 base64 编码") {
-		t.Fatal("TUTORIAL.md 订阅转换一节应提到生成的订阅链接是 base64 编码")
+	if !strings.Contains(string(tut), "Clash YAML") {
+		t.Fatal("TUTORIAL.md 订阅转换一节应提到 Clash YAML（1.4.93 起 /sc/ 返回 Clash YAML）")
 	}
 }
 
@@ -73,10 +77,11 @@ func scServeFull1489(t *testing.T, mux *http.ServeMux, token string) (int, strin
 	return rec.Code, rec.Header().Get("Content-Type"), rec.Body.String()
 }
 
-// TestSubConvertServeBase64_1489 生成→公开拉取：返回体是 base64，解开
-// 就是拼好的链接（换行分隔）；正文里没有明文链接；Content-Type 仍是
-// text/plain；不存在的 token 404；存储内容非法（解不开 base64）500。
-func TestSubConvertServeBase64_1489(t *testing.T) {
+// TestSubConvertServeClashYAML1489 生成→公开拉取（1.4.93 改后）：
+// 返回体是 Clash YAML（带分组与通用规则），不是 base64；正文里没有
+// 明文链接；Content-Type 是 text/yaml；不存在的 token 404；存储内容
+// 非法（解不开 base64）500。
+func TestSubConvertServeClashYAML1489(t *testing.T) {
 	s := newTestServer1349(t, t.TempDir())
 	links := []string{
 		"vless://550e8400-e29b-41d4-a716-446655440000@203.0.113.10:443?encryption=none#Test-1",
@@ -96,18 +101,26 @@ func TestSubConvertServeBase64_1489(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("公开拉取应回 200，实际 %d：%s", code, respBody)
 	}
-	if !strings.HasPrefix(ctype, "text/plain") {
-		t.Fatalf("公开拉取 Content-Type 应是 text/plain，实际 %q", ctype)
+	if !strings.HasPrefix(ctype, "text/yaml") {
+		t.Fatalf("公开拉取 Content-Type 应是 text/yaml，实际 %q", ctype)
 	}
-	if strings.Contains(respBody, "://") {
-		t.Fatalf("公开拉取的正文应是 base64、不含明文链接，实际 %q", respBody)
+	for _, want := range []string{
+		"proxy-groups:", "name: \"自动选择\"", "name: \"GLOBAL\"",
+		"name: \"手动选择\"", "  - GEOIP,CN,DIRECT",
+		"  - GEOSITE,CN,DIRECT", "  - MATCH,手动选择",
+		"Test-1", "Test-2",
+	} {
+		if !strings.Contains(respBody, want) {
+			t.Fatalf("公开拉取的正文应含 %q，实际：\n%s", want, respBody)
+		}
 	}
-	raw, err := base64.StdEncoding.DecodeString(respBody)
-	if err != nil {
-		t.Fatalf("公开拉取的正文应是合法 base64：%v", err)
+	for _, proto := range []string{"vless://", "trojan://", "vmess://"} {
+		if strings.Contains(respBody, proto) {
+			t.Fatalf("公开拉取的正文不应含明文 %s 链接，实际：\n%s", proto, respBody)
+		}
 	}
-	if string(raw) != strings.Join(links, "\n") {
-		t.Fatalf("公开拉取的正文解开后应是两条链接换行拼接，实际 %q", string(raw))
+	if _, err := base64.StdEncoding.DecodeString(respBody); err == nil {
+		t.Fatalf("公开拉取的正文不应是 base64（1.4.93 起返回 Clash YAML）")
 	}
 	if code, _, _ := scServeFull1489(t, mux, "no-such-token"); code != http.StatusNotFound {
 		t.Fatalf("公开拉取不存在的 token 应回 404，实际 %d", code)

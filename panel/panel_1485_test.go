@@ -19,7 +19,6 @@ package main
 //     与教程文案扫过一遍，用户可见文案里不再写死具体节点名／IP／域名。
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -372,23 +371,27 @@ func TestSubConvertGenerateRecords1485(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("列分发记录应有 1 条，实际 %v", m["records"])
 	}
-	// 公开拉取（v1.4.89：返回体是 base64，解开才是拼好的两条链接；明文
-	// 链接列表 FlClash 不认，base64 才是通用订阅格式）。
+	// 公开拉取（v1.4.93：返回体是 Clash YAML，带分组与通用规则；明文
+	// 链接列表与 base64 FlClash 都不认——前者无分组、后者 FlClash 只当
+	// 链接列表解析，同样无分组）。
 	mux := scMux1485(s)
 	code, body2 := scServe1485(t, mux, token)
 	if code != 200 {
 		t.Fatalf("公开拉取应回 200，实际 %d：%s", code, body2)
 	}
-	if strings.Contains(body2, "://") {
-		t.Fatalf("公开拉取的正文应是 base64、不含明文链接，实际 %q", body2)
+	for _, want := range []string{
+		"proxy-groups:", "name: \"自动选择\"", "name: \"GLOBAL\"",
+		"name: \"手动选择\"", "  - GEOIP,CN,DIRECT",
+		"  - GEOSITE,CN,DIRECT", "  - MATCH,手动选择",
+		"Test-1", "Test-2",
+	} {
+		if !strings.Contains(body2, want) {
+			t.Fatalf("公开拉取的正文应含 %q，实际：\n%s", want, body2)
+		}
 	}
-	raw2, err := base64.StdEncoding.DecodeString(body2)
-	if err != nil {
-		t.Fatalf("公开拉取的正文应是合法 base64：%v", err)
-	}
-	for _, l := range links {
-		if !strings.Contains(string(raw2), l) {
-			t.Fatalf("公开拉取的正文解开后应含 %q，实际 %q", l, string(raw2))
+	for _, proto := range []string{"vless://", "trojan://", "vmess://"} {
+		if strings.Contains(body2, proto) {
+			t.Fatalf("公开拉取的正文不应含明文 %s 链接，实际：\n%s", proto, body2)
 		}
 	}
 	if code, _ := scServe1485(t, mux, "no-such-token"); code != 404 {
@@ -495,8 +498,8 @@ func TestSubConvertBackup1485(t *testing.T) {
 	}
 	if code, body2 := scServe1485(t, scMux1485(dst), token); code != 200 {
 		t.Fatalf("恢复后公开拉取应回 200，实际 %d：%s", code, body2)
-	} else if raw2, err := base64.StdEncoding.DecodeString(body2); err != nil || !strings.Contains(string(raw2), links[0]) {
-		// v1.4.89：公开拉取返回 base64，解开后才含链接。
-		t.Fatalf("恢复后公开拉取解开后应含链接，实际 %d：%s（解码错：%v）", code, body2, err)
+	} else if !strings.Contains(body2, "Test-1") || !strings.Contains(body2, "proxy-groups:") {
+		// v1.4.93：公开拉取返回 Clash YAML，正文含节点名与分组。
+		t.Fatalf("恢复后公开拉取的 Clash YAML 应含节点名与分组，实际 %d：%s", code, body2)
 	}
 }

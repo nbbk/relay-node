@@ -33,6 +33,81 @@ DRY_RUN="${DRY_RUN:-0}"
 REMOVE=0
 [ "${1:-}" = "--remove" ] && REMOVE=1
 
+# start_panel_with_retry BEGIN（1.4.93：更新最后一步容错/重试。
+# panel_1493_test.go 用 BEGIN/END 标记把这段抽出来单测，别改标记。）
+# 1.4.92 两台升级事故的教训：更新走完下载＋编译＋安装，死在最后一步，
+# 旧服务已停、新服务没拉起来，留“旧已停、新没起”的空档。
+# 最多试 3 次：每次先停旧服务名、再 enable + restart 新服务；restart
+# 成功后都验 systemctl is-active 与本地健康接口（/api/v1/public-info
+# 200 才算真起来——is-active 还不够，Restart=always 的服务 crash-loop
+# 时 is-active 也是 active）。3 次都失败：有旧二进制备份（$BIN.bak，
+# 第 3 步编译前备的）就回滚旧版再起一次；回滚起来了也算更新失败
+# （return 1），但面板还在跑、不是空档；回滚也失败才彻底 return 1，
+# 并把原因写进 $PANEL_HOME/last-update-error.log。
+# 只为测试覆盖：_START_SYSTEMCTL/_START_CURL/_START_SLEEP 可覆盖命令。
+panel_health_ok() {
+  local curlbin="${_START_CURL:-curl}"
+  # 面板可能是 HTTPS（11111 只走 TLS 时）也可能是 HTTP：先试 https（-k，
+  # 自签证书），再试 http；哪个通都算起来了。
+  "$curlbin" -kfsS --max-time 5 "https://127.0.0.1:${PANEL_PORT_NOW}/api/v1/public-info" >/dev/null 2>&1 ||
+  "$curlbin" -fsS --max-time 5 "http://127.0.0.1:${PANEL_PORT_NOW}/api/v1/public-info" >/dev/null 2>&1
+}
+start_panel_with_retry() {
+  local attempt=0 ok=0
+  local sysctl="${_START_SYSTEMCTL:-systemctl}"
+  local sleepbin="${_START_SLEEP:-sleep}"
+  while [ "$attempt" -lt 3 ]; do
+    attempt=$((attempt + 1))
+    "$sysctl" stop relay-panel 2>/dev/null || true
+    "$sysctl" enable zhexuexi-panel 2>/dev/null || true
+    if "$sysctl" restart zhexuexi-panel 2>/dev/null; then
+      "$sleepbin" 2
+      if "$sysctl" is-active --quiet zhexuexi-panel; then
+        if panel_health_ok; then
+          ok=1
+          break
+        fi
+        echo "第 $attempt 次：服务已起，但本地健康检查没通过（/api/v1/public-info 不通），重试。"
+      else
+        echo "第 $attempt 次：服务起不来（is-active 失败），重试。"
+      fi
+    else
+      echo "第 $attempt 次：restart 失败，重试。"
+    fi
+    [ "$attempt" -lt 3 ] && "$sleepbin" 3
+  done
+  if [ "$ok" = "1" ]; then
+    echo "面板服务已启动（开机自启）"
+    # 新服务已起来，旧二进制可以删了（旧服务已禁、旧 unit 已删，不会再被拉起来）
+    rm -f /usr/local/bin/relay-panel 2>/dev/null || true
+    return 0
+  fi
+  # 3 次都失败：回滚旧二进制（有备份才行）。
+  if [ -x "$BIN.bak" ]; then
+    echo "新版 3 次都没起来，回滚旧版..."
+    cp -f "$BIN.bak" "$BIN" 2>/dev/null || true
+    chmod +x "$BIN" 2>/dev/null || true
+    "$sysctl" restart zhexuexi-panel 2>/dev/null || true
+    "$sleepbin" 2
+    if "$sysctl" is-active --quiet zhexuexi-panel && panel_health_ok; then
+      echo "已回滚到旧版并启动（更新失败，面板仍在跑旧版）。"
+      echo "新版启动失败，已回滚旧版：$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date)" > "$PANEL_HOME/last-update-error.log" 2>/dev/null || true
+      return 1
+    fi
+    # 回滚也失败：二进制已拷回旧版，但服务没起来——别写“未回滚”，
+    # 那会让人以为旧二进制还在，误导排障。
+    echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"
+    echo "（中转转发不受影响，realm 还在跑。）"
+    echo "新版启动失败（3 次重试均失败），回滚旧版也失败：$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date)" > "$PANEL_HOME/last-update-error.log" 2>/dev/null || true
+    return 1
+  fi
+  echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"
+  echo "（中转转发不受影响，realm 还在跑。）"
+  echo "新版启动失败（3 次重试均失败），未回滚：$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date)" > "$PANEL_HOME/last-update-error.log" 2>/dev/null || true
+  return 1
+}
+# start_panel_with_retry END
+
 ask() { # $1=提示 $2=变量名 $3=默认值；已通过环境变量预设的值不再询问
   local prompt="$1" varname="$2" default="${3:-}"
   if [ -n "${!varname:-}" ]; then return 0; fi
@@ -268,6 +343,8 @@ fi
 if [ "$DRY_RUN" = "1" ]; then
   echo "[dry-run] 跳过编译（go build）"
 else
+  # 1.4.93：先备份旧二进制（第 9 步新版起不来时回滚用；1.4.92 事故教训）。
+  if [ -x "$BIN" ]; then cp -f "$BIN" "$BIN.bak" 2>/dev/null || true; fi
   echo "编译面板（静态单二进制）..."
   (cd "$SRC_DIR/repo/panel" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$BIN" .) || { echo "编译失败：看上面的 Go 报错。"; exit 1; }
   chmod +x "$BIN"
@@ -552,28 +629,32 @@ if [ "$HAS_SYSTEMD" = "1" ]; then
     # 1.4.92 改名：先停旧服务（正在跑的旧面板进程随之退出；安装脚本跑在
     # systemd-run --scope 里，不受牵连），再起新服务。升级重装时也必须
     # restart（enable --now 对已在跑的服务不会重启，旧进程会一直跑着）
-    systemctl stop relay-panel 2>/dev/null || true
-    systemctl enable zhexuexi-panel 2>/dev/null || true
-    systemctl restart zhexuexi-panel 2>/dev/null || { echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"; echo "（中转转发不受影响，realm 还在跑。）"; exit 1; }
-    sleep 2
-    if systemctl is-active --quiet zhexuexi-panel; then
-      echo "面板服务已启动（开机自启）"
-      # 新服务已起来，旧二进制可以删了（旧服务已禁、旧 unit 已删，不会再被拉起来）
-      rm -f /usr/local/bin/relay-panel 2>/dev/null || true
-    else
-      echo "面板服务启动失败，看日志：journalctl -u zhexuexi-panel -n 50"
-      echo "（中转转发不受影响，realm 还在跑。）"
-      exit 1
-    fi
+    # 1.4.93：最后一步容错/重试见 start_panel_with_retry（文件头定义）——
+    # enable/start 失败重试 3 次，每次验 is-active 与本地健康接口；
+    # 3 次都失败且有旧二进制备份时回滚旧版再起；仍失败才退出 1。
+    start_panel_with_retry || exit 1
   fi
 else
   echo "本机没有 systemd，面板需要手动启动："
   echo "  nohup $BIN >/var/log/zhexuexi-panel.log 2>&1 &"
   echo "注意：无 systemd 的机器重启后需手动再启动面板。"
   if [ "$DRY_RUN" != "1" ]; then
-    PANEL_HOME="$PANEL_HOME" KIT_DIR="$KIT_DIR" nohup "$BIN" >/var/log/zhexuexi-panel.log 2>&1 &
-    sleep 2
-    kill -0 $! 2>/dev/null && echo "面板已在后台运行（PID $!）" || { echo "面板启动失败，看日志：tail -50 /var/log/zhexuexi-panel.log"; exit 1; }
+    # 无 systemd 也重试 3 次（1.4.93 同款容错，轻量版：只验进程还在）。
+    _started=0
+    _pid=""
+    for _try in 1 2 3; do
+      PANEL_HOME="$PANEL_HOME" KIT_DIR="$KIT_DIR" nohup "$BIN" >/var/log/zhexuexi-panel.log 2>&1 &
+      _pid=$!
+      sleep 2
+      if kill -0 $_pid 2>/dev/null; then _started=1; break; fi
+      sleep 2
+    done
+    if [ "$_started" = "1" ]; then
+      echo "面板已在后台运行（PID $_pid）"
+    else
+      echo "面板启动失败（3 次都没起来），看日志：tail -50 /var/log/zhexuexi-panel.log"
+      exit 1
+    fi
   fi
 fi
 

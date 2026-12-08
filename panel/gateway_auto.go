@@ -99,6 +99,8 @@ func gatewayCheckLabel(name string) string {
 		return "远程配置"
 	case "subscription":
 		return "订阅拉取"
+	case "subconvert":
+		return "订阅转换"
 	default:
 		return name
 	}

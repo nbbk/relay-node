@@ -419,8 +419,13 @@ func (s *Server) handleSubConvertQR(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, okResp(map[string]any{"qr": qr}))
 }
 
-// scAbsSubLink 生成订阅链接的绝对地址（按本次请求的协议与 Host 拼）。
-func scAbsSubLink(r *http.Request, token string, n int) string {
+// scAbsSubLink 生成订阅链接的绝对地址：配了订阅对外域名
+// （SubPublicDomain）就走对外域名（/sub/ 的 subURL 同款逻辑，1.4.93；
+// 生成链接与记录里存的链接都走这里）；没配按本次请求的协议与 Host 拼。
+func (s *Server) scAbsSubLink(r *http.Request, token string, n int) string {
+	if d := strings.TrimSpace(s.cfg.SubPublicDomain); d != "" {
+		return fmt.Sprintf("https://%s/sc/%s?n=%d", d, token, n)
+	}
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
@@ -464,7 +469,7 @@ func (s *Server) handleSubConvertGenerate(w http.ResponseWriter, r *http.Request
 	s.subConvert.data.Blobs[token] = scBlob{Content: content, CreatedAt: now}
 	s.subConvert.saveLocked()
 	s.subConvert.mu.Unlock()
-	subLink := scAbsSubLink(r, token, len(req.Links))
+	subLink := s.scAbsSubLink(r, token, len(req.Links))
 	qr, _ := qrDataURI(subLink) // 二维码失败时只返回链接，前端显示提示
 	s.audit("订阅转换", "生成订阅链接", clientIP(r), "成功", fmt.Sprintf("%d 个节点", len(req.Links)))
 	writeJSON(w, 200, okResp(map[string]any{
@@ -538,7 +543,7 @@ func (s *Server) handleSubConvertRecordsCreate(w http.ResponseWriter, r *http.Re
 		Source:    source,
 		ExpiresAt: req.ExpiresAt,
 		Nodes:     req.Nodes,
-		SubLink:   scAbsSubLink(r, req.Token, len(req.Nodes)),
+		SubLink:   s.scAbsSubLink(r, req.Token, len(req.Nodes)),
 		CreatedAt: time.Now().Format(time.RFC3339),
 	}
 	s.subConvert.data.Records = append([]scRecord{rec}, s.subConvert.data.Records...)
@@ -625,15 +630,64 @@ func (s *Server) handleSubConvertRecordsClear(w http.ResponseWriter, r *http.Req
 	writeJSON(w, 200, okResp(nil))
 }
 
+// scLinksToSubLinks 把 /sc/ blob 解出来的链接列表转成 renderClashYAML
+// 要的 subLink：名字从链接本身取（vmess 的 ps、其余协议的 #fragment，
+// 见 parseNodeLink）；没名字的回落 host:port，再没有回落“节点 N”
+// （renderClashYAML 会对重名加 (2) 后缀；NodeName 留空，/sc/ 节点
+// 没有后端节点名，不出每节点 fallback 组）。
+func scLinksToSubLinks(raw string) []subLink {
+	var out []subLink
+	for _, ln := range strings.Split(raw, "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" {
+			continue
+		}
+		name := ""
+		if pl, err := parseNodeLink(ln); err == nil {
+			name = strings.TrimSpace(pl.Name)
+			if name == "" && pl.Host != "" {
+				name = pl.Host
+				if pl.Port > 0 {
+					name += ":" + strconv.Itoa(pl.Port)
+				}
+			}
+		}
+		if name == "" {
+			if u, err := url.Parse(ln); err == nil && u.Host != "" {
+				name = u.Host
+			}
+		}
+		if name == "" {
+			name = fmt.Sprintf("节点 %d", len(out)+1)
+		}
+		out = append(out, subLink{Name: name, Link: ln})
+	}
+	return out
+}
+
+// scExpireUnix 分发记录到期日（YYYY-MM-DD）转 subscription-userinfo 头
+// 的 expire Unix 秒：到期日当天 23:59:59（与 410 判定同一边界——
+// 到期日当天仍可用、次日失效）；没填或写坏的日期回 0（永不过期，
+// 沿用 v1.4.24 的做法：头非空但无到期时补 expire=0）。
+func scExpireUnix(exp string) int64 {
+	d, err := time.Parse("2006-01-02", strings.TrimSpace(exp))
+	if err != nil {
+		return 0
+	}
+	return time.Date(d.Year(), d.Month(), d.Day(), 23, 59, 59, 0, time.Local).Unix()
+}
+
 // handleSubConvertServe 公开拉取生成的订阅（GET /sc/<token>，不要认证：
 // 这就是分发出去给客户端粘贴／扫码的订阅链接；token 不可猜，删记录即失效）。
-// v1.4.89：返回体改成 base64（通用订阅格式）：FlClash 导入明文链接列表是
-// 空的（删记录之前导入的，不是 404），base64 是各客户端都认的格式。
-// blob.Content 本来就是 base64 存的，直接写出，不再解码成明文；
-// 存储内容非法（解不开 base64）仍回 500。Content-Type 保持 text/plain。
+// v1.4.93：返回 Clash YAML（分组复用 renderClashYAML，规则改市面通用）：
+// FlClash 导入 base64 链接列表是空的（只有 proxies、没有 proxy-groups，
+// 核心自动建的 GLOBAL 组是隐藏的，规则模式下被过滤掉，显示 0 节点）。
+// blob.Content 本来就是 base64 存的，拉取时解码成链接列表再转 YAML；
+// 存储内容非法（解不开 base64）仍回 500。Content-Type 改 text/yaml。
 // 1.4.90：到期自动失效——按 token 找分发记录，读它的 ExpiresAt；到期日
 // 当天仍可用，次日失效（按面板本地日期比）；没填到期永不过期；有 blob
 // 但无记录（孤儿）不过期，照常出；过期返回 410“订阅已过期”。
+// 1.4.93：带 subscription-userinfo 头，只带 expire（流量未知，不编流量数）。
 func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	s.subConvert.mu.Lock()
@@ -660,11 +714,14 @@ func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if _, err := base64.StdEncoding.DecodeString(blob.Content); err != nil {
+	raw, err := base64.StdEncoding.DecodeString(blob.Content)
+	if err != nil {
 		http.Error(w, "链接已损坏", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	body := renderClashYAML(scLinksToSubLinks(string(raw)), "standard")
+	w.Header().Set("subscription-userinfo", "expire="+strconv.FormatInt(scExpireUnix(exp), 10))
+	w.Header().Set("Content-Type", "text/yaml; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(blob.Content))
+	_, _ = w.Write([]byte(body))
 }

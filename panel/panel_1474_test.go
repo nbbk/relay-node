@@ -19,15 +19,15 @@ import (
 // TestVersion1474 版本号与 VERSION 文件都是 1.4.74（1.4.75 起断言同步到
 // 1.4.75；CHANGELOG 的 v1.4.74 一节仍由 TestChangelog1474 覆盖）。
 func TestVersion1474(t *testing.T) {
-	if Version != "1.4.92" {
-		t.Fatalf("Version 应为 1.4.92，实际 %q", Version)
+	if Version != "1.4.93" {
+		t.Fatalf("Version 应为 1.4.93，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.92" {
-		t.Fatalf("VERSION 文件应为 1.4.92，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.93" {
+		t.Fatalf("VERSION 文件应为 1.4.93，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -62,8 +62,8 @@ func TestTutorialVersion1474(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.92** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.92")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.93** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.93")
 	}
 }
 
@@ -152,8 +152,8 @@ func auditEntries1474(t *testing.T, s *Server, action string) []AuditEntry {
 	return out
 }
 
-// TestGatewayAutoCheckAllOK1474 三条路全通：自动跑完落盘最近一次结果
-// （Auto=true、全部通过、3 条），不发 Telegram。
+// TestGatewayAutoCheckAllOK1474 四条路全通：自动跑完落盘最近一次结果
+// （Auto=true、全部通过、4 条；1.4.93 加了 /sc/ 探针），不发 Telegram。
 func TestGatewayAutoCheckAllOK1474(t *testing.T) {
 	s, _ := newGatewayCheckServer1351(t)
 	_, host := tlsGateway1474(t, 200)
@@ -162,13 +162,13 @@ func TestGatewayAutoCheckAllOK1474(t *testing.T) {
 	enableTelegram140(s)
 	s.runGatewayAutoCheck()
 	if len(*got) != 0 {
-		t.Fatalf("三条路全通时不应发 Telegram，实际 %v", *got)
+		t.Fatalf("四条路全通时不应发 Telegram，实际 %v", *got)
 	}
 	last := s.gatewayLast.get()
 	if last == nil {
 		t.Fatal("自动跑完应落盘最近一次结果")
 	}
-	if !last.Auto || !last.AllOK || last.Domain != host || len(last.Checks) != 3 {
+	if !last.Auto || !last.AllOK || last.Domain != host || len(last.Checks) != 4 {
 		t.Fatalf("最近一次结果不对：%+v", last)
 	}
 	// 落盘文件真实存在，重启读回一致（newServer 会 load）。

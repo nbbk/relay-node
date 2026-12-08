@@ -1077,7 +1077,18 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		}
 		// v1.3.44：走 runUpdate1344（有 systemd 时 systemd-run --scope
 		// 脱钩，超时 900 秒）；更新完跑一遍 check 存下来。
-		_, _ = s.runUpdate1344()
+		// 1.4.93：更新脚本自己会重试＋健康检查＋回滚；这里只记结果——
+		// 脚本成功重启面板时旧进程已死，这几行跑不到；能跑到这里说明
+		// 脚本在重启前就失败了（或没 systemd），记下来方便排障。
+		if res, err := s.runUpdate1344(); err != nil {
+			out := res.Stdout + res.Stderr
+			if len(out) > 2000 {
+				out = out[len(out)-2000:]
+			}
+			log.Printf("面板更新失败（脚本退出，未重启）：%v，输出尾部：%s", err, out)
+		} else {
+			log.Printf("面板更新脚本已跑完（exit %d）", res.ExitCode)
+		}
 		// 更新完跑一遍 check 存下来
 		if res, err := s.runScript("check.sh", 60*time.Second, nil, "--json"); err == nil {
 			_ = os.WriteFile(filepath.Join(s.env.PanelHome, "last-check.json"), []byte(res.Stdout), 0o600)

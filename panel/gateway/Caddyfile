@@ -1,8 +1,9 @@
 # 订阅网关 Caddyfile
 #
-# 四条路，全部挂在一个域名下：
+# 五条路，全部挂在一个域名下：
 #   /<SUB_PATH>/* 与 /sub/* -> 面板回源（订阅拉取，原样透传）
 #   /m/*                  -> 面板回源（独立合并订阅拉取，1.4.34 起固定走 /m/，不走自定义 subPath）
+#   /sc/*                 -> 面板回源（订阅转换分发订阅拉取，1.4.93 起）
 #   /api/v1/public-info    -> 面板回源（公告）
 #   /client-config.json    -> 本地签名文件（file_server，字节精确）
 #   /healthz               -> 网关自检（容器健康检查用）
@@ -86,6 +87,18 @@
 
 	# 独立合并订阅拉取：固定走 /m/*（1.4.34 起），不走自定义 SUB_PATH，反代到面板同路径。
 	handle /m/* {
+		reverse_proxy {$PANEL_ORIGIN} {
+			header_up Host {http.reverse_proxy.upstream.hostport}
+
+			# 面板是自签证书时，取消下面三行的注释（有中间人风险，仅自签过渡期用）：
+			# transport http {
+			# 	tls_insecure_skip_verify
+			# }
+		}
+	}
+
+	# 订阅转换分发订阅拉取：固定走 /sc/*（1.4.93 起），不走自定义 SUB_PATH，反代到面板同路径。
+	handle /sc/* {
 		reverse_proxy {$PANEL_ORIGIN} {
 			header_up Host {http.reverse_proxy.upstream.hostport}
 

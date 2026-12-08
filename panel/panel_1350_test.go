@@ -360,8 +360,8 @@ func TestGatewayCheckAllOK1350(t *testing.T) {
 	defer srv.Close()
 
 	items := s.runGatewayChecks(srv.URL, "", checkClient1350())
-	if len(items) != 3 {
-		t.Fatalf("应返回 3 条检测，实际 %d 条", len(items))
+	if len(items) != 4 {
+		t.Fatalf("应返回 4 条检测，实际 %d 条", len(items))
 	}
 	for _, it := range items {
 		if !it.OK {
@@ -512,7 +512,7 @@ func TestGatewayCheckHandler1350(t *testing.T) {
 		t.Fatalf("响应不是 JSON：%v", err)
 	}
 	checks, _ := resp["checks"].([]any)
-	if len(checks) != 3 {
-		t.Fatalf("应返回 3 条检测，实际 %v", resp["checks"])
+	if len(checks) != 4 {
+		t.Fatalf("应返回 4 条检测（1.4.93 加了 /sc/ 探针），实际 %v", resp["checks"])
 	}
 }

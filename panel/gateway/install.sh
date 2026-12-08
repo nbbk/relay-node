@@ -122,10 +122,11 @@ say "写 Caddyfile：$CADDYFILE"
 mkdir -p "$(dirname "$CADDYFILE")" "$CONFIG_DIR"
 cat > "$CADDYFILE" <<EOF
 # 订阅网关 Caddyfile（由 scripts/install.sh 生成；容器版见 caddy/Caddyfile，两者同款）
-# 四条路：/<SUB_PATH>/* 与 /sub/* 与 /m/* 反代到面板，/api/v1/public-info 反代到面板，/client-config.json 只读本地签名文件。
+# 五条路：/<SUB_PATH>/* 与 /sub/* 与 /m/* 与 /sc/* 反代到面板，/api/v1/public-info 反代到面板，/client-config.json 只读本地签名文件。
 # 自定义订阅路径与默认 /sub/ 都接：2026-11-23 真机教训，只写 /sub/ 时面板订阅路径是自定义的
 # /x9f2/，订阅经网关全是 404、直连面板却是 200。SUB_PATH 没填时默认 sub，两条就是同一条路。
 # /m/* 是独立合并订阅的固定路径（1.4.34 起），不走自定义 SUB_PATH。
+# /sc/* 是订阅转换分发订阅的固定路径（1.4.93 起），不走自定义 SUB_PATH。
 # 注意：这里不做 gzip，client-config.json 要求字节精确，不压缩最稳妥。
 
 ${GATEWAY_DOMAIN} {
@@ -174,6 +175,17 @@ ${GATEWAY_DOMAIN} {
 	}
 
 	handle /m/* {
+		reverse_proxy ${PANEL_ORIGIN} {
+			header_up Host {http.reverse_proxy.upstream.hostport}
+			# @SELF_SIGNED_BEGIN@
+			# transport http {
+			# 	tls_insecure_skip_verify
+			# }
+			# @SELF_SIGNED_END@
+		}
+	}
+
+	handle /sc/* {
 		reverse_proxy ${PANEL_ORIGIN} {
 			header_up Host {http.reverse_proxy.upstream.hostport}
 			# @SELF_SIGNED_BEGIN@

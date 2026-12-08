@@ -755,7 +755,10 @@ func clashProxyFromLink(l subLink) (string, bool) {
 	q := u.Query()
 	host := u.Hostname()
 	port, _ := strconv.Atoi(u.Port())
-	if host == "" || port <= 0 {
+	// vmess 例外：vmess:// 后面是整段 base64 JSON，URL 里没有 host:port，
+	// 门禁不能拦它（vmess 分支自己从 JSON 里取 add/port；1.4.93 修，
+	// 之前 vmess 节点在 Clash 输出里会被静默丢掉）。
+	if scheme != "vmess" && (host == "" || port <= 0) {
 		return "", false
 	}
 	tlsOn := strings.EqualFold(q.Get("security"), "tls")
@@ -1273,7 +1276,13 @@ func renderClashHeader(domains []string, hasV6 bool) string {
 // 分流规则（v1.4.20 再加每节点一个 fallback 组：同一后端节点的多个入站
 // 为一组，组名就是节点名，健康检查失败自动切同组另一个入站；成员少于
 // 2 个的节点不单独成组）。名字去重（Clash 要求 proxy 名唯一），不支持的协议跳过；mode 是
-// split（分流，MATCH,DIRECT）或 global（全局，MATCH,手动选择）。
+// split（分流，MATCH,DIRECT）、global（全局，MATCH,手动选择）或
+// standard（通用，GEOIP,CN,DIRECT＋GEOSITE,CN,DIRECT＋MATCH,手动选择；
+// 1.4.93 /sc/ 用——/sc/ 是给第三方客户端通用上网的，不用面板自家的
+// TikTok/社交/流媒体白名单，白名单会让不在名单里的境外站直连打不开）。
+// 分组三种 mode 都一样（自动选择／GLOBAL／手动选择／社交／流媒体，
+// 外加中转/直连组与每节点 fallback 组——/sc/ 节点没有 NodeName 与
+// 中转/直连后缀，那两组不出）。
 // GLOBAL 组只在客户端切全局模式时生效，规则模式下只看 rules，不走它。
 // 节点为空时（v1.3.22 修）：订阅里没有任何能进 Clash 的节点（节点为空，
 // 或全部链接都解析失败）时，不出任何策略组——
@@ -1400,7 +1409,15 @@ func renderClashYAML(links []subLink, mode string) string {
 		writeGroup(nodeName, "fallback", members)
 	}
 	// 分流规则：TikTok → 社交 → 流媒体 → 测 IP → MATCH（先命中先走）。
+	// standard（1.4.93 /sc/ 通用规则）：不用上面四组白名单，直接
+	// 国内直连、其余走手动选择——市面通用口径。
 	b.WriteString("rules:\n")
+	if mode == "standard" {
+		b.WriteString("  - GEOIP,CN,DIRECT\n")
+		b.WriteString("  - GEOSITE,CN,DIRECT\n")
+		b.WriteString("  - MATCH,手动选择\n")
+		return b.String()
+	}
 	seenSuffix := map[string]bool{}
 	writeSuffixRules := func(suffixes []string, group string) {
 		for _, d := range suffixes {

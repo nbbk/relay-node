@@ -10061,13 +10061,15 @@ async function loadGatewayCode(type) {
   onIn(m, '#gateway-check', 'click', async () => { await checkGateway(); });
 }
 // 检测项中文名（v1.3.50 手动检测与 v1.4.74 自动检查最近一次结果共用）。
-function gatewayCheckLabel(name) { return { 'public-info': '公告', 'client-config': '远程配置', 'subscription': '订阅拉取' }[name] || name; }
+function gatewayCheckLabel(name) { return { 'public-info': '公告', 'client-config': '远程配置', 'subscription': '订阅拉取', 'subconvert': '订阅转换' }[name] || name; }
 // 检测逐条渲染（手动检测与自动检查最近一次结果共用；订阅那项下分两行：
 // 每类一行，写清类型、状态与数量；没有令牌的那类只报“无此类型订阅”，不算不通）。
+// /sc/ 那项没有分发记录时 Skipped=true，显示“跳过”，不算不通。
 function gatewayCheckRowsHTML(checks) {
   return (checks || []).map((c) => {
     const st = c.ok ? '<b>通</b>' : '<span class="warn">不通</span>';
     const ms = (c.ms != null) ? '（' + c.ms + 'ms）' : '';
+    if (c.skipped) return '<div>' + gatewayCheckLabel(c.name) + '：跳过 —— ' + esc(c.reason || '') + '</div>';
     if (c.name === 'subscription' && c.subs && c.subs.length) {
       const rows = c.subs.map((s) => {
         const name = esc(s.label || s.kind || '');
