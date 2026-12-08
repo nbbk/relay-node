@@ -585,6 +585,10 @@ func (s *Server) handleSubConvertRecordsClear(w http.ResponseWriter, r *http.Req
 
 // handleSubConvertServe 公开拉取生成的订阅（GET /sc/<token>，不要认证：
 // 这就是分发出去给客户端粘贴／扫码的订阅链接；token 不可猜，删记录即失效）。
+// v1.4.89：返回体改成 base64（通用订阅格式）：FlClash 导入明文链接列表是
+// 空的（删记录之前导入的，不是 404），base64 是各客户端都认的格式。
+// blob.Content 本来就是 base64 存的，直接写出，不再解码成明文；
+// 存储内容非法（解不开 base64）仍回 500。Content-Type 保持 text/plain。
 func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	s.subConvert.mu.Lock()
@@ -594,12 +598,11 @@ func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "链接不存在或已被清除", http.StatusNotFound)
 		return
 	}
-	raw, err := base64.StdEncoding.DecodeString(blob.Content)
-	if err != nil {
+	if _, err := base64.StdEncoding.DecodeString(blob.Content); err != nil {
 		http.Error(w, "链接已损坏", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(raw)
+	_, _ = w.Write([]byte(blob.Content))
 }

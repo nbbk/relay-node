@@ -19,6 +19,7 @@ package main
 //     与教程文案扫过一遍，用户可见文案里不再写死具体节点名／IP／域名。
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -371,15 +372,23 @@ func TestSubConvertGenerateRecords1485(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("列分发记录应有 1 条，实际 %v", m["records"])
 	}
-	// 公开拉取：解码后就是拼好的两条链接。
+	// 公开拉取（v1.4.89：返回体是 base64，解开才是拼好的两条链接；明文
+	// 链接列表 FlClash 不认，base64 才是通用订阅格式）。
 	mux := scMux1485(s)
 	code, body2 := scServe1485(t, mux, token)
 	if code != 200 {
 		t.Fatalf("公开拉取应回 200，实际 %d：%s", code, body2)
 	}
+	if strings.Contains(body2, "://") {
+		t.Fatalf("公开拉取的正文应是 base64、不含明文链接，实际 %q", body2)
+	}
+	raw2, err := base64.StdEncoding.DecodeString(body2)
+	if err != nil {
+		t.Fatalf("公开拉取的正文应是合法 base64：%v", err)
+	}
 	for _, l := range links {
-		if !strings.Contains(body2, l) {
-			t.Fatalf("公开拉取的正文应含 %q，实际 %q", l, body2)
+		if !strings.Contains(string(raw2), l) {
+			t.Fatalf("公开拉取的正文解开后应含 %q，实际 %q", l, string(raw2))
 		}
 	}
 	if code, _ := scServe1485(t, mux, "no-such-token"); code != 404 {
@@ -484,7 +493,10 @@ func TestSubConvertBackup1485(t *testing.T) {
 	if nRecs != 1 || !hasBlob {
 		t.Fatalf("恢复后记录与 blob 应读回，实际 %d 条记录、blob 在否 %v", nRecs, hasBlob)
 	}
-	if code, body2 := scServe1485(t, scMux1485(dst), token); code != 200 || !strings.Contains(body2, links[0]) {
-		t.Fatalf("恢复后公开拉取应回 200 且含链接，实际 %d：%s", code, body2)
+	if code, body2 := scServe1485(t, scMux1485(dst), token); code != 200 {
+		t.Fatalf("恢复后公开拉取应回 200，实际 %d：%s", code, body2)
+	} else if raw2, err := base64.StdEncoding.DecodeString(body2); err != nil || !strings.Contains(string(raw2), links[0]) {
+		// v1.4.89：公开拉取返回 base64，解开后才含链接。
+		t.Fatalf("恢复后公开拉取解开后应含链接，实际 %d：%s（解码错：%v）", code, body2, err)
 	}
 }
