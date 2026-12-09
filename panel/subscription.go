@@ -997,7 +997,17 @@ func decodeVmessLink(link string) (map[string]string, error) {
 	b64raw = strings.SplitN(b64raw, "?", 2)[0]
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(b64raw, "="))
 	if err != nil {
-		return nil, fmt.Errorf("vmess 链接解码失败")
+		// 标准 base64（含 + /，可能带 padding）：补齐 padding 后用
+		// StdEncoding 再试一次（1.4.94；旧版只认 RawURL，标准编码
+		// 的 VMess 链接会被静默丢掉，/sc/ YAML 里少节点）。
+		b64 := b64raw
+		if m := len(b64) % 4; m != 0 {
+			b64 += strings.Repeat("=", 4-m)
+		}
+		raw, err = base64.StdEncoding.DecodeString(b64)
+		if err != nil {
+			return nil, fmt.Errorf("vmess 链接解码失败")
+		}
 	}
 	var j map[string]any
 	if err := json.Unmarshal(raw, &j); err != nil {

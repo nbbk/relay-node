@@ -223,7 +223,17 @@ func parseNodeLink(link string) (*ParsedLink, error) {
 		b64 := strings.TrimRight(b64raw, "=")
 		raw, err := base64.RawURLEncoding.DecodeString(b64)
 		if err != nil {
-			return nil, fmt.Errorf("vmess 链接解码失败")
+			// 标准 base64（含 + /，可能带 padding）：补齐 padding 后用
+			// StdEncoding 再试一次（1.4.94；与 decodeVmessLink 同款
+			// 兜底，ss 分支早已有 RawURL→Std 兜底）。
+			std := b64raw
+			if m := len(std) % 4; m != 0 {
+				std += strings.Repeat("=", 4-m)
+			}
+			raw, err = base64.StdEncoding.DecodeString(std)
+			if err != nil {
+				return nil, fmt.Errorf("vmess 链接解码失败")
+			}
 		}
 		var j map[string]any
 		if err := json.Unmarshal(raw, &j); err != nil {

@@ -19,17 +19,17 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// TestVersion1477 版本号与 VERSION 文件都是 1.4.93（1.4.93 起断言同步到 1.4.93）。
+// TestVersion1477 版本号与 VERSION 文件都是 1.4.94（1.4.94 起断言同步到 1.4.94）。
 func TestVersion1477(t *testing.T) {
-	if Version != "1.4.93" {
-		t.Fatalf("Version 应为 1.4.93，实际 %q", Version)
+	if Version != "1.4.94" {
+		t.Fatalf("Version 应为 1.4.94，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.93" {
-		t.Fatalf("VERSION 文件应为 1.4.93，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.94" {
+		t.Fatalf("VERSION 文件应为 1.4.94，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -247,18 +247,18 @@ func TestChangelog1477(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.93（1.4.93 起同步到 1.4.93）。
+// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.94（1.4.94 起同步到 1.4.94）。
 func TestTutorialVersion1477(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.93** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.93")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.94** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.94")
 	}
 }
 
-// TestVersionAssertions1477 旧版写死版本断言已同步到 1.4.93：
+// TestVersionAssertions1477 旧版写死版本断言已同步到 1.4.94：
 // panel/*_test.go 里不应再有旧版号的写死版本比较（Version !=／==），
 // 也不应再有旧版号的教程版本现状句断言。
 // 旧版号字面量拆开写，免得本文件自己含旧版号；报错信息里的旧版号
@@ -266,7 +266,7 @@ func TestTutorialVersion1477(t *testing.T) {
 // 例外：panel_1476_test.go 的 TestChangelog1476 仍在断言 v1.4.76 一节
 // 存在（那是上一版的 CHANGELOG 测试，不是版本断言），不算。
 func TestVersionAssertions1477(t *testing.T) {
-	old := "1.4." + "92"
+	old := "1.4." + "93"
 	ents, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatalf("读 panel 目录失败：%v", err)
@@ -283,10 +283,10 @@ func TestVersionAssertions1477(t *testing.T) {
 		n++
 		for _, ln := range strings.Split(string(b), "\n") {
 			if (strings.Contains(ln, "\""+old+"\"") || strings.Contains(ln, "'"+old+"'")) && (strings.Contains(ln, "!=") || strings.Contains(ln, "==")) {
-				t.Fatalf("%s 里还有旧版号 %s 的写死版本比较，没同步到 1.4.93：%s", e.Name(), old, strings.TrimSpace(ln))
+				t.Fatalf("%s 里还有旧版号 %s 的写死版本比较，没同步到 1.4.94：%s", e.Name(), old, strings.TrimSpace(ln))
 			}
 			if strings.Contains(ln, "面板版本现状以 **"+old+"** 为准") {
-				t.Fatalf("%s 里还有旧版号 %s 的教程版本断言，没同步到 1.4.93：%s", e.Name(), old, strings.TrimSpace(ln))
+				t.Fatalf("%s 里还有旧版号 %s 的教程版本断言，没同步到 1.4.94：%s", e.Name(), old, strings.TrimSpace(ln))
 			}
 		}
 	}

@@ -10,14 +10,14 @@ import (
 
 // TestVersion1467 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1467(t *testing.T) {
-	if Version != "1.4.93" {
+	if Version != "1.4.94" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.93" {
+	if strings.TrimSpace(string(vb)) != "1.4.94" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -50,7 +50,7 @@ func TestTutorialVersion1467(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.93** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.94** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }
@@ -76,7 +76,7 @@ func TestRepoLinksHTML1467(t *testing.T) {
 	block := s[start : start+end]
 	want := []string{
 		`<a href="https://github.com/nbbk/zhexuexi-panel" target="_blank" rel="noopener">zhexuexi-panel（中转 + 面板）</a>`,
-		`<a href="https://github.com/nbbk/zhexuexi-node-backend" target="_blank" rel="noopener">nbbk/zhexuexi-node-backend（后端节点）</a>`,
+		`<a href="https://github.com/nbbk/zhexuexi-node-backend" target="_blank" rel="noopener">zhexuexi-node-backend（后端节点）</a>`,
 		`<a href="https://github.com/nbbk/zhexuexi-client" target="_blank" rel="noopener">zhexuexi-client（客户端）</a>`,
 		`<a href="https://github.com/nbbk/landing-node" target="_blank" rel="noopener">landing-node（落地节点，早期停更）</a>`,
 	}

@@ -23,8 +23,8 @@ import (
 	"time"
 )
 
-// TestVersion1493 CHANGELOG v1.4.93 一节置顶，在 v1.4.92 之上，提到订阅
-// 转换、Clash；VERSION 文件是 1.4.93；TUTORIAL.md 版本现状句是 1.4.93；
+// TestVersion1493 CHANGELOG v1.4.93 一节仍在 v1.4.92 之上，提到订阅
+// 转换、Clash；VERSION 文件是 1.4.94；TUTORIAL.md 版本现状句是 1.4.94；
 // TUTORIAL.md 与面板内教程的订阅转换一节提到 Clash YAML，不再说
 // base64 编码通用订阅格式。
 func TestVersion1493(t *testing.T) {
@@ -49,16 +49,16 @@ func TestVersion1493(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.93" {
-		t.Fatalf("VERSION 文件应为 1.4.93，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.94" {
+		t.Fatalf("VERSION 文件应为 1.4.94，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	tuts := string(tut)
-	if !strings.Contains(tuts, "面板版本现状以 **1.4.93** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.93")
+	if !strings.Contains(tuts, "面板版本现状以 **1.4.94** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.94")
 	}
 	if !strings.Contains(tuts, "Clash YAML") {
 		t.Fatal("TUTORIAL.md 订阅转换一节应提到 Clash YAML")

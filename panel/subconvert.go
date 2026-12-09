@@ -722,6 +722,10 @@ func (s *Server) handleSubConvertServe(w http.ResponseWriter, r *http.Request) {
 	body := renderClashYAML(scLinksToSubLinks(string(raw)), "standard")
 	w.Header().Set("subscription-userinfo", "expire="+strconv.FormatInt(scExpireUnix(exp), 10))
 	w.Header().Set("Content-Type", "text/yaml; charset=utf-8")
+	// 下载文件名（1.4.94）：与 /sub/ 同一个 helper，格式是 Clash YAML；
+	// 第三方客户端按文件名给导入的订阅起名，没这个头只能回落域名。
+	// 410 过期那条路不发 body，在上面就返回了，不经过这里。
+	w.Header().Set("Content-Disposition", s.subContentDisposition("clash"))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(body))
 }

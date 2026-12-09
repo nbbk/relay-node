@@ -20,6 +20,8 @@ import (
 	"net/url"
 	"path"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -50,24 +52,54 @@ func (o UpdateOSSConfig) updateSourceURL() string {
 	return strings.TrimRight(u, "/")
 }
 
-// defaultOSSRegion OSS 默认地域：华南 2（广州），离用户最近。
+// defaultOSSRegion OSS 默认地域：华南 3（广州），离用户最近。
 const defaultOSSRegion = "oss-cn-guangzhou"
 
 // ossRegions 阿里云 OSS 地域表（中国区，控制台“地域”一栏的 ID）。
+// ossRegions 阿里云 OSS 公共云地域表（1.4.94 补全到官方现表 30 个；
+// 分组顺序：大陆、香港、亚太其他、欧洲美洲、中东；中文名按官方写法。
+// 两处变化注意：① oss-cn-wuhan 按官方现表改为 oss-cn-wuhan-lr
+// （华中 1 武汉-本地地域）；② oss-cn-nanjing（华东 5 南京）不在
+// 官方现表里，已移除。金融云／政务云／无地域属性不加（要特殊账号
+// 或特殊桶类型）；悉尼 oss-ap-southeast-2 与孟买 oss-ap-south-1
+// 不在官方现表里，不加。
 func ossRegions() []struct{ ID, Name string } {
 	return []struct{ ID, Name string }{
+		// 中国大陆
 		{"oss-cn-hangzhou", "华东 1（杭州）"},
 		{"oss-cn-shanghai", "华东 2（上海）"},
-		{"oss-cn-nanjing", "华东 5（南京）"},
+		{"oss-cn-qingdao", "华北 1（青岛）"},
 		{"oss-cn-beijing", "华北 2（北京）"},
 		{"oss-cn-zhangjiakou", "华北 3（张家口）"},
 		{"oss-cn-huhehaote", "华北 5（呼和浩特）"},
 		{"oss-cn-wulanchabu", "华北 6（乌兰察布）"},
 		{"oss-cn-shenzhen", "华南 1（深圳）"},
-		{"oss-cn-guangzhou", "华南 2（广州）"},
-		{"oss-cn-heyuan", "华南 3（河源）"},
+		{"oss-cn-heyuan", "华南 2（河源）"},
+		{"oss-cn-guangzhou", "华南 3（广州）"},
 		{"oss-cn-chengdu", "西南 1（成都）"},
-		{"oss-cn-wuhan", "华中 1（武汉）"},
+		{"oss-cn-zhongwei", "西北 2（中卫）"},
+		{"oss-cn-wuhan-lr", "华中 1（武汉-本地地域）"},
+		// 中国香港
+		{"oss-cn-hongkong", "中国香港"},
+		// 亚太其他
+		{"oss-ap-northeast-1", "日本（东京）"},
+		{"oss-ap-northeast-2", "韩国（首尔）"},
+		{"oss-ap-southeast-1", "新加坡"},
+		{"oss-ap-southeast-3", "马来西亚（吉隆坡）"},
+		{"oss-ap-southeast-5", "印度尼西亚（雅加达）"},
+		{"oss-ap-southeast-6", "菲律宾（马尼拉）"},
+		{"oss-ap-southeast-7", "泰国（曼谷）"},
+		{"oss-ap-southeast-8", "马来西亚（柔佛州）"},
+		// 欧洲与美洲
+		{"oss-sa-east-1", "巴西（圣保罗）"},
+		{"oss-eu-central-1", "德国（法兰克福）"},
+		{"oss-eu-west-1", "英国（伦敦）"},
+		{"oss-us-west-1", "美国（硅谷）"},
+		{"oss-us-east-1", "美国（弗吉尼亚）"},
+		{"oss-na-south-1", "墨西哥"},
+		{"oss-eu-west-2", "法国（巴黎）"},
+		// 中东
+		{"oss-me-east-1", "阿联酋（迪拜）"},
 	}
 }
 
@@ -291,62 +323,176 @@ func updateFileContentType(name string) string {
 	}
 }
 
+// ossSyncResult OSS 同步结果：synced 是传了的文件名（version.json 在
+// 首位），pruned 是清理掉的旧版对象名，pruneErr 是清理失败时的错误——
+// 清理失败不判同步失败（文件已传上去、version.json 已指向新版），只
+// 记进同步状态，让管理员看到。
+type ossSyncResult struct {
+	synced   []string
+	pruned   []string
+	pruneErr error
+}
+
 // syncUpdateToOSS 从更新域名拉 version.json，下载安装包后同步到 OSS
 // （调用方须已校验配置配齐）。先探桶再拉文件：桶不存在直白报错（面
 // 板不建桶）；拉不到 version.json、下载地址不对、下载失败都直白报错。
-// version.json 设 Cache-Control: no-cache；全部对象公开读。成功返回
-// 传了的文件名（version.json 在首位）。
-func (s *Server) syncUpdateToOSS(ctx context.Context) ([]string, error) {
+// version.json 设 Cache-Control: no-cache；全部对象公开读。传完再清
+// 理旧的版本化对象（只留最新 2 版，见 pruneOldUpdateObjects）。
+func (s *Server) syncUpdateToOSS(ctx context.Context) (ossSyncResult, error) {
 	o := s.cfg.UpdateOSS
 	if !o.Enabled {
-		return nil, fmt.Errorf("OSS 同步还没开启：先在设置页填好地域、Bucket 与密钥并保存")
+		return ossSyncResult{}, fmt.Errorf("OSS 同步还没开启：先在设置页填好地域、Bucket 与密钥并保存")
 	}
 	if !validOSSRegion(o.Region) {
-		return nil, fmt.Errorf("OSS 地域不对：%q", o.Region)
+		return ossSyncResult{}, fmt.Errorf("OSS 地域不对：%q", o.Region)
 	}
 	if !validOSSBucket(o.Bucket) {
-		return nil, fmt.Errorf("OSS 桶名不对：%q（3–63 字符，小写字母／数字／短横线，首尾须是字母或数字）", o.Bucket)
+		return ossSyncResult{}, fmt.Errorf("OSS 桶名不对：%q（3–63 字符，小写字母／数字／短横线，首尾须是字母或数字）", o.Bucket)
 	}
 	if o.AccessKey == "" || o.SecretKey == "" {
-		return nil, fmt.Errorf("OSS 密钥没填全：AccessKey 与 SecretKey 都要填")
+		return ossSyncResult{}, fmt.Errorf("OSS 密钥没填全：AccessKey 与 SecretKey 都要填")
 	}
 	source := o.updateSourceURL()
 	if _, err := url.ParseRequestURI(source); err != nil || !(strings.HasPrefix(source, "https://") || strings.HasPrefix(source, "http://")) {
-		return nil, fmt.Errorf("更新域名地址不对：%q（须是 http(s) 地址）", source)
+		return ossSyncResult{}, fmt.Errorf("更新域名地址不对：%q（须是 http(s) 地址）", source)
 	}
 	client := newOSSClient(o)
 	if err := client.HeadBucket(ctx); err != nil {
 		if se, ok := err.(*s3Error); ok && (se.Code == "NoSuchBucket" || se.StatusCode == http.StatusNotFound) {
-			return nil, fmt.Errorf("桶 %s 不存在（地域 %s）：请先在阿里云 OSS 控制台创建，面板不建桶", o.Bucket, o.Region)
+			return ossSyncResult{}, fmt.Errorf("桶 %s 不存在（地域 %s）：请先在阿里云 OSS 控制台创建，面板不建桶", o.Bucket, o.Region)
 		}
 		if se, ok := err.(*s3Error); ok && se.StatusCode == http.StatusForbidden {
-			return nil, fmt.Errorf("桶 %s 探不到（HTTP 403）：AccessKey 没有该桶权限，请检查密钥与桶归属", o.Bucket)
+			return ossSyncResult{}, fmt.Errorf("桶 %s 探不到（HTTP 403）：AccessKey 没有该桶权限，请检查密钥与桶归属", o.Bucket)
 		}
-		return nil, fmt.Errorf("探桶失败：%v", err)
+		return ossSyncResult{}, fmt.Errorf("探桶失败：%v", err)
 	}
 	manifest, manifestRaw, err := fetchUpdateManifest(ctx, source)
 	if err != nil {
-		return nil, err
+		return ossSyncResult{}, err
 	}
 	urls := manifest.downloadURLs()
 	if len(urls) == 0 {
-		return nil, fmt.Errorf("version.json（%s）里没有安装包下载地址：先确认自家服务器上发版文件齐了", source)
+		return ossSyncResult{}, fmt.Errorf("version.json（%s）里没有安装包下载地址：先确认自家服务器上发版文件齐了", source)
 	}
 	if err := client.PutObjectWithHeaders(ctx, "version.json", manifestRaw, "application/json", map[string]string{"x-amz-acl": "public-read", "Cache-Control": "no-cache"}); err != nil {
-		return nil, fmt.Errorf("传 version.json 失败：%v", err)
+		return ossSyncResult{}, fmt.Errorf("传 version.json 失败：%v", err)
 	}
 	names := []string{"version.json"}
 	for _, u := range urls {
 		name, data, err := downloadUpdateFile(ctx, source, u)
 		if err != nil {
-			return nil, err
+			return ossSyncResult{}, err
 		}
 		if err := client.PutObjectWithHeaders(ctx, name, data, updateFileContentType(name), map[string]string{"x-amz-acl": "public-read"}); err != nil {
-			return nil, fmt.Errorf("传 %s 失败：%v", name, err)
+			return ossSyncResult{}, fmt.Errorf("传 %s 失败：%v", name, err)
 		}
 		names = append(names, name)
 	}
-	return names, nil
+	res := ossSyncResult{synced: names}
+	// 传完再清理旧版：失败只记状态，不判同步失败（新版文件已在桶里）。
+	res.pruned, res.pruneErr = pruneOldUpdateObjects(ctx, client)
+	return res, nil
+}
+
+// keepUpdateVersions OSS 同步清理后每个版本化对象家族留的版本数
+// （当前版＋上一个版；回滚只用得上上一个，更多是白占存储）。
+const keepUpdateVersions = 2
+
+// versionedUpdateObjectFamilies OSS 桶里带版本号的更新对象家族：
+// 只有 Windows zip（zhexuexi-windows-<版本号>.zip）。APK
+// （app-arm64-v8a-release.apk）与 version.json 不带版本号、每次
+// 覆盖，绝不删；安装包 exe 不在更新通道里（version.json 只有
+// android／windows 两个下载地址，windows 只指 zip），不列入。
+// 以后更新通道真上了带版本号的 exe，再往这里加一行。
+var versionedUpdateObjectFamilies = []struct{ Prefix, Suffix string }{
+	{"zhexuexi-windows-", ".zip"},
+}
+
+// parseUpdateObjectVersion 从对象名里取版本号：只认前缀＋X.Y.Z 三段
+// 数字＋后缀，别的（如 zhexuexi-windows-latest.zip、0.1 两段）一律
+// 不认、不删。
+func parseUpdateObjectVersion(prefix, suffix, key string) ([]int, bool) {
+	if !strings.HasPrefix(key, prefix) || !strings.HasSuffix(key, suffix) {
+		return nil, false
+	}
+	v := key[len(prefix) : len(key)-len(suffix)]
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		return nil, false
+	}
+	nums := make([]int, 0, 3)
+	for _, p := range parts {
+		if p == "" {
+			return nil, false
+		}
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return nil, false
+		}
+		nums = append(nums, n)
+	}
+	return nums, true
+}
+
+// compareVersionNums 按版本号比较（缺段按 0；返回 -1／0／1）。
+func compareVersionNums(a, b []int) int {
+	n := len(a)
+	if len(b) > n {
+		n = len(b)
+	}
+	for i := 0; i < n; i++ {
+		var av, bv int
+		if i < len(a) {
+			av = a[i]
+		}
+		if i < len(b) {
+			bv = b[i]
+		}
+		if av != bv {
+			if av < bv {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+// pruneOldUpdateObjects 清理 OSS 桶里旧的版本化更新对象：每个家族按
+// 版本号排（semver 数值比，不是字典序——0.1.10 比 0.1.9 新），只留
+// 最新 keepUpdateVersions 个版本，其余的走 S3 DeleteObject 删掉，
+// 返回删掉的对象名（按版本号从新到旧）。只删匹配家族且版本号是 X.Y.Z
+// 的对象；version.json 与 APK 不在家族里，不会被删。列桶失败或中途
+// 删失败时返回已删的与错误（调用方不因此判同步失败）。
+func pruneOldUpdateObjects(ctx context.Context, client *s3Client) ([]string, error) {
+	var deleted []string
+	for _, fam := range versionedUpdateObjectFamilies {
+		objs, err := client.ListObjects(ctx, fam.Prefix)
+		if err != nil {
+			return deleted, fmt.Errorf("列桶清理旧版失败：%v", err)
+		}
+		type verObj struct {
+			key string
+			ver []int
+		}
+		var vers []verObj
+		for _, o := range objs {
+			if v, ok := parseUpdateObjectVersion(fam.Prefix, fam.Suffix, o.Key); ok {
+				vers = append(vers, verObj{key: o.Key, ver: v})
+			}
+		}
+		sort.Slice(vers, func(i, j int) bool { return compareVersionNums(vers[i].ver, vers[j].ver) > 0 })
+		if len(vers) <= keepUpdateVersions {
+			continue
+		}
+		for _, vo := range vers[keepUpdateVersions:] {
+			if err := client.DeleteObject(ctx, vo.key); err != nil {
+				return deleted, fmt.Errorf("删旧版 %s 失败：%v", vo.key, err)
+			}
+			deleted = append(deleted, vo.key)
+		}
+	}
+	return deleted, nil
 }
 
 // ---------- 设置接口 ----------
@@ -422,7 +568,7 @@ func (s *Server) handleUpdateOSSSync(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp("OSS 同步还没开启：先在设置页填好地域、Bucket 与密钥并保存"))
 		return
 	}
-	names, err := s.syncUpdateToOSS(r.Context())
+	res, err := s.syncUpdateToOSS(r.Context())
 	if err != nil {
 		s.audit(s.currentUser(r), "同步到 OSS", s.cfg.UpdateOSS.Bucket, "失败", err.Error())
 		writeJSON(w, 400, errResp(err.Error()))
@@ -430,13 +576,21 @@ func (s *Server) handleUpdateOSSSync(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().Format(time.RFC3339)
 	s.cfg.UpdateOSS.LastSync = now
-	s.cfg.UpdateOSS.LastStatus = fmt.Sprintf("成功：同步了 %d 个文件（%s）", len(names), strings.Join(names, "、"))
+	status := fmt.Sprintf("成功：同步了 %d 个文件（%s）", len(res.synced), strings.Join(res.synced, "、"))
+	if len(res.pruned) > 0 {
+		status += fmt.Sprintf("，清理旧版 %d 个（%s）", len(res.pruned), strings.Join(res.pruned, "、"))
+	}
+	if res.pruneErr != nil {
+		status += "；旧版清理失败：" + res.pruneErr.Error()
+	}
+	s.cfg.UpdateOSS.LastStatus = status
 	_ = s.saveConfig()
-	s.audit(s.currentUser(r), "同步到 OSS", s.cfg.UpdateOSS.Bucket, "成功", fmt.Sprintf("%d 个文件：%s", len(names), strings.Join(names, "、")))
+	s.audit(s.currentUser(r), "同步到 OSS", s.cfg.UpdateOSS.Bucket, "成功", status)
 	writeJSON(w, 200, okResp(map[string]any{
 		"update_oss": s.updateOSSStatus(),
-		"synced":     names,
+		"synced":     res.synced,
+		"pruned":     res.pruned,
 		"base_url":   ossBaseURL(s.cfg.UpdateOSS.Bucket, s.cfg.UpdateOSS.Region),
-		"msg":        fmt.Sprintf("已同步 %d 个文件到 OSS 桶 %s", len(names), s.cfg.UpdateOSS.Bucket),
+		"msg":        fmt.Sprintf("已同步 %d 个文件到 OSS 桶 %s", len(res.synced), s.cfg.UpdateOSS.Bucket),
 	}))
 }

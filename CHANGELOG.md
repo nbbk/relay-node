@@ -2,6 +2,18 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.94 更新
+
+- VMess 解码补标准 base64 兜底（用户 2026-12-09 报：/sc/ 的 Clash YAML 只有 68 个节点，订阅本身 82 条链接）：decodeVmessLink（subscription.go）与 parseNodeLink 的 vmess 分支（validate.go）以前只认 RawURLEncoding，标准 base64 编码（含 + /）的 VMess 链接直接解码失败，前者静默跳过节点、后者直接报错；现先试 RawURLEncoding，失败再补齐 padding 用 StdEncoding（ss 分支早已有同款兜底）；/sub/ 的 Clash 输出走同一条 clashProxyFromLink，同样受益；自家客户端订阅解析（Dart 端）不受影响。
+- /sc/ 拉取带 Content-Disposition 文件名（用户 2026-12-09 报：第三方客户端拉 /sc/ 只显示域名、没名字）：与 /sub/ 同一个 helper（订阅文件名称设置，留空回落面板名；Clash YAML 后缀 .yaml）；410 过期那条路不发 body、不发这个头。
+- OSS 地域列表补全到阿里云官方公共云 30 个（用户 2026-12-09 问：香港地域选不了）：地域表与设置页下拉框一起改，分组顺序大陆、香港、亚太其他、欧洲美洲、中东，中文名按官方写法；默认地域不变（广州 oss-cn-guangzhou）。两处变化注意：① 现表里的 oss-cn-wuhan 按官方现表改为 oss-cn-wuhan-lr（华中 1 武汉-本地地域）；② oss-cn-nanjing（华东 5 南京）不在官方现表里，已移除——已配成南京地域的旧配置，改版后下次保存会被判非法，须重选地域。另：旧表把河源写成华南 3、广州写成华南 2，官方是河源华南 2、广州华南 3，本次按官方改过来了；金融云／政务云（要特殊账号）、“无地域属性”（特殊桶类型）不加；悉尼与孟买不在官方现表里，不加。
+- 侧栏底部仓库链接去账户名前缀（用户 2026-12-09 指出：后端节点那行带 nbbk/ 前缀，其它三行没有）：只改显示文字（zhexuexi-node-backend（后端节点）），链接地址不动，四行一致。
+- OSS 同步传完自动清理旧版、只留最新 2 版（用户 2026-12-09 拍板：Windows 包文件名带版本号，旧版一直攒）：传完当前版文件后，按版本号（semver 数值比，0.1.10 比 0.1.9 新）删旧的 zhexuexi-windows-<版本号>.zip，每个版本留最新 2 个；只删匹配该模式的对象，version.json 与 APK（不带版本号、每次覆盖）绝不删；安装包 exe 不在更新通道里（version.json 只有 android／windows 两个下载地址，windows 只指 zip），不列入。清理失败不判同步失败（新版文件已在桶里），只记进同步状态与审计。注意：OSS 桶现在还没建，这项是面向以后启用时的；更新服务器上现有的旧 zip 另有客户端侧清理（0.1.58），不归面板管。
+- 测试：新增 Go panel_1494_test.go（版本／CHANGELOG、两种 VMess 解码路径、标准 base64 VMess 端到端进 Clash YAML、parseNodeLink vmess 分支、/sc/ Content-Disposition 三种情形、OSS 清理三项：对象名只认 X.Y.Z、直接清理留最新 2 版且 0.1.10 比 0.1.9 新、同步端到端清理旧 zip 且 APK／version.json／.sha256 sidecar 不受影响）；panel_1473_test.go 的 OSS 同步成功测试加清理无错断言；其余 panel/*_test.go 写死版本号断言升到 1.4.94；jsdom test-1494.js 新增 H 组（页脚四条链接）与 I 组（清理锚点）。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.16）。升完真机验：/sc/ 拉取应回到 82 个节点；第三方客户端导入 /sc/ 显示订阅名而不是域名；设置页 OSS 地域下拉框里能选到香港；OSS 清理等桶建好启用后看同步状态里的清理记录。
+
+---
+
 ### v1.4.93 更新
 
 - /sc/ 分发订阅改成返回 Clash YAML（用户 2026-12-08 报：FlClash 导入 /sc/ 订阅显示 0 个节点；核查是 FlClash 规则模式过滤了核心自动建的隐藏 GLOBAL 组，订阅里只有 proxies、没有 proxy-groups）：拉取时把存好的 base64 链接列表转成 Clash YAML，分组复用面板自家订阅的 renderClashYAML（自动选择、GLOBAL、手动选择、社交、流媒体；/sc/ 节点没有后端节点名与中转/直连后缀，不出中转/直连组与每节点 fallback 组），规则改市面通用（GEOIP,CN,DIRECT、GEOSITE,CN,DIRECT、MATCH,手动选择），FlClash 规则模式下能看到分组与节点；Content-Type 改 text/yaml；到期 410、404、500 行为不变，存储不动（blob 仍存 base64 链接列表）。

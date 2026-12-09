@@ -18,15 +18,15 @@ import (
 // TestVersion1473 版本号与 VERSION 文件都是 1.4.73（1.4.74 起断言同步到
 // 1.4.74；CHANGELOG 的 v1.4.73 一节仍由 TestChangelog1473 覆盖）。
 func TestVersion1473(t *testing.T) {
-	if Version != "1.4.93" {
-		t.Fatalf("Version 应为 1.4.93，实际 %q", Version)
+	if Version != "1.4.94" {
+		t.Fatalf("Version 应为 1.4.94，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.93" {
-		t.Fatalf("VERSION 文件应为 1.4.93，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.94" {
+		t.Fatalf("VERSION 文件应为 1.4.94，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -62,8 +62,8 @@ func TestTutorialVersion1473(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.93** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.93")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.94** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.94")
 	}
 }
 
@@ -136,6 +136,12 @@ func (f *fakeOSSBucket1473) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(f.headCode)
 		return
 	}
+	if r.Method == http.MethodGet && r.URL.Query().Get("list-type") == "2" {
+		// 列桶：空桶（清理旧版时列不到任何对象）。
+		w.Header().Set("Content-Type", "application/xml")
+		fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>`)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -197,9 +203,16 @@ func TestSyncUpdateToOSS1473(t *testing.T) {
 	src := fakeUpdateSource1473(t)
 	bucket := &fakeOSSBucket1473{headCode: http.StatusOK}
 	s := ossTestServer1473(t, src, bucket)
-	names, err := s.syncUpdateToOSS(context.Background())
+	res, err := s.syncUpdateToOSS(context.Background())
 	if err != nil {
 		t.Fatalf("同步失败：%v", err)
+	}
+	names := res.synced
+	if res.pruneErr != nil {
+		t.Fatalf("空桶同步后清理不应报错：%v", res.pruneErr)
+	}
+	if len(res.pruned) != 0 {
+		t.Fatalf("空桶同步后不应删任何旧版，实际删了 %v", res.pruned)
 	}
 	want := []string{"version.json", "zhexuexi-android-arm64-0.1.39.apk", "zhexuexi-windows-0.1.39.zip"}
 	if len(names) != len(want) {
@@ -343,6 +356,23 @@ func TestValidOSSRegionBucket1473(t *testing.T) {
 	}
 	if validOSSRegion("oss-cn-foo") {
 		t.Fatal("oss-cn-foo 不应是合法地域")
+	}
+	// 1.4.94：地域表补全到官方公共云 30 个（大陆 13＋香港＋亚太其他 8＋
+	// 欧洲美洲 7＋中东 1）。
+	if len(ossRegions()) != 30 {
+		t.Fatalf("地域表应是 30 个，实际 %d", len(ossRegions()))
+	}
+	for _, id := range []string{"oss-cn-hongkong", "oss-ap-southeast-1", "oss-us-east-1", "oss-me-east-1", "oss-cn-wuhan-lr"} {
+		if !validOSSRegion(id) {
+			t.Fatalf("%s 应是合法地域", id)
+		}
+	}
+	// 旧 ID 已不在官方现表里：武汉 oss-cn-wuhan 改为 oss-cn-wuhan-lr，
+	// 南京 oss-cn-nanjing 直接移除。
+	for _, id := range []string{"oss-cn-wuhan", "oss-cn-nanjing"} {
+		if validOSSRegion(id) {
+			t.Fatalf("%s 不应再是合法地域", id)
+		}
 	}
 	if !validOSSBucket("zhexuexi-update") {
 		t.Fatal("zhexuexi-update 应是合法桶名")
