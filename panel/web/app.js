@@ -159,6 +159,21 @@ function openModal(html, wide) {
   return $('.modal', root);
 }
 function closeModal() { const r = $('#modal-root'); if (r) r.innerHTML = ''; }
+// v1.4.98：“!”说明弹窗单独一层（#info-note-root），不再顶掉 #modal-root
+// 里的底下弹窗：打开时只填自己这一层，关时也只清空自己这一层，底下
+// 的入站编辑等表单原样留着、填了一半的值不丢。右上角 ×、点遮罩、Esc
+// 都只关这一层。“去教程页看完整版”仍是老行为：两层都关再跳教程页。
+function openInfoNote(html) {
+  const root = $('#info-note-root');
+  if (!root) return openModal(html); // 容器缺失时退回老路，绝不抛错
+  root.innerHTML = '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">' +
+    '<button class="modal-x" type="button" aria-label="关闭弹窗">×</button><div class="modal-body">' + html + '</div></div></div>';
+  onIn(root, '.modal-backdrop', 'click', (e) => { if (e.target.classList.contains('modal-backdrop')) closeInfoNote(); });
+  onIn(root, '.modal-x', 'click', () => closeInfoNote());
+  return $('.modal', root);
+}
+function closeInfoNote() { const r = $('#info-note-root'); if (r) r.innerHTML = ''; }
+function infoNoteOpen() { const r = $('#info-note-root'); return !!(r && r.querySelector('.modal')); }
 function confirmModal(title, bodyHtml, okLabel, danger) {
   return new Promise((resolve) => {
     const m = openModal('<h2>' + esc(title) + '</h2><div>' + bodyHtml + '</div>' +
@@ -3304,8 +3319,9 @@ function ibHelpWire() {
   window.addEventListener('resize', () => { if (ibHelpOpenKey) ibHelpHide(); });
 }
 // ---------- “!”说明弹窗（v1.4.78） ----------
-// 全站字段 hint 与卡片级长说明统一收进“!”按钮：点开 openModal 看说明，
-// 不点不显示；文案与知识库同一段，弹窗底挂“去教程页看完整版”。
+// 全站字段 hint 与卡片级长说明统一收进“!”按钮：点开 openInfoNote 看说明
+// （v1.4.98：单独一层 #info-note-root，不顶掉底下弹窗），不点不显示；
+// 文案与知识库同一段，弹窗底挂“去教程页看完整版”。
 // INFO_NOTES 由 ~/workspace/convert-hints-1478.py 从 hint 文案生成
 // （id -> {title, body, tut}；body 是 hint 原文的 HTML，tut 是教程页子选项卡）。
 const INFO_NOTES = {
@@ -3518,7 +3534,7 @@ function showInfoNote(id) {
   const mgr = (typeof managerOnly !== 'undefined' && managerOnly);
   const body = (mgr && n.bodyManager) ? n.bodyManager : (n.body || '');
   const tut = n.tut || '';
-  openModal('<h2>' + esc(n.title || '说明') + '</h2>' +
+  openInfoNote('<h2>' + esc(n.title || '说明') + '</h2>' +
     '<div>' + body + '</div>' +
     (tut ? '<p style="margin-top:12px"><a href="#" data-goto-tut="' + esc(tut) + '">去教程页看完整版</a></p>' : ''));
 }
@@ -3529,7 +3545,7 @@ function infoWire() {
     const b = e.target.closest('[data-info]');
     if (b) { e.preventDefault(); showInfoNote(b.dataset.info); return; }
     const t = e.target.closest('[data-goto-tut]');
-    if (t) { e.preventDefault(); closeModal(); goto('tutorial'); showTutorialTab(t.dataset.gotoTut); }
+    if (t) { e.preventDefault(); closeInfoNote(); closeModal(); goto('tutorial'); showTutorialTab(t.dataset.gotoTut); }
   });
 }
 function initNodes() {
@@ -12077,6 +12093,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (ibHelpOpenKey) { ibHelpHide(); return; } // v1.4.12：提示框开着先关提示框，不关弹窗
+    if (infoNoteOpen()) { closeInfoNote(); return; } // v1.4.98：说明弹窗开着只关说明，不关底下弹窗
     closeModal();
   });
   // checkMe 必须执行：不管前面哪个初始化失败，都要决定显示登录页还是后台

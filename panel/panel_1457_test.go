@@ -41,14 +41,14 @@ import (
 
 // TestVersion1457 版本号与 VERSION 文件都是 1.4.59。
 func TestVersion1457(t *testing.T) {
-	if Version != "1.4.97" {
+	if Version != "1.4.98" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.97" {
+	if strings.TrimSpace(string(vb)) != "1.4.98" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
