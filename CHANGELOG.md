@@ -2,6 +2,14 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.97 更新
+
+- 普通 VLESS 入站 Flow 回填（用户 2026-12-09 定下一版修：手工新建的普通 VLESS+REALITY 入站同样 Flow 为空、链接默认补 vision、服务端没 flow，拿 A 链接原样连不上；1.4.95 之前就存在，不是 1.4.95 回归）：1.4.96 的回填只补中转专用，本版扩到普通入站——新建／编辑时，任何 VLESS+REALITY（transport=reality、security=reality）的空 Flow 入站都补 xtls-rprx-vision；启动时回填已建的空 Flow 普通入站（只改内存，下次保存落盘；agent 配置 ETag 是版本＋内容哈希，Flow 一变 ETag 就变，agent 下次拉取必回 200，不用 bump 节点版本）。XHTTP 入站不碰（Vision 在 Xray 里非法，Flow 必须空着），HY2 不碰（没有 flow 概念），VLESS+TCP 不碰；已有非空 Flow 保持不动。修法全在面板，agent 不用动（agent 0.1.17 已把 Flow 纳入每入站用户集比较，Flow 单改走热更新、Xray 不重启）。
+- 测试：新增 Go panel_1497_test.go（5 组：版本／CHANGELOG／教程、新建普通 VLESS+REALITY 入站 Flow 为 vision、新建 HY2／XHTTP 的 Flow 仍为空、改勾补 vision、启动回填五种情形、A／B 链接 flow 参数与服务端存值一致）；panel_1496_test.go 两处旧断言翻转（新建普通入站与启动回填都不再是“Flow 仍为空”）；新增 jsdom test-1497.js（新建普通入站表单提交、回包 flow 为 vision、Go 锚点与版本锚点）；其余 panel/*_test.go 写死版本号断言升到 1.4.97。
+- 升级注意：重跑 panel-install.sh 即可（面板内点击更新也要保证能用）；升级顺序先香港 plus 再管理面板；agent 不用动（仍是 0.1.17）。升完真机验：空 Flow 普通入站的 A 链接应能连上——这是面板驱动的 Flow 单改经 ETag→agent 热更新这条链路第一次真机 exercised（之前只在单元测试里跑通过）；若不通，按 1.4.96 的手动热修给 xray.json 补 flow、重启 Xray，不丢数据、不影响其他入站。
+
+---
+
 ### v1.4.96 更新
 
 - 建完中转专用入站的改指确认框恢复弹出（用户 2026-12-09 报：建完专用入站没弹确认框；核查是 app.js 里调了一个不存在的函数名、报错又被 try/catch 吞掉，确认框恒不弹）：改成走已有的 api；同时补中转机编号回退——管理面板登记两台远程面板时，拉路由列表照抄 loadRelayRoutes 的逻辑（已选好中转机直接拉那台；没选时先拉本机，拿到 local_relay=false 且未 proxied 再选 realm 在跑的那台重拉），后端没法默认时不再回空列表。

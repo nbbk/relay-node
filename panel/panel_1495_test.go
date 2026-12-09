@@ -9,18 +9,18 @@ import (
 	"testing"
 )
 
-// TestVersion1495 版本号与 VERSION 文件都是 1.4.96（断言随版本走；
+// TestVersion1495 版本号与 VERSION 文件都是 1.4.97（断言随版本走；
 // 本文件是 1.4.95 功能的回归用例，CHANGELOG 一节仍锚 1.4.95）。
 func TestVersion1495(t *testing.T) {
-	if Version != "1.4.96" {
-		t.Fatalf("Version 应为 1.4.96，实际 %q", Version)
+	if Version != "1.4.97" {
+		t.Fatalf("Version 应为 1.4.97，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.96" {
-		t.Fatalf("VERSION 文件应为 1.4.96，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.97" {
+		t.Fatalf("VERSION 文件应为 1.4.97，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -59,14 +59,14 @@ func TestChangelog1495(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1495 仓库教程的版本现状句是 1.4.96，并提到中转专用入站。
+// TestTutorialVersion1495 仓库教程的版本现状句是 1.4.97，并提到中转专用入站。
 func TestTutorialVersion1495(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.96** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.96")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.97** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.97")
 	}
 	if !strings.Contains(string(tut), "中转专用入站") {
 		t.Fatal("TUTORIAL.md 应提到中转专用入站")

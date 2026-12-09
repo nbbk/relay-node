@@ -29,21 +29,21 @@ import (
 	"testing"
 )
 
-// TestVersion1496 版本号与 VERSION 文件都是 1.4.96。
+// TestVersion1496 版本号与 VERSION 文件都是 1.4.97。
 func TestVersion1496(t *testing.T) {
-	if Version != "1.4.96" {
-		t.Fatalf("Version 应为 1.4.96，实际 %q", Version)
+	if Version != "1.4.97" {
+		t.Fatalf("Version 应为 1.4.97，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.96" {
-		t.Fatalf("VERSION 文件应为 1.4.96，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.97" {
+		t.Fatalf("VERSION 文件应为 1.4.97，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1496 CHANGELOG 有 v1.4.96 一节（置顶，在 v1.4.95 之上），
+// TestChangelog1496 CHANGELOG 有 v1.4.96 一节（在 v1.4.95 之上，历史），
 // 写明 1.4.96 的内容（确认框、下拉、Flow）；v1.4.95 一节仍在下面，仍提
 // 中转专用、倍率（历史不动）。
 func TestChangelog1496(t *testing.T) {
@@ -56,7 +56,7 @@ func TestChangelog1496(t *testing.T) {
 		t.Fatal("CHANGELOG.md 里应有 ### v1.4.96 一节")
 	}
 	if strings.Index(s, "### v1.4.96") > strings.Index(s, "### v1.4.95") {
-		t.Fatal("CHANGELOG.md 里 v1.4.96 一节应在 v1.4.95 之上（置顶）")
+		t.Fatal("CHANGELOG.md 里 v1.4.96 一节应在 v1.4.95 之上（历史）")
 	}
 	sec := s[strings.Index(s, "### v1.4.96"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
@@ -78,15 +78,15 @@ func TestChangelog1496(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1496 仓库教程的版本现状句是 1.4.96，并提到中转专用
+// TestTutorialVersion1496 仓库教程的版本现状句是 1.4.97，并提到中转专用
 // 入站与 Flow（VLESS+REALITY 的 Flow 是 xtls-rprx-vision）。
 func TestTutorialVersion1496(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.96** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.96")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.97** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.97")
 	}
 	if !strings.Contains(string(tut), "中转专用入站") {
 		t.Fatal("TUTORIAL.md 应提到中转专用入站")
@@ -136,7 +136,8 @@ func TestNoApiGet1496(t *testing.T) {
 
 // TestRelayVisionFlowCreate1496 新建接口：中转专用 VLESS+REALITY 入站
 // Flow 写死 xtls-rprx-vision；中转专用 HY2 的 Flow 仍为空（HY2 没有
-// flow 概念）；普通 VLESS+REALITY 入站 Flow 仍为空（本版只修中转专用）。
+// flow 概念）；普通 VLESS+REALITY 入站 Flow 也为 vision（v1.4.97 起
+// 普通入站也补，与中转专用同款）。
 func TestRelayVisionFlowCreate1496(t *testing.T) {
 	s := newTestServer1400(t)
 	h := s.routes()
@@ -157,16 +158,17 @@ func TestRelayVisionFlowCreate1496(t *testing.T) {
 	if flow, _ := hy2relay["flow"].(string); flow != "" {
 		t.Fatalf("新建中转专用 HY2 入站 Flow 应为空，实际 %q", flow)
 	}
-	// 普通 VLESS+REALITY：Flow 仍为空（本版范围只到中转专用）。
+	// 普通 VLESS+REALITY：Flow 也为 vision（v1.4.97 起普通入站也补）。
 	_, ordinary := createInbound1401(t, h, ck, id,
 		`{"inbound_tag":"reality-8443","protocol":"vless","transport":"reality","security":"reality","port":8443,"sni":"www.microsoft.com"}`)
-	if flow, _ := ordinary["flow"].(string); flow != "" {
-		t.Fatalf("新建普通 VLESS+REALITY 入站 Flow 应仍为空（本版只修中转专用），实际 %q", flow)
+	if flow, _ := ordinary["flow"].(string); flow != "xtls-rprx-vision" {
+		t.Fatalf("新建普通 VLESS+REALITY 入站 Flow 应为 xtls-rprx-vision（v1.4.97 起普通入站也补），实际 %q", flow)
 	}
 }
 
-// TestRelayVisionFlowEdit1496 编辑接口：把 Flow 为空的普通 VLESS+REALITY
-// 入站改勾为中转专用，Flow 补成 vision（端口 443 不在段内，照旧自动分配）。
+// TestRelayVisionFlowEdit1496 编辑接口：把普通 VLESS+REALITY 入站改勾
+// 为中转专用，Flow 保持 vision（v1.4.97 起新建普通入站已带 vision，
+// 改勾不改 Flow；端口 443 不在段内，照旧自动分配）。
 func TestRelayVisionFlowEdit1496(t *testing.T) {
 	s := newTestServer1400(t)
 	h := s.routes()
@@ -191,7 +193,8 @@ func TestRelayVisionFlowEdit1496(t *testing.T) {
 
 // TestRelayVisionFlowBackfill1496 启动回填：nodes.json 里 1.4.95 攒下的
 // 空 Flow 中转专用 VLESS+REALITY 入站，load() 后 Flow 为 vision；
-// 中转专用 XHTTP、HY2 与普通 VLESS+REALITY 的空 Flow 不动。
+// 中转专用 XHTTP、HY2 的空 Flow 不动；普通 VLESS+REALITY 的空 Flow
+// 也补成 vision（v1.4.97 起扩到普通入站）。
 func TestRelayVisionFlowBackfill1496(t *testing.T) {
 	dir := t.TempDir()
 	inbounds := []NodeInbound{
@@ -227,8 +230,8 @@ func TestRelayVisionFlowBackfill1496(t *testing.T) {
 	if got[2].Flow != "" {
 		t.Fatalf("回填不应碰中转专用 HY2 的 Flow（HY2 没有 flow 概念），实际 %q", got[2].Flow)
 	}
-	if got[3].Flow != "" {
-		t.Fatalf("回填不应碰普通 VLESS+REALITY 的 Flow（本版只回填中转专用），实际 %q", got[3].Flow)
+	if got[3].Flow != "xtls-rprx-vision" {
+		t.Fatalf("回填应补普通 VLESS+REALITY 的 Flow（v1.4.97 起扩到普通入站），实际 %q", got[3].Flow)
 	}
 	if got[4].Flow != "xtls-rprx-vision" {
 		t.Fatalf("已有 vision 的中转专用入站 Flow 应保持 vision，实际 %q", got[4].Flow)
