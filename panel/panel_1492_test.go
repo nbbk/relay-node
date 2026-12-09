@@ -17,15 +17,15 @@ import (
 // TestVersion1492 版本号与 VERSION 文件都是 1.4.94（1.4.94 起断言同步到 1.4.94；
 // 本文件其余 1.4.92 断言是 1.4.92 改名那版的历史，不动）。
 func TestVersion1492(t *testing.T) {
-	if Version != "1.4.94" {
-		t.Fatalf("Version 应为 1.4.94，实际 %q", Version)
+	if Version != "1.4.95" {
+		t.Fatalf("Version 应为 1.4.95，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.94" {
-		t.Fatalf("VERSION 文件应为 1.4.94，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.95" {
+		t.Fatalf("VERSION 文件应为 1.4.95，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -60,8 +60,8 @@ func TestTutorialVersion1492(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(b), "面板版本现状以 **1.4.94** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.94")
+	if !strings.Contains(string(b), "面板版本现状以 **1.4.95** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.95")
 	}
 }
 
@@ -418,7 +418,10 @@ func TestCookieName1492(t *testing.T) {
 func TestVersionEnvVar1492(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/new" {
-			w.Write([]byte("1.4.94\n"))
+			// mock 返回一个永远不会是真实版号的值（9.9.9）：用当时的真实
+			// 版号会被 TestVersionAssertions1477 当成没同步的旧版号比较
+			// （1.4.94 那版就是这么红的）。
+			w.Write([]byte("9.9.9\n"))
 			return
 		}
 		// 旧地址的 mock 返回一个老版本号（1.4.90），只证明 fallback 读的是旧地址；
@@ -433,8 +436,8 @@ func TestVersionEnvVar1492(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetchLatestVersion 不应报错：%v", err)
 	}
-	if v != "1.4.94" {
-		t.Fatalf("新旧环境变量都设时应取新名对应的 1.4.94，实际 %q", v)
+	if v != "9.9.9" {
+		t.Fatalf("新旧环境变量都设时应取新名对应的 9.9.9，实际 %q", v)
 	}
 
 	t.Setenv("ZHEXUEXI_PANEL_VERSION_URL", "")

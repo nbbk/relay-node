@@ -731,7 +731,9 @@ func (s *Server) backendNodeLinks(node BackendNode, uuid string, allowed []strin
 				continue
 			}
 		}
-		if mode != "relay" {
+		// 中转专用入站不出直连（A）链接（v1.4.95）：只出中转（B）链接。
+		// B 分支在下面，仍由 twin 路由匹配驱动。
+		if mode != "relay" && !in.RelayOnly {
 			hp := s.effectiveHopPorts(in)
 			if l, ok := backendInboundLink(node, in, uuid, hp); ok {
 				out = append(out, l)

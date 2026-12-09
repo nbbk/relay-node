@@ -203,7 +203,12 @@ type NodeInbound struct {
 	// 只在管理接口视图里算（sanitizedInbound），不落盘、不下发——
 	// agent 读的是 UpstreamPassword 本身。
 	UpstreamHasPassword bool   `json:"upstream_has_password,omitempty"`
-	Enabled            bool    `json:"enabled"`
+	// RelayOnly 中转专用入站（v1.4.95）：只出中转（B）链接、不出直连
+	// （A）链接。订阅 A 分支跳过它；B 分支仍由 twin 路由匹配驱动（路由
+	// 目标端口＝本入站端口时 B 从它出）。老数据缺字段即 false，不受影响。
+	// agent 侧不认这个字段（下发文档里原样带着，agent 非严格解码忽略）。
+	RelayOnly bool   `json:"relay_only,omitempty"`
+	Enabled   bool   `json:"enabled"`
 }
 
 // boolPtr is a *bool literal helper（v1.4.48）：新入站与默认三件套

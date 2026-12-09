@@ -13,15 +13,15 @@ import (
 // TestVersion1476 版本号与 VERSION 文件都是 1.4.76（1.4.77 起断言同步到
 // 1.4.77；CHANGELOG 的 v1.4.76 一节仍由 TestChangelog1476 覆盖）。
 func TestVersion1476(t *testing.T) {
-	if Version != "1.4.94" {
-		t.Fatalf("Version 应为 1.4.94，实际 %q", Version)
+	if Version != "1.4.95" {
+		t.Fatalf("Version 应为 1.4.95，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.94" {
-		t.Fatalf("VERSION 文件应为 1.4.94，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.95" {
+		t.Fatalf("VERSION 文件应为 1.4.95，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -56,8 +56,8 @@ func TestTutorialVersion1476(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.94** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.94")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.95** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.95")
 	}
 }
 
@@ -198,17 +198,17 @@ func TestValidateHopPortsConflict1476(t *testing.T) {
 	hy2.HopPorts = "20000-30000"
 	ss := hopInbound1476("ss-8388", "shadowsocks", 8388)
 	// SS 端口 8388 不在段里：通过。
-	if msg := validateInboundList([]NodeInbound{hy2, ss}); msg != "" {
+	if msg := validateInboundList([]NodeInbound{hy2, ss}, ""); msg != "" {
 		t.Fatalf("段内无其他入站端口应通过，实际 %q", msg)
 	}
 	// SS 改到段内端口 25000：冲突。
 	ss.Port = 25000
-	if msg := validateInboundList([]NodeInbound{hy2, ss}); msg == "" || !strings.Contains(msg, "端口跳跃段冲突") {
+	if msg := validateInboundList([]NodeInbound{hy2, ss}, ""); msg == "" || !strings.Contains(msg, "端口跳跃段冲突") {
 		t.Fatalf("段内含 SS 端口 25000 应报端口跳跃段冲突，实际 %q", msg)
 	}
 	// SS 停用：不占端口，通过。
 	ss.Enabled = false
-	if msg := validateInboundList([]NodeInbound{hy2, ss}); msg != "" {
+	if msg := validateInboundList([]NodeInbound{hy2, ss}, ""); msg != "" {
 		t.Fatalf("段内端口的入站停用后应通过，实际 %q", msg)
 	}
 	// HY2 自己的端口在自己段里：不算冲突（DNAT 到自己是空操作）。
@@ -216,7 +216,7 @@ func TestValidateHopPortsConflict1476(t *testing.T) {
 	hy2.HopPorts = "20000-30000"
 	ss.Port = 8388
 	ss.Enabled = true
-	if msg := validateInboundList([]NodeInbound{hy2, ss}); msg != "" {
+	if msg := validateInboundList([]NodeInbound{hy2, ss}, ""); msg != "" {
 		t.Fatalf("自己的端口在自己段里不应算冲突，实际 %q", msg)
 	}
 }

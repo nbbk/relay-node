@@ -288,10 +288,19 @@ func validateInbound(in NodeInbound) string {
 			return "自定义上游密码最多 256 个字"
 		}
 	}
+	// 中转专用（v1.4.95）：XHTTP 只作服务端 fallback，本身就不进订阅，
+	// 当中转专用没有意义，直接拦住；端口须在 10000–60000 之间（与随
+	// 机分配同段，用户平时不用手填这个端口，它只出现在路由目标里）。
+	if in.RelayOnly {
+		if in.Protocol == "vless" && in.Transport == "xhttp" {
+			return "中转专用入站不支持 XHTTP：XHTTP 只作服务端 fallback，不进订阅"
+		}
+		if in.Port < 10000 || in.Port > 60000 {
+			return "中转专用入站端口要在 10000–60000 之间（留空自动分配）"
+		}
+	}
 	return ""
 }
-
-// validateInboundPortOwners 校验端口主人：TCP 443 与 UDP 443 各只能
 // 有一个启用的入站占着。返回冲突描述，空表示通过。只看启用的入站，
 // 停用的不占端口。
 func validateInboundPortOwners(inbounds []NodeInbound) string {
@@ -318,18 +327,32 @@ func validateInboundPortOwners(inbounds []NodeInbound) string {
 	return ""
 }
 
-// validateHopPortsConflict 校验端口跳跃段冲突（v1.4.76，②）：启用的
-// HY2/TUIC 入站的跳跃段里不能含其它已启用入站的端口——客户端随机挑
-// 到段内那个端口会撞到别的入站。只看启用的入站，停用的不占端口；
-// 自己的端口在自己段里不算冲突（DNAT 到自己是空操作）。格式错的段
+// validateHopPortsConflict 校验端口跳跃段冲突（v1.4.76，②；v1.4.95 改按
+// 生效段算）：启用的 HY2/TUIC 入站的跳跃段里不能含其它已启用入站的端口——
+// 客户端随机挑到段内那个端口会撞到别的入站。只看启用的入站，停用的不占
+// 端口；自己的端口在自己段里不算冲突（DNAT 到自己是空操作）。格式错的段
 // 已由 validateInbound 拦，这里跳过（lo==0）。
-func validateHopPortsConflict(inbounds []NodeInbound) string {
+// 生效段＝入站自填段，没填就用全局默认段（globalHopPorts）：默认三件套
+// 的 hy2-443 根本没填段（走全局默认），以前这里直接跳过没填段的入站，
+// 手动填一个落在全局段里的端口、校验是放行的，agent 侧会把普通 HY2 的
+// 跳跃规则拒掉、A 链接跳跃默默断掉（见 1495-changes.md §4）。
+func validateHopPortsConflict(inbounds []NodeInbound, globalHopPorts string) string {
 	for i := range inbounds {
 		in := &inbounds[i]
-		if !in.Enabled || strings.TrimSpace(in.HopPorts) == "" {
+		if !in.Enabled {
 			continue
 		}
-		lo, hi, _ := parseHopPorts(in.HopPorts)
+		hp := strings.TrimSpace(in.HopPorts)
+		if hp == "" {
+			if in.Protocol != "hysteria2" && in.Protocol != "tuic" {
+				continue
+			}
+			hp = strings.TrimSpace(globalHopPorts)
+		}
+		if hp == "" {
+			continue
+		}
+		lo, hi, _ := parseHopPorts(hp)
 		if lo == 0 {
 			continue
 		}
@@ -342,15 +365,18 @@ func validateHopPortsConflict(inbounds []NodeInbound) string {
 				continue
 			}
 			if other.Port >= lo && other.Port <= hi {
-				return fmt.Sprintf("端口跳跃段冲突：%s 的跳跃段 %s 里含 %s 的端口 %d，客户端随机挑到会撞到别的入站", in.InboundTag, strings.TrimSpace(in.HopPorts), other.InboundTag, other.Port)
+				return fmt.Sprintf("端口跳跃段冲突：%s 的跳跃段 %s 里含 %s 的端口 %d，客户端随机挑到会撞到别的入站", in.InboundTag, hp, other.InboundTag, other.Port)
 			}
 		}
 	}
 	return ""
 }
 
-// validateInboundList 整表校验：逐条字段校验＋tag 不重复＋端口主人。
-func validateInboundList(inbounds []NodeInbound) string {
+// validateInboundList 整表校验：逐条字段校验＋tag 不重复＋端口主人＋
+// 中转专用入站端口不重＋跳跃段冲突。globalHopPorts 是面板全局跳跃段
+// （设置页“端口跳跃”卡，默认 21000-30000），供没填段的 HY2/TUIC
+// 入站按生效段校验。
+func validateInboundList(inbounds []NodeInbound, globalHopPorts string) string {
 	seen := map[string]bool{}
 	for _, in := range inbounds {
 		if seen[in.InboundTag] {
@@ -364,7 +390,132 @@ func validateInboundList(inbounds []NodeInbound) string {
 	if msg := validateInboundPortOwners(inbounds); msg != "" {
 		return msg
 	}
-	return validateHopPortsConflict(inbounds)
+	// 中转专用入站端口不能与同传输类型（TCP 系／QUIC）的已启用入站
+	// 同端口（v1.4.95）：撞上了 agent 侧起不来，订阅直接断。只查中转
+	// 专用入站——它是本版新字段，老配置里没有，不影响旧数据。
+	for i := range inbounds {
+		in := &inbounds[i]
+		if !in.Enabled || !in.RelayOnly {
+			continue
+		}
+		for j := range inbounds {
+			if i == j {
+				continue
+			}
+			other := &inbounds[j]
+			if !other.Enabled || other.Port != in.Port {
+				continue
+			}
+			if inboundTransportIsTCP(*in) != inboundTransportIsTCP(*other) {
+				continue
+			}
+			return fmt.Sprintf("中转专用入站 %s 的端口 %d 已被 %s 占用（同一传输类型不能同端口），换一个端口", in.InboundTag, in.Port, other.InboundTag)
+		}
+	}
+	// 中转专用入站的端口不能落在任何生效跳跃段里（v1.4.95）：普通
+	// HY2 入站的跳跃 DNAT 会把段内流量劫到 443，专用入站的端口就
+	// 接不到流量了。自己的段也算（全局默认段／自填段都算）；普通入
+	// 站自己的端口在自己段里不算冲突（DNAT 到自己是空操作），专用
+	// 入站没有这个例外。
+	ranges := hopRangesOf(inbounds, globalHopPorts)
+	for i := range inbounds {
+		if !inbounds[i].Enabled || !inbounds[i].RelayOnly {
+			continue
+		}
+		for _, r := range ranges {
+			if inbounds[i].Port >= r[0] && inbounds[i].Port <= r[1] {
+				return fmt.Sprintf("中转专用入站 %s 的端口 %d 落在端口跳跃段 %d-%d 里，换一个段外的端口", inbounds[i].InboundTag, inbounds[i].Port, r[0], r[1])
+			}
+		}
+	}
+	return validateHopPortsConflict(inbounds, globalHopPorts)
+}
+
+// relayPortMin／relayPortMax 中转专用入站端口段（v1.4.95）：与现有
+// randomFreeInboundPort 同段（10000–60000）。下限 10000 的另一层用
+// 意：agent 跳跃规则重叠时按端口排序保留先者，专用入站端口恒大于 443，
+// 普通入站的跳跃规则恒优先（见 1495-changes.md §3／§4）。
+const relayPortMin = 10000
+const relayPortMax = 60000
+
+// randomFreeRelayPort 给中转专用入站抽一个空闲端口（v1.4.95）：在
+// 10000–60000 里随机抽，排除已启用入站占用的端口、全局跳跃段与各入站
+// 已填的跳跃段。excludeID 排除的入站不占位（换端口时排除自己）。
+func randomFreeRelayPort(inbounds []NodeInbound, excludeID int64, globalHopPorts string) (int, error) {
+	used := map[int]bool{}
+	for _, in := range inbounds {
+		if in.InboundID == excludeID || !in.Enabled {
+			continue
+		}
+		used[in.Port] = true
+	}
+	// 跳跃段禁区：全局默认段＋各入站自填段（只看 HY2/TUIC 的段，
+	// 其它协议填了段保存时已被 validateInbound 拦住）。
+	blocked := func(p int) bool {
+		if used[p] {
+			return true
+		}
+		for _, hp := range hopRangesOf(inbounds, globalHopPorts) {
+			if p >= hp[0] && p <= hp[1] {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < 200; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(relayPortMax-relayPortMin+1))
+		if err != nil {
+			return 0, err
+		}
+		port := relayPortMin + int(n.Int64())
+		if !blocked(port) {
+			return port, nil
+		}
+	}
+	return 0, fmt.Errorf("抽 200 次没抽到空闲端口")
+}
+
+// hopRangesOf 收集全部跳跃段（v1.4.95）：全局默认段＋各入站自填段；
+// 没填段的 HY2/TUIC 入站按全局默认段算（与 validateHopPortsConflict
+// 同口径）。格式错的段跳过（保存时已被 validateInbound 拦住）。
+func hopRangesOf(inbounds []NodeInbound, globalHopPorts string) [][2]int {
+	var out [][2]int
+	add := func(hp string) {
+		lo, hi, _ := parseHopPorts(strings.TrimSpace(hp))
+		if lo != 0 {
+			out = append(out, [2]int{lo, hi})
+		}
+	}
+	add(globalHopPorts)
+	for i := range inbounds {
+		if !inbounds[i].Enabled {
+			continue
+		}
+		hp := strings.TrimSpace(inbounds[i].HopPorts)
+		if hp == "" {
+			continue
+		}
+		add(hp)
+	}
+	return out
+}
+
+// defaultRelayMultiplier 中转专用入站新建时的默认倍率（v1.4.95）：
+// 本节点首条已启用、非中转专用、同 Protocol 的普通入站倍率（0／未填
+// 按 1）×2，归一化（≤0／非法→1，>100 钳到 100）。没有同协议普通
+// 入站时默认 2。9929 的普通入站倍率是 2 → 专用入站默认 4；美国01／
+// 测试机普通入站是 1 → 默认 2。
+func defaultRelayMultiplier(inbounds []NodeInbound, protocol string) float64 {
+	base := 1.0
+	for i := range inbounds {
+		in := &inbounds[i]
+		if !in.Enabled || in.RelayOnly || in.Protocol != protocol {
+			continue
+		}
+		base = normalizeTrafficMultiplier(in.Multiplier)
+		break
+	}
+	return normalizeTrafficMultiplier(base * 2)
 }
 
 // ---------- 视图：私钥绝不进管理接口 ----------
@@ -440,6 +591,14 @@ func (s *Server) handleNodeInboundsList(w http.ResponseWriter, r *http.Request) 
 	s.nodes.mu.Unlock()
 	items := make([]nodeInboundListItem, 0, len(inbounds))
 	for _, in := range inbounds {
+		// 中转专用入站不出直连单条链接（v1.4.95）：linkable 置 false
+		// 并附原因，卡片上的“复制链接／二维码”按钮随之置灰。这里不
+		// 动 backendInboundLinkable——它是 A/B 共用的事实来源，中转
+		// （B）链接还要走它。
+		if in.RelayOnly {
+			items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: false, LinkReason: "中转专用入站只出中转链接，不支持单条直连链接"})
+			continue
+		}
 		ok, reason := backendInboundLinkable(in)
 		items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: ok, LinkReason: reason})
 	}
@@ -498,6 +657,12 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 	}
 	if in == nil {
 		writeJSON(w, 404, errResp("入站不存在"))
+		return
+	}
+	// 中转专用入站不出直连单条链接（v1.4.95）：它只出中转（B）链接，
+	// 单条链接接口本质是直连链接；中转链接请从订阅里拿。
+	if in.RelayOnly {
+		writeJSON(w, 400, errResp("中转专用入站不出直连链接：它只出中转链接，请从订阅里拿"))
 		return
 	}
 	// 用户：存在、未停用、能访问该节点（含入站级指派）。
@@ -613,6 +778,10 @@ type inboundRequest struct {
 	UpstreamPort       int     `json:"upstream_port,omitempty"`
 	UpstreamUsername   string  `json:"upstream_username,omitempty"`
 	UpstreamPassword   string  `json:"upstream_password,omitempty"`
+	// RelayOnly 中转专用入站（v1.4.95）：指针，nil＝没带这个字段＝不改；
+	// 新建时没带＝普通入站。编辑弹窗与添加表单始终带这个字段（复选框
+	// 恒有值）；只发 enabled 的开关切换不带，不会误清。
+	RelayOnly          *bool   `json:"relay_only,omitempty"`
 	Enabled            *bool   `json:"enabled"`
 }
 
@@ -671,6 +840,11 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 	}
 	if req.Multiplier != 0 {
 		in.Multiplier = req.Multiplier
+	}
+	// 中转专用（v1.4.95）：指针，nil＝没带＝不改（只发 enabled 的开关
+	// 切换不带，不会误清）；带了就按值写。
+	if req.RelayOnly != nil {
+		in.RelayOnly = *req.RelayOnly
 	}
 	// 上游选择（v1.4.51）：三档。upstream_mode 没带时，老 bool 有带
 	// 就按它推导（true→follow，false→direct）；都没带＝不改。
@@ -796,7 +970,25 @@ func (s *Server) handleNodeInboundsCreate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	in := NodeInbound{NodeID: id, Enabled: true}
+	// 中转专用入站新建时倍率没填（0）按 2×同协议普通入站补默认
+	// （v1.4.95：9929 普通入站是 2 → 默认 4，其余节点普通入站是 1
+	// → 默认 2）；填了就用填的值。须在 apply 之前算——apply 会把
+	// 0 倍率补成 1，算完就分不清“没填”还是“填了 1”。
+	if req.RelayOnly != nil && *req.RelayOnly && req.Multiplier == 0 {
+		req.Multiplier = defaultRelayMultiplier(node.Inbounds, req.Protocol)
+	}
 	applyInboundRequest(&in, req, true)
+	// 中转专用入站端口留空（0）时自动分配（v1.4.95）：10000–60000
+	// 里随机抽，避开已占用端口与跳跃段。须在整表校验之前分好，
+	// 否则 validateInbound 会把 0 端口拦住。
+	if in.RelayOnly && req.Port == 0 && (in.Port < relayPortMin || in.Port > relayPortMax) {
+		p, err := randomFreeRelayPort(node.Inbounds, 0, s.hopPortsSettings())
+		if err != nil {
+			writeJSON(w, 500, errResp("分配中转专用入站端口失败："+err.Error()))
+			return
+		}
+		in.Port = p
+	}
 	// REALITY 入站没带 SNI／dest 时填占位默认值（真实值部署时再改），
 	// 再从 SNI 同步 dest 与 serverNames（SNI 是唯一事实来源，v1.4.2）。
 	if (in.Transport == "reality" || in.Transport == "xhttp") && in.SNI == "" {
@@ -819,7 +1011,7 @@ func (s *Server) handleNodeInboundsCreate(w http.ResponseWriter, r *http.Request
 	}
 	in.InboundID = s.nodes.nextInboundIDLocked()
 	candidate := append(append([]NodeInbound{}, node.Inbounds...), in)
-	if msg := validateInboundList(candidate); msg != "" {
+	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}
@@ -876,13 +1068,25 @@ func (s *Server) handleNodeInboundsUpdate(w http.ResponseWriter, r *http.Request
 	}
 	updated := node.Inbounds[idx]
 	applyInboundRequest(&updated, req, false)
+	// 把已存在入站改勾为中转专用、端口又没重填（0）时，旧端口
+	// （如 443）不在 10000–60000 段里，自动分配一个（v1.4.95）；
+	// 显式填了段内端口就用填的值。只在端口没填时触发，开关切换
+	// （只发 enabled）不会误改端口。
+	if updated.RelayOnly && req.Port == 0 && (updated.Port < relayPortMin || updated.Port > relayPortMax) {
+		p, err := randomFreeRelayPort(node.Inbounds, updated.InboundID, s.hopPortsSettings())
+		if err != nil {
+			writeJSON(w, 500, errResp("分配中转专用入站端口失败："+err.Error()))
+			return
+		}
+		updated.Port = p
+	}
 	// SNI 是唯一事实来源：REALITY/XHTTP 入站改 SNI 时 dest 与
 	// serverNames 跟着同步（v1.4.2 修 SNI 编辑不同步；只改端口等
 	// 其它字段时也同步一次，旧数据即自愈）。
 	syncRealitySNIFields(&updated)
 	candidate := append([]NodeInbound{}, node.Inbounds...)
 	candidate[idx] = updated
-	if msg := validateInboundList(candidate); msg != "" {
+	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}
@@ -1027,7 +1231,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 		return
 	}
 	candidate := append(append([]NodeInbound{}, node.Inbounds...), created...)
-	if msg := validateInboundList(candidate); msg != "" {
+	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}
@@ -1175,7 +1379,14 @@ func (s *Server) handleNodeInboundChangePort(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	oldPort := node.Inbounds[idx].Port
-	newPort, err := randomFreeInboundPort(node.Inbounds, inboundID)
+	// 中转专用入站换端口走中转分配器（v1.4.95）：10000–60000 里抽，
+	// 避开已占用端口与跳跃段；普通入站走原来的随机端口。
+	var newPort int
+	if node.Inbounds[idx].RelayOnly {
+		newPort, err = randomFreeRelayPort(node.Inbounds, inboundID, s.hopPortsSettings())
+	} else {
+		newPort, err = randomFreeInboundPort(node.Inbounds, inboundID)
+	}
 	if err != nil {
 		writeJSON(w, 500, errResp("换端口失败："+err.Error()))
 		return
@@ -1184,7 +1395,7 @@ func (s *Server) handleNodeInboundChangePort(w http.ResponseWriter, r *http.Requ
 	updated.Port = newPort
 	candidate := append([]NodeInbound{}, node.Inbounds...)
 	candidate[idx] = updated
-	if msg := validateInboundList(candidate); msg != "" {
+	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}

@@ -1380,9 +1380,14 @@ function inboundRelayLabel(inb) {
   if (!addr) return '仅直连';
   const hit = (relayRoutesCache || []).find((rt) => rt && rt.enabled &&
     String(rt.remote_addr || '').trim().toLowerCase() === addr &&
-    relayRouteIsUDP(rt) === wantUDP);
+    relayRouteIsUDP(rt) === wantUDP &&
+    // v1.4.95：按端口匹配——只认指向这个入站端口的路由；路由指到别的
+    // 端口时这条入站没有中转。中转专用入站的路由必须指到它自己的端口。
+    Number(rt.remote_port) === Number(inb.port));
   if (!hit) return '仅直连';
   const name = String(relayPanelName || '').trim();
+  // v1.4.95：中转专用入站只出中转链接，这里写明它只走中转。
+  if (inb.relay_only) return name ? '仅中转（经' + name + '）' : '仅中转';
   return name ? '经' + name + '中转' : '经中转';
 }
 // 走上游的入站汇总文案（v1.4.51）：只读汇总，不做第二处开关。
@@ -1822,6 +1827,45 @@ function openRelayRouteModal(route) {
   };
   nodeSel.addEventListener('change', fillRemoteAddrFromNode);
   if (!isEdit) fillRemoteAddrFromNode();
+  // 目标入站下拉（v1.4.95）：选节点后拉该节点入站列表，选中自动填落地
+  // 端口和协议；中转专用入站标出来。手动填端口保留（选“手动填端口”）。
+  // 拉不到入站列表时下拉里只剩手动填，不拦建路由。
+  const targetSel = body.querySelector('#nodes-relay-target-inbound');
+  const loadTargetInbounds = async (nodeId, wantPort, wantProto) => {
+    if (!targetSel) return;
+    targetSel.innerHTML = '<option value="">手动填端口</option>';
+    if (!nodeId) return;
+    try {
+      const r = await apiGet('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
+      const list = r.inbounds || [];
+      for (const inb of list) {
+        if (!inb.enabled) continue;
+        const o = document.createElement('option');
+        o.value = String(inb.inbound_id);
+        o.dataset.port = String(inb.port);
+        o.dataset.transport = String(inb.transport || '');
+        o.textContent = (inb.inbound_tag || ('入站 ' + inb.inbound_id)) + ' — ' + inb.port + '（' + (inb.protocol || '') + '）' + (inb.relay_only ? '（中转专用）' : '');
+        targetSel.appendChild(o);
+      }
+      // 编辑时按原落地端口＋协议回选（同端口多个入站时优先同协议族）。
+      if (wantPort != null) {
+        const opts = Array.from(targetSel.options).slice(1);
+        const hit = opts.find((o) => Number(o.dataset.port) === Number(wantPort) && ((o.dataset.transport === 'quic') ? 'udp' : 'tcp') === String(wantProto || 'tcp')) || opts.find((o) => Number(o.dataset.port) === Number(wantPort));
+        if (hit) targetSel.value = hit.value;
+      }
+    } catch (e) { /* 拉不到只剩手动填，不拦 */ }
+  };
+  if (targetSel) {
+    targetSel.addEventListener('change', () => {
+      const o = targetSel.options[targetSel.selectedIndex];
+      if (!o || !o.value) return;
+      remotePort.value = o.dataset.port || remotePort.value;
+      protoSel.value = o.dataset.transport === 'quic' ? 'udp' : 'tcp';
+    });
+    nodeSel.addEventListener('change', () => loadTargetInbounds(Number(nodeSel.value) || 0));
+    const initNodeId = isEdit ? (route.remote_node_id || (nodesCache.find((n) => (n.address || '') === String(route.remote_addr || '')) || {}).id || 0) : (Number(nodeSel.value) || 0);
+    loadTargetInbounds(initNodeId, isEdit ? route.remote_port : null, isEdit ? route.proto : null);
+  }
   const form = body.querySelector('#nodes-relay-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1854,6 +1898,41 @@ function openRelayRouteModal(route) {
   // v1.4.52：取消按钮（与添加入站弹窗同款做法）：点后直接关弹窗，不提交、
   // 不保存任何内容；模板是克隆的，关弹窗即丢弃，下次打开是全新表单。
   onIn(m, '#nodes-relay-cancel', 'click', closeModal);
+}
+// maybeOfferRelayRetarget 建完中转专用入站后的一键改指（v1.4.95）：
+// 找出指向本节点同协议普通入站的已启用路由，问管理员要不要一并改指
+// 到新端口。手动改指，不自动改——改指即改计费，须显式确认。改指走
+// 现有 PUT /api/v1/relay-routes（relay_id＋listen_addr 定位），不
+// 新增接口。没匹配的路由时静默返回，不打扰。
+async function maybeOfferRelayRetarget(nodeId, nodeAddr, created) {
+  let routes = [];
+  try { const r = await apiGet('/api/v1/relay-routes'); routes = r.routes || r.items || []; } catch (e) { return; }
+  const proto = created.transport === 'quic' ? 'udp' : 'tcp';
+  const matches = [];
+  for (const rt of routes) {
+    if (!rt.enabled) continue;
+    if (String(rt.remote_addr || '') !== String(nodeAddr || '')) continue;
+    if (String(rt.proto || 'tcp') !== proto) continue;
+    if (Number(rt.remote_port) === Number(created.port)) continue;
+    // 目标须是本节点同协议普通入站的端口（不是别的入站／别的节点）。
+    const target = (currentInboundsCache || []).find((x) => x.enabled && !x.relay_only && x.protocol === created.protocol && Number(x.port) === Number(rt.remote_port));
+    if (!target) continue;
+    matches.push(rt);
+  }
+  if (!matches.length) return;
+  const rows = matches.map((rt) => '<li>' + esc(String(rt.listen_addr || '')) + ' → ' + esc(String(rt.remote_addr || '')) + ':' + esc(String(rt.remote_port)) + '（改指到 ' + esc(String(created.port)) + '）</li>').join('');
+  const ok = await confirmModal('改指中转路由', '<p>本节点有 ' + matches.length + ' 条已启用中转路由指向同协议普通入站，是否一并改指到新建的中转专用入站（端口 ' + esc(String(created.port)) + '）？</p><p>改指后这些路由的中转流量按中转专用入站的倍率（' + esc(String(created.multiplier)) + '×）计费。</p><ul>' + rows + '</ul>', '一并改指');
+  if (!ok) return;
+  let done = 0;
+  for (const rt of matches) {
+    try {
+      const payload = { relay_id: rt.relay_id == null ? 0 : rt.relay_id, listen_addr: rt.listen_addr, remote_node_id: rt.remote_node_id || 0, remote_addr: rt.remote_addr, remote_port: Number(created.port), proto: rt.proto, enabled: true };
+      if (relayPanelId) payload.zhexuexi_panel_id = relayPanelId;
+      await api('/api/v1/relay-routes', { method: 'PUT', body: JSON.stringify(payload) });
+      done++;
+    } catch (e) { toast('路由 ' + String(rt.listen_addr || '') + ' 改指失败：' + (e.message || e), 'err'); }
+  }
+  if (done) { toast('已改指 ' + done + ' 条路由到中转专用入站', 'ok'); loadRelayRoutes(); }
 }
 async function deleteRelayRoute(relayId, listen) {
   const rt = relayRoutesCache.find((x) => Number(x.relay_id == null ? 0 : x.relay_id) === Number(relayId) && String(x.listen_addr || '') === String(listen));
@@ -2079,6 +2158,18 @@ function openNodeIbAddModal() {
   wireNodeIbAddModal(m);
   return m;
 }
+// relayDefaultMultiplier 中转专用入站默认倍率（v1.4.95）：本节点首条
+// 已启用、非中转专用、同协议普通入站倍率 ×2，没有时默认 2；
+// 9929 的普通入站倍率是 2 → 默认 4，其余节点普通入站是 1 → 默认 2。
+function relayDefaultMultiplier(proto) {
+  const list = currentInboundsCache || [];
+  for (const inb of list) {
+    if (!inb.enabled || inb.relay_only || inb.protocol !== proto) continue;
+    const m = Number(inb.multiplier) || 1;
+    return Math.min(100, Math.round(m * 2 * 10) / 10);
+  }
+  return 2;
+}
 function wireNodeIbAddModal(m) {
   // 添加表单的绑定（v1.4.13 前在 wireNodeInboundsModal 里，整块搬过来）。
   // SNI 与 REALITY 指纹是真正下拉框（v1.4.4）：select＋自定义文本框，见 presetSelectHtml。
@@ -2109,6 +2200,25 @@ function wireNodeIbAddModal(m) {
   if (ssPwWrap) ssPwWrap.style.display = 'none';
   if (socksUserWrap) socksUserWrap.style.display = 'none';
   if (socksPwWrap) socksPwWrap.style.display = 'none';
+  // 中转专用入站（v1.4.95）：勾上后端口留空自动分配、倍率预填
+  // 2×同协议普通入站（可改）；取消勾选恢复勾选前的倍率。
+  const relayCb = $('#nodes-ib-relay-only', m);
+  const relayOn = () => !!(relayCb && relayCb.checked);
+  let relayMultSaved = null;
+  const syncRelayOnly = () => {
+    const on = relayOn();
+    const portEl = $('#nodes-ib-port', m);
+    const multEl = $('#nodes-ib-multiplier', m);
+    if (portEl) portEl.placeholder = on ? '留空自动分配' : '8443';
+    if (!multEl) return;
+    if (!on) {
+      if (relayMultSaved != null) { multEl.value = relayMultSaved; relayMultSaved = null; }
+      return;
+    }
+    if (relayMultSaved == null) relayMultSaved = multEl.value;
+    multEl.value = String(relayDefaultMultiplier(IB_PROTOCOLS[$('#nodes-ib-protocol', m).value].protocol));
+  };
+  if (relayCb) onIn(m, '#nodes-ib-relay-only', 'change', syncRelayOnly);
   onIn(m, '#nodes-ib-protocol', 'change', () => {
     const v = $('#nodes-ib-protocol', m).value;
     const ss = v === 'shadowsocks' || v === 'ss2022';
@@ -2118,9 +2228,10 @@ function wireNodeIbAddModal(m) {
     if (socksUserWrap) socksUserWrap.style.display = sk ? '' : 'none';
     if (socksPwWrap) socksPwWrap.style.display = sk ? '' : 'none';
     // 备用协议默认端口（v1.4.10，切片 6）：SS／SS2022 8388、SOCKS5 1080；
-    // 只在端口空着时填，不覆盖用户手填的值。
+    // 只在端口空着时填，不覆盖用户手填的值。勾了中转专用就不填
+    // （8388／1080 不在专用端口段里，留空等后端自动分配，v1.4.95）。
     const portEl = $('#nodes-ib-port', m);
-    if (portEl && !portEl.value.trim()) {
+    if (portEl && !portEl.value.trim() && !relayOn()) {
       if (ss) portEl.value = '8388';
       else if (sk) portEl.value = '1080';
     }
@@ -2128,6 +2239,8 @@ function wireNodeIbAddModal(m) {
     if (v === 'shadowsocks') $('#nodes-ib-ss-method', m).value = 'aes-256-gcm';
     // 端口跳跃（v1.4.76，②）：换协议时端口段输入框跟着显隐。
     syncHopPorts();
+    // v1.4.95：勾了中转专用时换协议，倍率跟着重算（2×新协议普通入站）。
+    syncRelayOnly();
     // v1.4.11：提示框还开着时，内容按新协议刷新（端口／SNI／密码等口径会变）。
     ibHelpRefresh();
     // v1.4.12：换协议时证书置灰跟着刷新（TLS 协议没证书选不了）。
@@ -2145,10 +2258,16 @@ function wireNodeIbAddModal(m) {
     const tag = $('#nodes-ib-tag', m).value.trim();
     const port = parseInt($('#nodes-ib-port', m).value, 10);
     // 备用协议端口留空时走后端模板默认值（SS／SS2022 8388、SOCKS5 1080），
-    // 其他协议端口必填（v1.4.10，切片 6）。
+    // 其他协议端口必填（v1.4.10，切片 6）；中转专用入站端口留空走
+    // 后端自动分配（v1.4.95）。
     const isBackupProto = proto === 'shadowsocks' || proto === 'ss2022' || proto === 'socks';
-    if (!tag || (port && (port < 1 || port > 65535)) || (!port && !isBackupProto)) { toast('tag 与端口（1–65535）都要填', 'err'); return; }
-    const body = { inbound_tag: tag, protocol: mm.protocol, transport: mm.transport, security: mm.security, port: port || 0, listen: $('#nodes-ib-listen', m).value.trim(), sni: presetSelectValue($('#nodes-ib-sni', m), $('#nodes-ib-sni-custom', m)) };
+    const relayOnly = relayOn();
+    if (!tag || (port && (port < 1 || port > 65535)) || (!port && !isBackupProto && !relayOnly)) { toast('tag 与端口（1–65535）都要填', 'err'); return; }
+    // v1.4.95：XHTTP 入站不能勾中转专用（XHTTP 只作服务端 fallback，
+    // 不进订阅，也不出中转链接）；后端 validateInbound 也拦，这里先拦
+    // 一句，不用等后端往返。
+    if (relayOnly && proto === 'vless-xhttp') { toast('中转专用入站不支持 XHTTP：XHTTP 只作服务端 fallback，不进订阅', 'err'); return; }
+    const body = { inbound_tag: tag, protocol: mm.protocol, transport: mm.transport, security: mm.security, port: port || 0, listen: $('#nodes-ib-listen', m).value.trim(), sni: presetSelectValue($('#nodes-ib-sni', m), $('#nodes-ib-sni-custom', m)), relay_only: relayOnly };
     // v1.4.12：TLS 入站＋域名没有可用证书就拦住（先在下方节点证书里签发）。
     const block = certGateBlocks(proto, body.sni, '', '');
     if (block) { toast(block, 'err'); return; }
@@ -2196,12 +2315,15 @@ function wireNodeIbAddModal(m) {
       if (cuPass) body.upstream_password = cuPass;
     }
     try {
-      await apiPost('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds', body);
+      const r = await apiPost('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds', body);
       toast('入站已添加，节点 60 秒内应用', 'ok');
       // v1.4.13：提交成功后关掉添加弹窗、重新打开入站模板弹窗（列表已刷新，
       // 照编辑弹窗 openInboundEditModal 的做法）。提交失败走 catch，弹窗保持
       // 打开、报错显示在弹窗内，表单原样保留不用重填。
       closeModal();
+      // v1.4.95：建完中转专用入站，问要不要把指向本节点同协议普通入站的
+      // 已启用路由一并改指到新端口（手动改指，改指即改计费，不自动改）。
+      if (r && r.inbound && r.inbound.relay_only) await maybeOfferRelayRetarget(currentInboundsNodeId, currentInboundsNodeAddress, r.inbound);
       loadNodeInbounds(currentInboundsNodeId, currentInboundsNodeName);
     } catch (err2) { showInboundsError(err2.message); }
   });
@@ -2251,7 +2373,8 @@ function renderNodeInbounds(inbounds) {
   $('#nodes-443-owner').textContent = 'TCP 443：' + (tcp443 ? tcp443.inbound_tag + ' 占用' : '空闲') + '；UDP 443：' + (udp443 ? udp443.inbound_tag + ' 占用' : '空闲') + '。TCP 443 与 UDP 443 各只能一个入站占，冲突时保存会报错并写明是哪两个入站。';
   currentInboundsCache = inbounds.slice();
   // v1.4.35（P1-8）：入站列表加搜索（名称／协议／端口／SNI），条数多了再加分页。
-  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain]));
+  // v1.4.95：搜“中转专用”能筛出中转专用入站。
+  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain, inb.relay_only ? '中转专用' : '']));
   if (!filteredInbounds.length) { wrap.innerHTML = inbounds.length ? '<div class="empty">没有匹配的入站，换个关键词试试。</div>' : '<div class="empty">还没有入站。点“一键生成默认三件套”，或点“手动添加入站”。</div>'; wireInboundsSearch(); return; }
   const pgInbounds = paginateSize(filteredInbounds, inboundsPage, storedPageSize());
   inboundsPage = pgInbounds.cur;
@@ -2270,6 +2393,8 @@ function renderNodeInbounds(inbounds) {
     const dis = noCert ? ' disabled title="没有可用证书，先在下方节点证书里签发"' : '';
     return '<div class="card' + (noCert ? ' ib-no-cert' : '') + '" style="margin-bottom:12px"><div class="kv"><span>入站</span><b>' + esc(inb.inbound_tag || '') + '</b></div>' +
       '<div class="kv"><span>协议</span><b>' + esc(ibProtocolLabel(inb)) + '</b></div>' +
+      // v1.4.95：中转专用入站卡片上标出来（只出中转链接、不出直连链接）。
+      (inb.relay_only ? '<div class="kv"><span>用途</span><b>中转专用（只出中转链接）</b></div>' : '') +
       '<div class="kv"><span>端口</span><b>' + esc(String(inb.port)) + '（' + (ibIsTCP(inb) ? 'TCP' : (inb.transport === 'quic' ? 'UDP' : inb.transport)) + '）</b></div>' +
       '<div class="kv"><span>监听地址</span><b>' + esc(inb.listen || '0.0.0.0') + '</b></div>' +
       '<div class="kv"><span>SNI / 域名</span><b>' + esc(inb.sni || inb.domain || '—') + '</b></div>' +
@@ -2494,6 +2619,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-sn-wrap"><label for="nodes-ib-edit-reality-server-names">REALITY serverNames <button type="button" class="info-btn" data-info="h113" aria-label="查看说明">!</button><span class="hint" hidden>默认跟着 SNI 走，一般不用改</span></label><input id="nodes-ib-edit-reality-server-names" value="' + esc(inb.reality_server_names || '') + '" placeholder="www.example.com"></div>' +
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <button type="button" class="info-btn" data-info="h114" aria-label="查看说明">!</button><span class="hint" hidden>点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h115" aria-label="查看说明">!</button><span class="hint" hidden>默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
+    '<div><div class="checkbox-row"><input id="nodes-ib-edit-relay-only" type="checkbox"' + (inb.relay_only ? ' checked' : '') + '><label for="nodes-ib-edit-relay-only" style="margin:0;font-weight:400">中转专用入站</label></div><button type="button" class="info-btn" data-info="h201" aria-label="查看说明">!</button><span class="hint" hidden>勾上后只出中转链接、不出直连链接；端口留空自动分配，倍率默认 2×同协议普通入站</span><button type="button" class="ib-help-btn" data-ib-help="relay-only" aria-label="中转专用入站填写说明" aria-expanded="false">!</button></div>' +
     '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <button type="button" class="info-btn" data-info="h116" aria-label="查看说明">!</button><span class="hint" hidden>只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
     '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h117" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
@@ -2539,6 +2665,36 @@ function openInboundEditModal(inb) {
     if (v === 'shadowsocks' && $('#nodes-ib-edit-ss-method', m).value.indexOf('2022-') === 0) $('#nodes-ib-edit-ss-method', m).value = 'aes-256-gcm';
   };
   syncEdit();
+  // 中转专用入站（v1.4.95）：勾上后倍率预填 2×同协议普通入站（可改），
+  // 端口留空自动分配（原端口不在 10000–60000 段内时清空）；取消勾选
+  // 恢复原值。换协议时倍率跟着重算。
+  const editRelayCb = $('#nodes-ib-edit-relay-only', m);
+  const editRelayOn = () => !!(editRelayCb && editRelayCb.checked);
+  let editRelayMultSaved = null;
+  let editRelayPortSaved = null;
+  const syncEditRelayOnly = () => {
+    const on = editRelayOn();
+    const portEl = $('#nodes-ib-edit-port', m);
+    const multEl = $('#nodes-ib-edit-multiplier', m);
+    if (portEl) {
+      portEl.placeholder = on ? '留空自动分配' : '';
+      if (on) {
+        const cur = parseInt(portEl.value, 10);
+        if (!cur || cur < 10000 || cur > 60000) {
+          if (editRelayPortSaved == null) editRelayPortSaved = portEl.value;
+          portEl.value = '';
+        }
+      } else if (editRelayPortSaved != null) { portEl.value = editRelayPortSaved; editRelayPortSaved = null; }
+    }
+    if (!multEl) return;
+    if (!on) {
+      if (editRelayMultSaved != null) { multEl.value = editRelayMultSaved; editRelayMultSaved = null; }
+      return;
+    }
+    if (editRelayMultSaved == null) editRelayMultSaved = multEl.value;
+    multEl.value = String(relayDefaultMultiplier(IB_PROTOCOLS[$('#nodes-ib-edit-protocol', m).value].protocol));
+  };
+  if (editRelayCb) onIn(m, '#nodes-ib-edit-relay-only', 'change', syncEditRelayOnly);
   // v1.4.51：SOCKS5上游出口选自定义时才显示自定义地址等 4 个字段。
   const editUpModeSel = $('#nodes-ib-edit-upstream-mode', m);
   const editUpCustomWrap = $('#nodes-ib-edit-upstream-custom-wrap', m);
@@ -2547,7 +2703,7 @@ function openInboundEditModal(inb) {
   wirePresetSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m);
   wireCertSniSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m); // v1.4.13：与添加表单同一套做法
   wirePresetSelect('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', m);
-  onIn(m, '#nodes-ib-edit-protocol', 'change', syncEdit);
+  onIn(m, '#nodes-ib-edit-protocol', 'change', () => { syncEdit(); syncEditRelayOnly(); });
   onIn(m, '#nodes-ib-edit-cancel', 'click', closeModal);
   // v1.4.31（P0-1）：保存失败弹窗保持打开，错误写进编辑弹窗内的错误区
   // （与添加入站弹窗同一做法）；以前是先 showInboundsError 再 closeModal，
@@ -2561,9 +2717,13 @@ function openInboundEditModal(inb) {
     e.preventDefault();
     if (!currentInboundsNodeId || !currentEditInboundId) return;
     const tag = $('#nodes-ib-edit-tag', m).value.trim();
+    // v1.4.95：中转专用入站端口留空（0）走后端自动分配（原端口不在
+    // 10000–60000 段里时）；普通入站端口必填。XHTTP 不能勾中转专用。
+    const relayOnlyEdit = editRelayOn();
     const port = parseInt($('#nodes-ib-edit-port', m).value, 10);
     if (!tag) { showEditInboundErr('入站 tag/名称不能为空'); return; }
-    if (!port || port < 1 || port > 65535) { showEditInboundErr('端口要在 1–65535 之间'); return; }
+    if ((!port && !relayOnlyEdit) || (port && (port < 1 || port > 65535))) { showEditInboundErr('端口要在 1–65535 之间'); return; }
+    if (relayOnlyEdit && $('#nodes-ib-edit-protocol', m).value === 'vless-xhttp') { showEditInboundErr('中转专用入站不支持 XHTTP：XHTTP 只作服务端 fallback，不进订阅'); return; }
     const p = IB_PROTOCOLS[$('#nodes-ib-edit-protocol', m).value];
     const sni = presetSelectValue($('#nodes-ib-edit-sni', m), $('#nodes-ib-edit-sni-custom', m));
     // v1.4.12：TLS 入站＋域名没有可用证书就拦住（原来就是这套协议＋域名
@@ -2572,7 +2732,7 @@ function openInboundEditModal(inb) {
     if (block) { showEditInboundErr(block); return; }
     // v1.4.13：入站域名不能是泛域名（与添加表单同一道关，见 wireNodeIbAddModal）。
     if (sni.slice(0, 2) === '*.') { showEditInboundErr('入站域名不能是泛域名：把 * 改成具体子域名再提交（如 hy2ceshi.example.com）'); return; }
-    const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true' };
+    const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port: port || 0, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true', relay_only: relayOnlyEdit };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
     // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时提交；留空 = 用全局默认。
@@ -2729,6 +2889,19 @@ const IB_HELP = {
       return ['只对 REALITY 入站有效；当前协议不是 REALITY，填了也不起作用。'];
     },
   },
+  'relay-only': {
+    title: '中转专用入站',
+    body: (p) => {
+      if (p === 'vless-xhttp') return [
+        'XHTTP 入站不能勾：XHTTP 只作服务端 fallback，不进订阅，也不出中转链接。',
+      ];
+      return [
+        '填什么：这个入站是不是只给中转路由用。',
+        '选填，默认不勾（普通入站）。',
+        '建议：勾上后它只出中转链接、不出直连链接（订阅里的 A 链接不含它，B 链接才走它）；端口留空自动分配（10000–60000，避开跳跃段与已占端口），倍率默认 2×同协议普通入站、可改；建好后会问要不要把指向同协议普通入站的路由改指过来。',
+      ];
+    },
+  },
   'ss-method': {
     title: 'SS 加密方法',
     body: (p) => {
@@ -2822,6 +2995,14 @@ const IB_HELP = {
       '填什么：目标节点上入站的端口，如 REALITY 的 443、HY2 的 443。',
       '必填：1–65535。',
       '建议：跟目标节点入站模板里的端口填成一致，不然转过去没人接。',
+    ],
+  },
+  'route-target-inbound': {
+    title: '目标入站',
+    body: () => [
+      '填什么：这条路由要转到目标节点上的哪个入站。',
+      '选填：选了自动填落地端口和协议；选“手动填端口”就自己填。',
+      '建议：中转流量想单独计倍率时，选标了“中转专用”的入站——它的倍率是普通入站的 2 倍；没建专用入站时选普通入站，B 链接和 A 链接按同一个倍率计。',
     ],
   },
   'route-proto': {
@@ -3303,6 +3484,8 @@ const INFO_NOTES = {
   "h198": {"title": "节点列表", "body": "重复是指协议、服务器、端口、凭据全相同。连通性检测只证明端口开着、服务器在，不能证明账号密码对。解析失败的行标出来，好的照常用；未解析、原样导出的行导出时按原链接原样发出。", "tut": null},
   "h199": {"title": "导出分发", "body": "节点保持原名导出，组名是订阅链接的域名。生成的订阅链接是现拼的、只含选中的节点；点记录这次分发时链接一并存入记录，删记录时链接跟着删。分出去的节点是别家机场的，可能违反那家机场的规定。", "tut": null},
   "h200": {"title": "分发记录", "body": "补发时点名字旁边的复制图标。删记录时链接跟着删。记录不写节点库、不进订阅。", "tut": null},
+  "h201": {"title": "中转专用入站", "body": "勾上后这个入站只出中转链接、不出直连链接：订阅里的 A 链接不含它，B 链接才走它。端口留空自动分配（10000–60000，避开跳跃段与已占端口）。倍率默认 2×同协议普通入站，可改。XHTTP 入站不能勾（XHTTP 只作服务端 fallback）。建好后问要不要把指向同协议普通入站的路由改指过来。", "tut": "nodes"},
+  "h202": {"title": "目标入站", "body": "选了自动填落地端口和协议；中转专用入站标出来了。选“手动填端口”就自己填。", "tut": "nodes"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
