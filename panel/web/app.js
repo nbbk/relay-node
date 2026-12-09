@@ -1836,7 +1836,7 @@ function openRelayRouteModal(route) {
     targetSel.innerHTML = '<option value="">手动填端口</option>';
     if (!nodeId) return;
     try {
-      const r = await apiGet('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
+      const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
       const list = r.inbounds || [];
       for (const inb of list) {
         if (!inb.enabled) continue;
@@ -1906,7 +1906,32 @@ function openRelayRouteModal(route) {
 // 新增接口。没匹配的路由时静默返回，不打扰。
 async function maybeOfferRelayRetarget(nodeId, nodeAddr, created) {
   let routes = [];
-  try { const r = await apiGet('/api/v1/relay-routes'); routes = r.routes || r.items || []; } catch (e) { return; }
+  try {
+    // v1.4.96：拉路由要带中转机编号（与 loadRelayRoutes 同款；1.4.95
+    // 这里调了一个不存在的函数名、报错又被 catch 吞掉，确认框恒不弹）：
+    // 管理面板登记多台远程面板时后端没法默认，不带编号回空列表。
+    // 已选好中转机直接拉那台；没选时先拉本机，拿到 local_relay=false
+    // 且未 proxied 再选 realm 在跑的那台重拉。
+    if (relayRemotesCache === null) {
+      try {
+        const rr = await api('/api/v1/central/remotes');
+        relayRemotesCache = (rr.remotes || []).map((x) => ({ id: x.id, name: x.name || x.id, realm: !!x.realm_running }));
+      } catch (e) { relayRemotesCache = []; }
+    }
+    let r;
+    if (relayPanelId) {
+      r = await api('/api/v1/relay-routes?zhexuexi_panel_id=' + encodeURIComponent(relayPanelId));
+    } else {
+      r = await api('/api/v1/relay-routes');
+      if (r.local_relay === false && !r.proxied && relayRemotesCache.length) {
+        const withRealm = relayRemotesCache.find((x) => x.realm) || relayRemotesCache[0];
+        relayPanelId = withRealm.id;
+        relayPanelName = withRealm.name;
+        r = await api('/api/v1/relay-routes?zhexuexi_panel_id=' + encodeURIComponent(relayPanelId));
+      }
+    }
+    routes = r.routes || r.items || [];
+  } catch (e) { return; }
   const proto = created.transport === 'quic' ? 'udp' : 'tcp';
   const matches = [];
   for (const rt of routes) {

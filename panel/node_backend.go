@@ -353,6 +353,20 @@ func (n *nodeBackendStore) load() {
 			normalizeUpstreamMode(&node.Inbounds[i])
 		}
 	}
+	// v1.4.96 回填：1.4.95 建的中转专用 VLESS+REALITY 入站 Flow 存
+	// 空，与订阅链接生成器的 vision 默认不一致，B 链接连不上；启
+	// 动时把这类入站的 Flow 补成 xtls-rprx-vision。只改内存，下次
+	// saveLocked 时自然落盘（与上面 v1.4.51 迁移同款）；agent 配置
+	// ETag 是版本＋内容哈希，Flow 一变 ETag 就变，agent 下次拉取
+	// 必回 200，不用 bump ConfigVersion。XHTTP／HY2 不碰。
+	for _, node := range d.Nodes {
+		if node == nil {
+			continue
+		}
+		for i := range node.Inbounds {
+			backfillRelayVisionFlow(&node.Inbounds[i])
+		}
+	}
 	n.data = d
 }
 

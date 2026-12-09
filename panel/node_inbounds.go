@@ -943,6 +943,23 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 	// 归一化：非法值→follow，非 custom 清字段，老开关同步成
 	// mode==follow（新建与编辑都走这里，下发文档里的老开关永不为 nil）。
 	normalizeUpstreamMode(in)
+	// 中转专用 VLESS+REALITY 入站的 Flow 写死 xtls-rprx-vision
+	// （v1.4.96）：订阅链接生成器空 Flow 默认补 vision
+	// （node_backend_sub.go），agent 按存值渲染、空就不带 flow，
+	// 带 vision 的客户端对上没 flow 的服务端用户会失败；存值与链
+	// 接必须一致。新建与改勾为中转专用都走这里（编辑表单不发
+	// flow，留空不改；空着的就是要补的）。
+	backfillRelayVisionFlow(in)
+}
+
+// backfillRelayVisionFlow 中转专用 VLESS+REALITY 入站 Flow 为空时补
+// xtls-rprx-vision（v1.4.96）。XHTTP 不碰（transport=xhttp，Vision
+// 在 Xray 里非法），HY2 没有 flow 概念。
+func backfillRelayVisionFlow(in *NodeInbound) {
+	if in.RelayOnly && strings.TrimSpace(in.Flow) == "" &&
+		in.Protocol == "vless" && in.Transport == "reality" && in.Security == "reality" {
+		in.Flow = "xtls-rprx-vision"
+	}
 }
 
 // handleNodeInboundsCreate POST /api/v1/nodes/{id}/inbounds：添加入站。
