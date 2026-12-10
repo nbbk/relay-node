@@ -123,6 +123,13 @@ type nodeTrafficReport struct {
 	Inbounds    []nodeTrafficInboundEntry `json:"inbounds"`
 	Online      []nodeTrafficOnlineEntry  `json:"online"`
 	Health      *nodeTrafficHealth        `json:"health"`
+	// 上游能力探测（v1.4.99，agent 0.1.18 起随 60 秒上报带
+	// upstream_caps，元素 {host, port, ipv6, udp}；未探测到的上游
+	// 不在列表里，按未探测处理）。omitempty——老 agent 不发该字段
+	// 时不清空存量（与 Health.IPv6 同款口径；decodeJSON 全局
+	// DisallowUnknownFields，缺字段会让新 agent 的上报整单 400，
+	// 见 1.4.75 的教训）。
+	UpstreamCaps []UpstreamCap `json:"upstream_caps,omitempty"`
 }
 
 // ---------- 窗口去重表（落盘） ----------
@@ -478,6 +485,25 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 				}
 			}
 			node.HealthWatchdogAlert = h.WatchdogAlert
+		}
+		// 上游能力探测（v1.4.99，agent 0.1.18 起随 60 秒上报带
+		// upstream_caps）：不依赖 Health 在不在——上报带了就整体替
+		// 换（空地址／非法端口的条目丢掉，最多留 64 条，防异常上报
+		// 撑大 nodes.json）；没带（nil，老 agent）不清空存量。未探
+		// 测到的上游不在列表里，前端按“未探测”显示、自动档按只用 IPv4。
+		if req.UpstreamCaps != nil {
+			caps := make([]UpstreamCap, 0, len(req.UpstreamCaps))
+			for _, c := range req.UpstreamCaps {
+				if strings.TrimSpace(c.Host) == "" || c.Port < 1 || c.Port > 65535 {
+					continue
+				}
+				caps = append(caps, UpstreamCap{Host: strings.TrimSpace(c.Host), Port: c.Port, IPv6: c.IPv6, UDP: c.UDP})
+				if len(caps) >= 64 {
+					break
+				}
+			}
+			node.UpstreamCaps = caps
+			node.UpstreamCapsAt = now
 		}
 		_ = s.nodes.saveLocked()
 	}

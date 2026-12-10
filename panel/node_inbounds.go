@@ -288,6 +288,18 @@ func validateInbound(in NodeInbound) string {
 			return "自定义上游密码最多 256 个字"
 		}
 	}
+	// 出口 IP 版本（v1.4.99）：只能是三档；直连入站上 v4／v6 没意义
+	// （归一化会清掉，这里拦直接调 validateInbound 的非法值）。
+	switch strings.TrimSpace(in.EgressIPVersion) {
+	case "", "auto", "v4", "v6":
+	default:
+		return "出口 IP 版本不对：只能是自动、只用 IPv4、只用 IPv6"
+	}
+	if in.UpstreamMode == "direct" {
+		if v := strings.TrimSpace(in.EgressIPVersion); v == "v4" || v == "v6" {
+			return "出口 IP 版本只对走上游的入站有效：直连入站不用选"
+		}
+	}
 	// 中转专用（v1.4.95）：XHTTP 只作服务端 fallback，本身就不进订阅，
 	// 当中转专用没有意义，直接拦住；端口须在 10000–60000 之间（与随
 	// 机分配同段，用户平时不用手填这个端口，它只出现在路由目标里）。
@@ -565,10 +577,14 @@ func nodeIDFromPath(r *http.Request) (int64, bool) {
 // （v1.4.22：linkable／link_reason 由 backendInboundLinkable 算，
 // 前端据此置灰「复制链接」「二维码」按钮并写明原因；不进 config，
 // 只在列表响应里现算）。
+// v1.4.99：UpstreamCap 是这条入站生效的上游的探测结果（按
+// host:port 匹配，见 upstreamCapFor）；nil＝没探到（没配上游、
+// 直连、或 agent 还没上报），前端显示“未探测”，自动档按只用 IPv4。
 type nodeInboundListItem struct {
 	NodeInbound
 	Linkable   bool   `json:"linkable"`
 	LinkReason string `json:"link_reason,omitempty"`
+	UpstreamCap *UpstreamCap `json:"upstream_cap,omitempty"`
 }
 
 // handleNodeInboundsList GET /api/v1/nodes/{id}/inbounds：入站列表
@@ -588,23 +604,36 @@ func (s *Server) handleNodeInboundsList(w http.ResponseWriter, r *http.Request) 
 	}
 	inbounds := sanitizedInbounds(node.Inbounds)
 	upstreamHost := node.UpstreamHost
+	upstreamPort := node.UpstreamPort
+	nodeIPv6 := node.IPv6
+	upstreamCaps := node.UpstreamCaps
+	// 上游能力探测（v1.4.99）：锁内先按 host:port 配好每条入站的
+	// 探测结果（upstreamCapFor 读 node.UpstreamCaps，解锁后再读
+	// node 会竞态）；items 里只带算好的结果。
+	caps := make([]*UpstreamCap, len(inbounds))
+	for i := range inbounds {
+		caps[i] = upstreamCapFor(node, &inbounds[i])
+	}
 	s.nodes.mu.Unlock()
 	items := make([]nodeInboundListItem, 0, len(inbounds))
-	for _, in := range inbounds {
+	for idx, in := range inbounds {
 		// 中转专用入站不出直连单条链接（v1.4.95）：linkable 置 false
 		// 并附原因，卡片上的“复制链接／二维码”按钮随之置灰。这里不
 		// 动 backendInboundLinkable——它是 A/B 共用的事实来源，中转
 		// （B）链接还要走它。
 		if in.RelayOnly {
-			items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: false, LinkReason: "中转专用入站只出中转链接，不支持单条直连链接"})
+			items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: false, LinkReason: "中转专用入站只出中转链接，不支持单条直连链接", UpstreamCap: caps[idx]})
 			continue
 		}
 		ok, reason := backendInboundLinkable(in)
-		items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: ok, LinkReason: reason})
+		items = append(items, nodeInboundListItem{NodeInbound: in, Linkable: ok, LinkReason: reason, UpstreamCap: caps[idx]})
 	}
 	// v1.4.48：回包带 upstream_host，前端据此决定入站编辑框里的
 	// “走上游代理”开关置灰与否、卡片出口行显不显示。
-	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "upstream_host": upstreamHost, "inbounds": items}))
+	// v1.4.99：再带 upstream_port（添加表单跟随节点时配对探测结果
+	// 用）、ipv6（“只用 IPv6”能不能选要看节点有没有 v6）与
+	// upstream_caps（整张探测表，添加表单自定义上游按地址端口查）。
+	writeJSON(w, 200, okResp(map[string]any{"node_id": id, "upstream_host": upstreamHost, "upstream_port": upstreamPort, "ipv6": nodeIPv6, "upstream_caps": upstreamCaps, "inbounds": items}))
 }
 
 // handleNodeInboundLink GET /api/v1/nodes/{id}/inbounds/{inbound_id}/link?user_id=...
@@ -778,6 +807,10 @@ type inboundRequest struct {
 	UpstreamPort       int     `json:"upstream_port,omitempty"`
 	UpstreamUsername   string  `json:"upstream_username,omitempty"`
 	UpstreamPassword   string  `json:"upstream_password,omitempty"`
+	// EgressIPVersion 出口 IP 版本（v1.4.99）：auto／v4／v6；空串＝
+	// 没带＝不改（新建默认 auto，由 normalizeEgressIPVersion 补）。
+	// 只在 follow／custom 入站上有意义，direct 上归一化清掉。
+	EgressIPVersion    string  `json:"egress_ip_version,omitempty"`
 	// RelayOnly 中转专用入站（v1.4.95）：指针，nil＝没带这个字段＝不改；
 	// 新建时没带＝普通入站。编辑弹窗与添加表单始终带这个字段（复选框
 	// 恒有值）；只发 enabled 的开关切换不带，不会误清。
@@ -892,6 +925,13 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 		in.UpstreamPort = 0
 		in.UpstreamUsername = ""
 		in.UpstreamPassword = ""
+	}
+	// 出口 IP 版本（v1.4.99）：带了就写（空串＝没带＝不改）；非法值
+	// 与 direct 上的值由末尾的 normalizeEgressIPVersion 处理
+	// （非法→auto，direct→清掉），validateInbound 再拦一遍直接调
+	// 用的非法值。
+	if req.EgressIPVersion != "" {
+		in.EgressIPVersion = strings.TrimSpace(req.EgressIPVersion)
 	}
 	if req.Enabled != nil {
 		in.Enabled = *req.Enabled

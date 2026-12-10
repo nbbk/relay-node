@@ -97,6 +97,13 @@ type BackendNode struct {
 	UpstreamPort     int    `json:"upstream_port,omitempty"`
 	UpstreamUsername string `json:"upstream_username,omitempty"`
 	UpstreamPassword string `json:"upstream_password,omitempty"`
+	// UpstreamCaps 上游能力探测结果（v1.4.99，agent 0.1.18 起随 60
+	// 秒上报带 upstream_caps，面板按上报整体替换）；UpstreamCapsAt
+	// 是收到那次上报的时间（unix 秒，0＝从没收到过）。老 agent
+	// 不发该字段时不清空存量（与 IPv6 同款口径）；上报里没出现
+	// 的上游按未探测处理（前端显示“未探测”，自动档按只用 IPv4）。
+	UpstreamCaps   []UpstreamCap `json:"upstream_caps,omitempty"`
+	UpstreamCapsAt int64         `json:"upstream_caps_at,omitempty"`
 	// InboundTraffic 各入站累计流量（v1.4.4）：tag → [上行, 下行]
 	// （原始字节，不乘倍率；agent 每次上报累加，随节点存 nodes.json）。
 	InboundTraffic map[string][2]int64 `json:"inbound_traffic,omitempty"`
@@ -203,6 +210,13 @@ type NodeInbound struct {
 	// 只在管理接口视图里算（sanitizedInbound），不落盘、不下发——
 	// agent 读的是 UpstreamPassword 本身。
 	UpstreamHasPassword bool   `json:"upstream_has_password,omitempty"`
+	// EgressIPVersion 出口 IP 版本（v1.4.99）：配了上游的入站才有
+	// 意义。auto＝自动（节点与上游都有 v6 才走 v6、经上游，缺一个
+	// 就只走 v4，绝不直连）、v4＝只用 IPv4、v6＝只用 IPv6。
+	// 空串＝老数据，按 auto；direct 入站上不存（归一化清掉）。
+	// 下发给 agent（configDocOf 原样带入站对象）与订阅链接
+	// （egress_ip_version 参数）共用同一字段名、同一组值。
+	EgressIPVersion string `json:"egress_ip_version,omitempty"`
 	// RelayOnly 中转专用入站（v1.4.95）：只出中转（B）链接、不出直连
 	// （A）链接。订阅 A 分支跳过它；B 分支仍由 twin 路由匹配驱动（路由
 	// 目标端口＝本入站端口时 B 从它出）。老数据缺字段即 false，不受影响。
@@ -239,6 +253,115 @@ func normalizeUpstreamMode(in *NodeInbound) {
 		in.UpstreamPassword = ""
 	}
 	in.Upstream = boolPtr(in.UpstreamMode == "follow")
+	// 出口 IP 版本（v1.4.99）：与上游档位一起归一化。
+	normalizeEgressIPVersion(in)
+}
+
+// normalizeEgressIPVersion 归一化一条入站的出口 IP 版本（v1.4.99）：
+// 非法值→auto；直连入站上这个字段没意义，清掉（不留过期值）；
+// follow／custom 且空着→auto（老数据缺字段即 auto）。只改内存，
+// 落盘走调用方的 saveLocked（与 normalizeUpstreamMode 同款）。
+func normalizeEgressIPVersion(in *NodeInbound) {
+	if in.UpstreamMode == "direct" {
+		in.EgressIPVersion = ""
+		return
+	}
+	switch strings.TrimSpace(in.EgressIPVersion) {
+	case "v4", "v6":
+		in.EgressIPVersion = strings.TrimSpace(in.EgressIPVersion)
+	default:
+		in.EgressIPVersion = "auto"
+	}
+}
+
+// effectiveEgressIPVersion 一条入站生效的出口 IP 版本（v1.4.99）：
+// 空串／非法值都按 auto；direct 入站也返回 auto（调用方只在有上游
+// 的入站上用它，direct 上它没意义）。
+func effectiveEgressIPVersion(in NodeInbound) string {
+	switch strings.TrimSpace(in.EgressIPVersion) {
+	case "v4":
+		return "v4"
+	case "v6":
+		return "v6"
+	default:
+		return "auto"
+	}
+}
+
+// UpstreamCap agent 上报的一条上游能力探测结果（v1.4.99，agent
+// 0.1.18 起随 60 秒上报带 upstream_caps）：host／port 标识是哪个
+// 上游（与入站生效的上游地址端口匹配）；ipv6＝经该上游连 IPv6
+// 目标通不通，udp＝经该上游的 UDP ASSOCIATE 通不通；未探测到的
+// 按 false 计（agent 不发这条记录时面板按“未探测”处理，不按
+// 支持处理）。
+type UpstreamCap struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	IPv6 bool   `json:"ipv6"`
+	UDP  bool   `json:"udp"`
+}
+
+// upstreamCapFor 一条入站生效的上游的探测结果（v1.4.99）：按
+// host:port 在节点上报的 UpstreamCaps 里匹配。direct 入站没有
+// 上游、跟随节点但节点没配上游、自定义但地址没填时返回 nil；
+// 上报里没有这条上游时也返回 nil（未探测到，按不支持处理）。
+func upstreamCapFor(node *BackendNode, in *NodeInbound) *UpstreamCap {
+	if node == nil || in == nil {
+		return nil
+	}
+	var host string
+	var port int
+	switch in.UpstreamMode {
+	case "custom":
+		host, port = strings.TrimSpace(in.UpstreamHost), in.UpstreamPort
+	case "follow":
+		host, port = strings.TrimSpace(node.UpstreamHost), node.UpstreamPort
+	default:
+		return nil
+	}
+	if host == "" || port < 1 {
+		return nil
+	}
+	for i := range node.UpstreamCaps {
+		c := &node.UpstreamCaps[i]
+		if strings.EqualFold(strings.TrimSpace(c.Host), host) && c.Port == port {
+			return c
+		}
+	}
+	return nil
+}
+
+// egressV6Selectable “只用 IPv6”这档能不能选（v1.4.99）：节点与
+// 上游都有 v6 才能选，否则返回 false 与一句原因（前端据此置灰
+// 选项并写明原因；后端保存时不硬拦——老 agent 还没上报探测结果
+// 时管理员仍能先选，生效以 agent 侧为准，失败只会不通、绝不回
+// 落直连）。原因文案不写具体节点名、IP、域名或数值（通用说法）。
+func egressV6Selectable(node *BackendNode, in *NodeInbound) (bool, string) {
+	if node == nil || in == nil {
+		return false, "上游还没上报探测结果"
+	}
+	if in.UpstreamMode == "direct" {
+		return false, "直连入站不用选出口 IP 版本"
+	}
+	if strings.TrimSpace(node.IPv6) == "" {
+		return false, "节点没有 IPv6 地址"
+	}
+	// 跟随节点但节点没配上游、自定义但地址没填时，探测表里不可能
+	// 有这条上游——先报这个原因，别报“还没上报探测结果”误导。
+	if in.UpstreamMode == "follow" && strings.TrimSpace(node.UpstreamHost) == "" {
+		return false, "节点没配上游"
+	}
+	if in.UpstreamMode == "custom" && (strings.TrimSpace(in.UpstreamHost) == "" || in.UpstreamPort < 1) {
+		return false, "先填自定义上游地址与端口"
+	}
+	cap := upstreamCapFor(node, in)
+	if cap == nil {
+		return false, "上游还没上报探测结果"
+	}
+	if !cap.IPv6 {
+		return false, "上游不支持 IPv6"
+	}
+	return true, ""
 }
 
 // ---------- §4.4 RelayRoute（中转路由） ----------
@@ -1045,6 +1168,10 @@ func (s *Server) nodeDetailPayload(node *BackendNode) map[string]any {
 	return map[string]any{
 		"node": nodeRow, "inbounds": sanitizedInbounds(node.Inbounds), "users": []any{},
 		"traffic": s.nodeBackendTrafficBlock(node), "backend_health": s.nodeBackendHealthMapWithTLS(node, time.Now()),
+		// 上游能力探测（v1.4.99）：节点详情页“上游 SOCKS5 代理”一节
+		// 据此显示每条上游的 IPv6／UDP 探测结果；空＝从没收到过，
+		// 前端显示“未探测”。
+		"upstream_caps": node.UpstreamCaps, "upstream_caps_at": node.UpstreamCapsAt,
 	}
 }
 

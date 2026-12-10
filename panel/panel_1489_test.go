@@ -53,15 +53,15 @@ func TestVersion1489(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.98" {
-		t.Fatalf("VERSION 文件应为 1.4.98，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.99" {
+		t.Fatalf("VERSION 文件应为 1.4.99，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.98** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.98")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.99** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.99")
 	}
 	if !strings.Contains(string(tut), "Clash YAML") {
 		t.Fatal("TUTORIAL.md 订阅转换一节应提到 Clash YAML（1.4.93 起 /sc/ 返回 Clash YAML）")

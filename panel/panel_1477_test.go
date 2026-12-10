@@ -19,22 +19,23 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// TestVersion1477 版本号与 VERSION 文件都是 1.4.98（1.4.97 起断言同步到 1.4.97）。
+// TestVersion1477 版本号与 VERSION 文件都是 1.4.99。
 func TestVersion1477(t *testing.T) {
-	if Version != "1.4.98" {
-		t.Fatalf("Version 应为 1.4.98，实际 %q", Version)
+	if Version != "1.4.99" {
+		t.Fatalf("Version 应为 1.4.99，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.98" {
-		t.Fatalf("VERSION 文件应为 1.4.98，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.99" {
+		t.Fatalf("VERSION 文件应为 1.4.99，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1477 CHANGELOG 有 v1.4.98 一节（置顶，在 v1.4.97 之上），
-// 写明 1.4.98 的内容（感叹号、说明弹窗、入站编辑）；v1.4.97 一节仍在下面，仍提
+// TestChangelog1477 CHANGELOG 有 v1.4.99 一节（置顶，在 v1.4.98 之上），
+// 写明 1.4.99 的内容（出口 IP 版本、上游能力探测、egress_ip_version）；v1.4.98 一节仍在下面，仍提
+// 感叹号、说明弹窗、入站编辑（历史不动）；v1.4.97 一节仍在下面，仍提
 // 普通、Flow、回填（历史不动）；v1.4.96 一节仍在下面，仍提
 // 确认框、下拉、Flow（历史不动）；v1.4.95 一节仍在下面，仍提
 // 中转专用、倍率（历史不动）；v1.4.94 一节仍在下面，仍提
@@ -62,20 +63,34 @@ func TestChangelog1477(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.98") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.98 一节")
+	if !strings.Contains(s, "### v1.4.99") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.99 一节")
 	}
-	if strings.Index(s, "### v1.4.98") > strings.Index(s, "### v1.4.97") {
-		t.Fatal("CHANGELOG.md 里 v1.4.98 一节应在 v1.4.97 之上（置顶）")
+	if strings.Index(s, "### v1.4.99") > strings.Index(s, "### v1.4.98") {
+		t.Fatal("CHANGELOG.md 里 v1.4.99 一节应在 v1.4.98 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.98"):]
+	sec := s[strings.Index(s, "### v1.4.99"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"感叹号", "说明弹窗", "入站编辑"} {
+	for _, want := range []string{"出口 IP 版本", "上游能力探测", "egress_ip_version"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.98 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.99 一节应提到：%s", want)
 		}
+	}
+
+	// v1.4.98 一节仍在下面，历史内容不动：仍提 感叹号、说明弹窗、入站编辑。
+	sec98 := s[strings.Index(s, "### v1.4.98"):]
+	if i := strings.Index(sec98[10:], "\n### v"); i >= 0 {
+		sec98 = sec98[:10+i]
+	}
+	for _, want := range []string{"感叹号", "说明弹窗", "入站编辑"} {
+		if !strings.Contains(sec98, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.98 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.98") > strings.Index(s, "### v1.4.97") {
+		t.Fatal("CHANGELOG.md 里 v1.4.98 一节应在 v1.4.97 之上（历史）")
 	}
 
 	// v1.4.97 一节仍在下面，历史内容不动：仍提 普通、Flow、回填。
@@ -313,14 +328,14 @@ func TestChangelog1477(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.98（1.4.98 起同步到 1.4.98）。
+// TestTutorialVersion1477 仓库教程的版本现状句是 1.4.99。
 func TestTutorialVersion1477(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.98** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.98")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.99** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.99")
 	}
 }
 

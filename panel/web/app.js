@@ -1365,6 +1365,55 @@ function inboundUpstreamMode(inb) {
   if (m === 'follow' || m === 'custom' || m === 'direct') return m;
   return (inb.upstream === undefined || !!inb.upstream) ? 'follow' : 'direct';
 }
+// 出口 IP 版本（v1.4.99）：auto＝自动（默认）、v4＝只用 IPv4、
+// v6＝只用 IPv6；老数据没 egress_ip_version 时按 auto（与后端
+// normalizeEgressIPVersion 同口径）。只在走上游（follow／custom）
+// 的入站上有意义，直连入站不显示。
+function inboundEgressVersion(inb) {
+  const v = String((inb || {}).egress_ip_version || '').trim();
+  return v === 'v4' || v === 'v6' ? v : 'auto';
+}
+function egressVersionLabel(v) {
+  return v === 'v4' ? '只用 IPv4' : v === 'v6' ? '只用 IPv6' : '自动';
+}
+// upstreamCapLookup 在探测表里找一条上游的探测结果（v1.4.99）：
+// caps 是 [{host, port, ipv6, udp}]，按 host:port 匹配（地址忽略
+// 大小写与首尾空格）；找不到返回 null＝未探测到，按不支持处理。
+function upstreamCapLookup(caps, host, port) {
+  const h = String(host || '').trim().toLowerCase();
+  const p = Number(port) || 0;
+  if (!h || !p) return null;
+  const list = Array.isArray(caps) ? caps : [];
+  return list.find((c) => c && String(c.host || '').trim().toLowerCase() === h && Number(c.port) === p) || null;
+}
+// egressV6Check “只用 IPv6”这档能不能选（v1.4.99）：节点与上游
+// 都有 v6 才能选，否则返回 {ok:false, reason}（前端据此置灰选项
+// 并写明原因；原因文案是通用说法，不写具体节点名、IP、域名或数值）。
+// mode 是入站上游档位（follow／custom／direct）；host／port 是生效
+// 的上游地址端口（follow 用节点上配的，custom 用表单里填的）。
+function egressV6Check(mode, host, port, nodeIPv6, caps) {
+  if (mode === 'direct') return { ok: false, reason: '直连入站不用选出口 IP 版本' };
+  if (!String(nodeIPv6 || '').trim()) return { ok: false, reason: '节点没有 IPv6 地址' };
+  if (mode === 'custom' && (!String(host || '').trim() || !Number(port))) return { ok: false, reason: '先填自定义上游地址与端口' };
+  if (mode === 'follow' && !String(host || '').trim()) return { ok: false, reason: '节点没配上游' };
+  const cap = upstreamCapLookup(caps, host, port);
+  if (!cap) return { ok: false, reason: '上游还没上报探测结果' };
+  if (!cap.ipv6) return { ok: false, reason: '上游不支持 IPv6' };
+  return { ok: true, reason: '' };
+}
+// upstreamCapLabel 一条探测结果的文案（v1.4.99）：cap 为 null＝
+// 未探测（自动档按只用 IPv4）；否则 IPv6 与 UDP 各一项，支持／不支持。
+function upstreamCapLabel(cap) {
+  if (!cap) return '未探测（自动按只用 IPv4）';
+  return 'IPv6：' + (cap.ipv6 ? '支持' : '不支持') + '；UDP：' + (cap.udp ? '支持' : '不支持');
+}
+// upstreamCapsLabel 整张探测表的文案（v1.4.99，节点详情页用）：
+// 空表＝从没收到过，显示“未探测”；否则每条上游一行地址端口加两项结果。
+function upstreamCapsLabel(caps) {
+  const list = Array.isArray(caps) ? caps : [];
+  if (!list.length) return '未探测（等节点上报）';
+  return list.map((c) => String(c.host || '') + ':' + (c.port || '—') + '（IPv6：' + (c.ipv6 ? '支持' : '不支持') + '，UDP：' + (c.udp ? '支持' : '不支持') + '）').join('；');
+}
 // 一条入站的SOCKS5上游出口文案（v1.4.51，v1.4.61 改文案）：卡片SOCKS5上游出口行与
 // 详情汇总共用。upHost 是节点级上游地址（空＝没配）；跟随节点且节点没
 // 配上游时是直连（未配上游）；显式选直连时是直连（不走代理）。
@@ -1529,6 +1578,10 @@ function nodeDetailModalHtml(d, nodeName, nodeId, linkModeEditable) {
     // v1.4.51：走上游的入站汇总（只读一行，不做第二处开关）；节点没
     // 配上游且没有自定义上游的入站时整行不渲染。
     ((upHost || (d.inbounds || []).some((ib) => inboundUpstreamMode(ib) === 'custom')) ? '<div class="kv"><span>走上游的入站</span><b id="node-upstream-inbounds">' + esc(upstreamInboundsLabel(d.inbounds, upHost)) + '</b></div>' : '') +
+    // v1.4.99：上游能力探测（agent 随 60 秒上报带 upstream_caps）——
+    // 每条上游的 IPv6／UDP 各一项；从没收到过时显示“未探测”，自
+    // 动档按只用 IPv4。
+    '<div class="kv"><span>上游能力探测</span><b id="node-upstream-caps">' + esc(upstreamCapsLabel(d.upstream_caps)) + '</b></div>' +
     upstreamForm +
     '<h3>流量（本期按人合计）</h3>' +
     '<div class="kv"><span>本期上行／下行</span><b>' + esc(fmtBytes(tr.up_period || 0)) + ' ／ ' + esc(fmtBytes(tr.down_period || 0)) + '</b></div>' +
@@ -1992,6 +2045,9 @@ let currentInboundsNodeId = null;
 let currentInboundsNodeName = '';
 let currentInboundsNodeAddress = '';
 let currentInboundsNodeUpstreamHost = ''; // v1.4.48：当前入站列表所属节点的上游地址（空＝没配上游）
+let currentInboundsNodeUpstreamPort = 0; // v1.4.99：节点上游端口（添加表单跟随节点时配对探测结果用）
+let currentInboundsNodeIPv6 = ''; // v1.4.99：节点上报的 IPv6 地址（空＝本机无 v6，“只用 IPv6”不可选）
+let currentInboundsNodeCaps = []; // v1.4.99：节点上报的上游能力探测表 [{host, port, ipv6, udp}]
 let currentEditInboundId = null;
 let inboundsSearch = ''; // v1.4.35（P1-8）：入站列表搜索词
 let inboundsPage = 1; // v1.4.35（P1-8）：入站列表当前页
@@ -2229,8 +2285,39 @@ function wireNodeIbAddModal(m) {
   // 游就是直连）。选自定义时才显示自定义地址等 4 个字段。
   const upModeSel = $('#nodes-ib-upstream-mode', m);
   const upCustomWrap = $('#nodes-ib-upstream-custom-wrap', m);
-  const syncUpstreamCustom = () => { if (upCustomWrap) upCustomWrap.style.display = upModeSel && upModeSel.value === 'custom' ? '' : 'none'; };
+  const syncUpstreamCustom = () => { if (upCustomWrap) upCustomWrap.style.display = upModeSel && upModeSel.value === 'custom' ? '' : 'none'; syncEgressVersion(); };
+  // 出口 IP 版本（v1.4.99）：只在走上游（follow／custom）时显示，
+  // 直连时整行藏起来；“只用 IPv6”按节点 v6＋生效上游的探测结果置
+  // 灰并写明原因（跟随节点用节点上配的上游，自定义用表单里填的）。
+  const egressWrap = $('#nodes-ib-egress-version-wrap', m);
+  const egressSel = $('#nodes-ib-egress-version', m);
+  const egressNote = $('#nodes-ib-egress-version-note', m);
+  function syncEgressVersion() {
+    const mode = upModeSel ? upModeSel.value : 'follow';
+    const show = mode === 'follow' || mode === 'custom';
+    if (egressWrap) egressWrap.style.display = show ? '' : 'none';
+    if (!show || !egressSel) return;
+    let host = '';
+    let port = 0;
+    if (mode === 'custom') {
+      host = ($('#nodes-ib-upstream-host', m).value || '').trim();
+      port = parseInt(($('#nodes-ib-upstream-port', m).value || '').trim(), 10) || 0;
+    } else {
+      host = currentInboundsNodeUpstreamHost || '';
+      port = currentInboundsNodeUpstreamPort || 0;
+    }
+    const chk = egressV6Check(mode, host, port, currentInboundsNodeIPv6, currentInboundsNodeCaps);
+    const v6opt = egressSel.querySelector('option[value="v6"]');
+    if (v6opt) { v6opt.disabled = !chk.ok; v6opt.title = chk.ok ? '' : chk.reason; }
+    if (!chk.ok && egressSel.value === 'v6') egressSel.value = 'auto';
+    if (egressNote) {
+      egressNote.hidden = chk.ok;
+      egressNote.textContent = chk.ok ? '' : '只用 IPv6 暂不可选：' + chk.reason;
+    }
+  }
   if (upModeSel) { syncUpstreamCustom(); onIn(m, '#nodes-ib-upstream-mode', 'change', syncUpstreamCustom); }
+  onIn(m, '#nodes-ib-upstream-host', 'input', syncEgressVersion);
+  onIn(m, '#nodes-ib-upstream-port', 'input', syncEgressVersion);
   // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时显示端口段输入框；
   // 其他协议填了后端也拦（validateInbound），前端先藏起来。
   const hopWrap = $('#nodes-ib-hop-ports-wrap', m);
@@ -2342,6 +2429,8 @@ function wireNodeIbAddModal(m) {
     if (hpAdd && hpAdd.trim()) body.hop_ports = hpAdd.trim();
     const upModeAdd = upModeSel ? upModeSel.value : 'follow';
     body.upstream_mode = upModeAdd;
+    // v1.4.99：出口 IP 版本只在走上游时提交（直连不发，后端归一化也会清掉）。
+    if (upModeAdd !== 'direct' && egressSel) body.egress_ip_version = egressSel.value;
     if (upModeAdd === 'custom') {
       const cuHost = $('#nodes-ib-upstream-host', m).value.trim();
       const cuPort = parseInt($('#nodes-ib-upstream-port', m).value, 10);
@@ -2397,6 +2486,11 @@ async function loadNodeInbounds(nodeId, nodeName, nodeAddress) {
     const r = await api('/api/v1/nodes/' + encodeURIComponent(nodeId) + '/inbounds');
     // v1.4.48：回包带 upstream_host，编辑框开关置灰与卡片出口行都读它。
     currentInboundsNodeUpstreamHost = String(r.upstream_host || '').trim();
+    // v1.4.99：回包再带 upstream_port／ipv6／upstream_caps，出口 IP
+    // 版本选项（“只用 IPv6”置灰）与入站卡片探测行都读它们。
+    currentInboundsNodeUpstreamPort = Number(r.upstream_port) || 0;
+    currentInboundsNodeIPv6 = String(r.ipv6 || '').trim();
+    currentInboundsNodeCaps = Array.isArray(r.upstream_caps) ? r.upstream_caps : [];
     renderNodeInbounds(r.inbounds || []);
   } catch (e) { showInboundsError('加载入站失败：' + e.message); }
 }
@@ -2460,6 +2554,13 @@ function renderNodeInbounds(inbounds) {
       // 节点出站走不走 SOCKS5 代理，中转是另一回事，别混。
       '<div class="kv"><span>中转</span><b>' + esc(inboundRelayLabel(inb)) + '</b></div>' +
       '<div class="kv"><span>SOCKS5上游出口</span><b>' + esc(inboundUpstreamLabel(inb, currentInboundsNodeUpstreamHost)) + '</b></div>' +
+      // v1.4.99：出口 IP 版本与上游能力探测——只在走上游（follow／
+      // custom）的入站上显示；直连入站没有上游，这两行不出现。
+      // 探测行读列表接口现算的 inb.upstream_cap（按 host:port 配好
+      // 的那条，没探到是 null，显示“未探测”）。
+      (inboundUpstreamMode(inb) === 'direct' ? '' :
+        '<div class="kv"><span>出口 IP 版本</span><b>' + esc(egressVersionLabel(inboundEgressVersion(inb))) + '</b></div>' +
+        '<div class="kv"><span>上游能力探测</span><b>' + esc(upstreamCapLabel(inb.upstream_cap || null)) + '</b></div>') +
       '<div class="kv"><span>状态</span><b>' + (inb.enabled ? '启用' : '停用') + '</b></div>' +
       '<div class="btn-row ib-btn-row">' +
       '<button class="btn secondary sm" type="button" data-ib-toggle="' + esc(String(inb.inbound_id)) + '" data-ib-enabled="' + (inb.enabled ? '1' : '0') + '"' + dis + '>' + (inb.enabled ? '停用' : '启用') + '</button>' +
@@ -2665,6 +2766,13 @@ function openInboundEditModal(inb) {
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
     '<option value="direct"' + (editUpMode === 'direct' ? ' selected' : '') + '>直连</option></select></div>' +
+    // v1.4.99：出口 IP 版本——只在走上游（follow／custom）时显示，
+    // 直连时整行藏起来；回显存值（老数据没字段按自动）；“只用 IPv6”
+    // 按节点 v6＋生效上游的探测结果置灰（见 syncEditEgressVersion）。
+    '<div id="nodes-ib-edit-egress-version-wrap"><label for="nodes-ib-edit-egress-version">出口 IP 版本 <button type="button" class="info-btn" data-info="h203" aria-label="查看说明">!</button><span class="hint" hidden>只在走上游的入站上出现；自动＝按能力走，有 IPv6 才走 IPv6、否则只走 IPv4</span></label><select id="nodes-ib-edit-egress-version">' +
+    '<option value="auto"' + (inboundEgressVersion(inb) === 'auto' ? ' selected' : '') + '>自动（默认）</option>' +
+    '<option value="v4"' + (inboundEgressVersion(inb) === 'v4' ? ' selected' : '') + '>只用 IPv4</option>' +
+    '<option value="v6"' + (inboundEgressVersion(inb) === 'v6' ? ' selected' : '') + '>只用 IPv6</option></select><p class="muted small" id="nodes-ib-edit-egress-version-note" hidden></p></div>' +
     '<div id="nodes-ib-edit-upstream-custom-wrap" style="grid-column:1/-1;' + (editUpMode === 'custom' ? '' : 'display:none') + '"><div class="form-grid">' +
     '<div><label for="nodes-ib-edit-upstream-host">自定义上游地址 <button type="button" class="info-btn" data-info="h118" aria-label="查看说明">!</button><span class="hint" hidden>必填，IP 或域名</span></label><input id="nodes-ib-edit-upstream-host" value="' + esc(editUpHost) + '" placeholder="如 203.0.113.10"></div>' +
     '<div><label for="nodes-ib-edit-upstream-port">自定义上游端口 <button type="button" class="info-btn" data-info="h119" aria-label="查看说明">!</button><span class="hint" hidden>必填，1–65535</span></label><input id="nodes-ib-edit-upstream-port" type="number" min="1" max="65535" value="' + esc(String(editUpPort)) + '" placeholder="1080"></div>' +
@@ -2738,8 +2846,39 @@ function openInboundEditModal(inb) {
   // v1.4.51：SOCKS5上游出口选自定义时才显示自定义地址等 4 个字段。
   const editUpModeSel = $('#nodes-ib-edit-upstream-mode', m);
   const editUpCustomWrap = $('#nodes-ib-edit-upstream-custom-wrap', m);
-  const syncEditUpstreamCustom = () => { if (editUpCustomWrap) editUpCustomWrap.style.display = editUpModeSel && editUpModeSel.value === 'custom' ? '' : 'none'; };
+  const syncEditUpstreamCustom = () => { if (editUpCustomWrap) editUpCustomWrap.style.display = editUpModeSel && editUpModeSel.value === 'custom' ? '' : 'none'; syncEditEgressVersion(); };
   if (editUpModeSel) onIn(m, '#nodes-ib-edit-upstream-mode', 'change', syncEditUpstreamCustom);
+  // 出口 IP 版本（v1.4.99）：与添加表单同一套做法（见 wireNodeIbAddModal
+  // 里的 syncEgressVersion）；探测结果按地址端口在整张探测表里查。
+  const editEgressWrap = $('#nodes-ib-edit-egress-version-wrap', m);
+  const editEgressSel = $('#nodes-ib-edit-egress-version', m);
+  const editEgressNote = $('#nodes-ib-edit-egress-version-note', m);
+  function syncEditEgressVersion() {
+    const mode = editUpModeSel ? editUpModeSel.value : 'follow';
+    const show = mode === 'follow' || mode === 'custom';
+    if (editEgressWrap) editEgressWrap.style.display = show ? '' : 'none';
+    if (!show || !editEgressSel) return;
+    let host = '';
+    let port = 0;
+    if (mode === 'custom') {
+      host = ($('#nodes-ib-edit-upstream-host', m).value || '').trim();
+      port = parseInt(($('#nodes-ib-edit-upstream-port', m).value || '').trim(), 10) || 0;
+    } else {
+      host = currentInboundsNodeUpstreamHost || '';
+      port = currentInboundsNodeUpstreamPort || 0;
+    }
+    const chk = egressV6Check(mode, host, port, currentInboundsNodeIPv6, currentInboundsNodeCaps);
+    const v6opt = editEgressSel.querySelector('option[value="v6"]');
+    if (v6opt) { v6opt.disabled = !chk.ok; v6opt.title = chk.ok ? '' : chk.reason; }
+    if (!chk.ok && editEgressSel.value === 'v6') editEgressSel.value = 'auto';
+    if (editEgressNote) {
+      editEgressNote.hidden = chk.ok;
+      editEgressNote.textContent = chk.ok ? '' : '只用 IPv6 暂不可选：' + chk.reason;
+    }
+  }
+  syncEditEgressVersion();
+  onIn(m, '#nodes-ib-edit-upstream-host', 'input', syncEditEgressVersion);
+  onIn(m, '#nodes-ib-edit-upstream-port', 'input', syncEditEgressVersion);
   wirePresetSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m);
   wireCertSniSelect('nodes-ib-edit-sni', 'nodes-ib-edit-sni-custom', m); // v1.4.13：与添加表单同一套做法
   wirePresetSelect('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', m);
@@ -2782,6 +2921,8 @@ function openInboundEditModal(inb) {
     // 用户名／密码留空＝不改（换地址后留空＝新上游没配这项）。
     const upModeEdit = $('#nodes-ib-edit-upstream-mode', m).value;
     body.upstream_mode = upModeEdit;
+    // v1.4.99：出口 IP 版本只在走上游时提交（直连不发，后端归一化也会清掉）。
+    if (upModeEdit !== 'direct' && editEgressSel) body.egress_ip_version = editEgressSel.value;
     if (upModeEdit === 'custom') {
       const cuHost = $('#nodes-ib-edit-upstream-host', m).value.trim();
       const cuPort = parseInt($('#nodes-ib-edit-upstream-port', m).value, 10);
@@ -3527,6 +3668,7 @@ const INFO_NOTES = {
   "h200": {"title": "分发记录", "body": "补发时点名字旁边的复制图标。删记录时链接跟着删。记录不写节点库、不进订阅。", "tut": null},
   "h201": {"title": "中转专用入站", "body": "勾上后这个入站只出中转链接、不出直连链接：订阅里的 A 链接不含它，B 链接才走它。端口留空自动分配（10000–60000，避开跳跃段与已占端口）。倍率默认 2×同协议普通入站，可改。XHTTP 入站不能勾（XHTTP 只作服务端 fallback）。建好后问要不要把指向同协议普通入站的路由改指过来。", "tut": "nodes"},
   "h202": {"title": "目标入站", "body": "选了自动填落地端口和协议；中转专用入站标出来了。选“手动填端口”就自己填。", "tut": "nodes"},
+  "h203": {"title": "出口 IP 版本", "body": "只在走上游的入站上出现。自动＝按能力走：节点与上游都有 IPv6 才走 IPv6（经上游），缺一个就只走 IPv4，绝不回落直连；只用 IPv4＝强制走 IPv4；只用 IPv6＝强制走 IPv6（节点与上游都有 IPv6 才能选，否则置灰并写明原因）。失败就宁可不通，也不回落到直连。", "tut": "nodes"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];

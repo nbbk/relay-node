@@ -200,6 +200,27 @@ func (s *Server) effectiveHopPorts(in NodeInbound) string {
 	return s.hopPortsSettings()
 }
 
+// egressQuerySuffix 订阅链接里的出口 IP 版本参数（v1.4.99）：
+// 入站走了上游且档位是 v4／v6 时带 "&egress_ip_version=v4|v6"，
+// 客户端按选中节点换 DNS 策略；auto 不带（缺失即 auto）；-v6 孪生
+// 链接不带（那条链接本身就是 v6 地址族，出口版本是另一回事）；
+// SS／SOCKS5 链接没有 query 参数（SIP002 口径），也不带。
+// 与 agent 配置文档共用同一字段名 egress_ip_version、同一组值。
+func egressQuerySuffix(in NodeInbound, suffix string) string {
+	if strings.Contains(suffix, "-v6-") {
+		return ""
+	}
+	if in.UpstreamMode != "follow" && in.UpstreamMode != "custom" {
+		return ""
+	}
+	switch effectiveEgressIPVersion(in) {
+	case "v4", "v6":
+		return "&egress_ip_version=" + effectiveEgressIPVersion(in)
+	default:
+		return ""
+	}
+}
+
 // backendInboundLinkHost 直连／中转共用的链接 builder（v1.4.25）：
 // 按传入的 host（"ip:port"）与名字后缀拼链接。uuid 是该用户在该节点
 // 的 VLESS UUID（HY2／TUIC／Trojan／AnyTLS 的凭证口径见各分支注释；
@@ -265,7 +286,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 			"&sid=" + url.QueryEscape(sid) +
 			"&sni=" + url.QueryEscape(sni) +
 			"&fp=" + url.QueryEscape(fp) +
-			"&type=tcp&flow=" + url.QueryEscape(flow)
+			"&type=tcp&flow=" + url.QueryEscape(flow) + egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "vless" && in.Transport == "tcp" && in.Security == "tls":
 		// VLESS＋TLS（v1.4.23）：uuid 是用户 UUID；sni 是入站域名。
@@ -274,7 +295,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		// sni 非空已由 backendInboundLinkable 保证。
 		u := url.URL{Scheme: "vless", User: url.User(uuid), Host: host, Fragment: display}
 		u.RawQuery = "encryption=none&security=tls" +
-			"&sni=" + url.QueryEscape(sni) + "&type=tcp"
+			"&sni=" + url.QueryEscape(sni) + "&type=tcp" + egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "anytls":
 		// AnyTLS（切片 10）：password＝UUID（§9.4 凭证口径），sni 是
@@ -282,7 +303,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		sni := strings.TrimSpace(in.SNI)
 		// sni 非空已由 backendInboundLinkable 保证。
 		u := url.URL{Scheme: "anytls", User: url.User(uuid), Host: host, Fragment: display}
-		u.RawQuery = "sni=" + url.QueryEscape(sni)
+		u.RawQuery = "sni=" + url.QueryEscape(sni) + egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "hysteria2":
 		// HY2（v1.4.23）：密码＝UUID；sni 是入站域名；alpn=h3 写死。
@@ -294,6 +315,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		if hp := strings.TrimSpace(hopPorts); hp != "" {
 			u.RawQuery += "&hop_ports=" + url.QueryEscape(hp)
 		}
+		u.RawQuery += egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "tuic":
 		// TUIC（v1.4.23）：uuid 与 password 都是用户 UUID；sni 是入站
@@ -306,6 +328,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		if hp := strings.TrimSpace(hopPorts); hp != "" {
 			u.RawQuery += "&hop_ports=" + url.QueryEscape(hp)
 		}
+		u.RawQuery += egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "shadowsocks":
 		// SS／SS2022（v1.4.23）：SIP002 形式，整体 base64url 编码
@@ -322,7 +345,7 @@ func backendInboundLinkHost(node BackendNode, in NodeInbound, uuid, host, suffix
 		sni := strings.TrimSpace(in.SNI)
 		// sni 非空已由 backendInboundLinkable 保证。
 		u := url.URL{Scheme: "trojan", User: url.User(uuid), Host: host, Fragment: display}
-		u.RawQuery = "security=tls&sni=" + url.QueryEscape(sni) + "&type=tcp"
+		u.RawQuery = "security=tls&sni=" + url.QueryEscape(sni) + "&type=tcp" + egressQuerySuffix(in, suffix)
 		return subLink{Name: display, Link: u.String(), LandingAddr: node.Address, NodeName: name}, true
 	case in.Protocol == "socks":
 		// SOCKS5（切片 10）：凭证取入站配置的用户名／密码。

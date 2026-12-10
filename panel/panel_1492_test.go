@@ -17,15 +17,15 @@ import (
 // TestVersion1492 版本号与 VERSION 文件都是 1.4.94（1.4.94 起断言同步到 1.4.94；
 // 本文件其余 1.4.92 断言是 1.4.92 改名那版的历史，不动）。
 func TestVersion1492(t *testing.T) {
-	if Version != "1.4.98" {
-		t.Fatalf("Version 应为 1.4.98，实际 %q", Version)
+	if Version != "1.4.99" {
+		t.Fatalf("Version 应为 1.4.99，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.98" {
-		t.Fatalf("VERSION 文件应为 1.4.98，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.99" {
+		t.Fatalf("VERSION 文件应为 1.4.99，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -60,8 +60,8 @@ func TestTutorialVersion1492(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(b), "面板版本现状以 **1.4.98** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.98")
+	if !strings.Contains(string(b), "面板版本现状以 **1.4.99** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.99")
 	}
 }
 
