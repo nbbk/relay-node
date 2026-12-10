@@ -10,14 +10,14 @@ import (
 
 // TestVersion1471 版本号与 VERSION 文件都是 1.4.71。
 func TestVersion1471(t *testing.T) {
-	if Version != "1.4.100" {
+	if Version != "1.4.101" {
 		t.Fatalf("Version 应为 1.4.71，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.100" {
+	if strings.TrimSpace(string(vb)) != "1.4.101" {
 		t.Fatalf("VERSION 文件应为 1.4.71，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,7 +53,7 @@ func TestTutorialVersion1471(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.100** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.101** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.71")
 	}
 }
@@ -139,8 +139,8 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
 		".topbar-ip{display:none}",
-		"html[data-theme=\"glass\"] .sidebar{background:rgb(230,238,248)",
-		"html[data-theme=\"glass\"] .topbar{background:rgba(230,238,248,0.98)",
+		"html[data-theme=\"glass\"] .sidebar{\n    background:var(--lg-solid-bg);",
+		"border-radius:22px; margin:8px 10px 0",
 		"html[data-theme=\"glass\"] body{background-attachment:scroll}",
 		"padding:10px 6px; font-size:13px}",
 		".settings-tabs, .central-tabs, .rb-tabs, .add-tabs, .service-tabs, .fw-tabs, .sub-tabs, .links-tabs, .nodes-tabs, .certs-tabs, .manage-tabs, .traffic-tabs{padding:10px 0 0}",
@@ -160,13 +160,14 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 	}
 }
 
-// TestMobileTopbarOpaque1471 手机上顶栏与抽屉不透明：玻璃顶栏常驻 0.98
-// （含 .scrolled 态），玻璃抽屉改实色、无 blur。
+// TestMobileTopbarOpaque1471 v1.4.101：手机上顶栏改常驻玻璃胶囊（≤540px 圆角
+// 22px），玻璃抽屉改实面玻璃（.94/.90＋blur 48px）＋弹簧滑入；旧 0.98 不透明
+// 顶栏与实色无 blur 抽屉已撤。
 func TestMobileTopbarOpaque1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
-		"html[data-theme=\"glass\"] .topbar.scrolled{background:rgba(230,238,248,0.98)}",
-		"html[data-theme=\"glass\"] .sidebar{background:rgb(230,238,248); backdrop-filter:none; -webkit-backdrop-filter:none}",
+		"border-radius:22px; margin:8px 10px 0",
+		"html[data-theme=\"glass\"] .sidebar{\n    background:var(--lg-solid-bg);",
 	} {
 		if !strings.Contains(m, want) {
 			t.Fatalf("style.css 的 v1.4.71 媒体查询块里应有：%s", want)
@@ -286,13 +287,14 @@ func TestMobileCertSearch1471(t *testing.T) {
 }
 
 // TestDesktopUnchanged1471 桌面端规则不动：v1.4.71 注释之前的部分里，
-// 玻璃顶栏仍 transparent、玻璃抽屉仍 0.60 磨砂、stats-table 仍 min-width:0、
+// 玻璃抽屉仍 0.60 磨砂（变量块）、stats-table 仍 min-width:0、
 // 订阅用户表首／末列仍 sticky、合并订阅表仍 900px、选项卡仍 10px 16px／15px、
 // .topbar-ip 仍 display:flex（display:none 只在手机媒体查询里）。
+// v1.4.101 例外：玻璃顶栏平时透明的旧规则已撤（改常驻玻璃胶囊，见文件末尾
+// 新一节），桌面端部分不应再有它。
 func TestDesktopUnchanged1471(t *testing.T) {
 	d := desktopCSS1471(t)
 	for _, want := range []string{
-		"html[data-theme=\"glass\"] .topbar{background:transparent",
 		"rgba(230,238,248,0.60)",
 		"table.stats-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;min-width:0}",
 		".user-table-wrap th:first-child,.user-table-wrap td:first-child{position:sticky;left:0",
@@ -304,6 +306,9 @@ func TestDesktopUnchanged1471(t *testing.T) {
 		if !strings.Contains(d, want) {
 			t.Fatalf("style.css 的桌面端部分（v1.4.71 注释之前）应仍有：%s", want)
 		}
+	}
+	if strings.Contains(d, "html[data-theme=\"glass\"] .topbar{background:transparent") {
+		t.Fatal("1.4.101 已撤玻璃顶栏平时透明规则（改常驻玻璃胶囊）")
 	}
 	if strings.Contains(d, ".topbar-ip{display:none}") {
 		t.Fatal("style.css 的桌面端部分不应有 .topbar-ip{display:none}（只许在手机媒体查询里）")

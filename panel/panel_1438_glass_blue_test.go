@@ -30,14 +30,14 @@ import (
 // 前端行为由 jsdom test-1438-glass-blue.js 覆盖。
 
 func TestVersion1438(t *testing.T) {
-	if Version != "1.4.100" {
+	if Version != "1.4.101" {
 		t.Fatalf("Version 应为 1.4.38，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.100" {
+	if strings.TrimSpace(string(vb)) != "1.4.101" {
 		t.Fatalf("VERSION 文件应为 1.4.38，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -66,26 +66,28 @@ func TestGlassBlue1438(t *testing.T) {
 			t.Fatalf("玻璃底色渐变里缺 %s", want)
 		}
 	}
-	// 卡片组高光规则存在（同一套：顶部 1px 内阴影＋顶部白色渐变罩＋柔和外阴影）。
+	// v1.4.101：卡片组改样图玻璃值（白面渐变 .62/.22/.12＋四向内高光＋底部柔和阴影）。
 	for _, want := range []string{
-		"background-image:linear-gradient(180deg,rgba(255,255,255,0.35),rgba(255,255,255,0) 42%)",
-		"box-shadow:inset 0 1px 0 rgba(255,255,255,0.9),0 8px 30px rgba(51,71,91,0.10)",
+		"--lg-glass-bg:linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.22) 42%, rgba(255,255,255,.12))",
+		"--lg-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.18), inset 1px 0 0 rgba(255,255,255,.35), 0 10px 34px rgba(13,38,66,.16)",
 	} {
 		if !strings.Contains(css, want) {
 			t.Fatalf("玻璃卡片组高光规则里缺 %s", want)
 		}
 	}
-	// 侧边栏 0.60 透、顶栏 .scrolled 0.92 不透（v1.4.40：0.65 遮不住标题）。
-	if !strings.Contains(css, "background:rgba(230,238,248,0.60)") {
-		t.Fatalf("玻璃侧边栏底应为 rgba(230,238,248,0.60)")
+	// v1.4.101：侧边栏与顶栏都走同一套玻璃变量（白面渐变＋blur 22px）；旧 0.60
+	// 侧边栏底与 .scrolled 0.92 顶栏底已撤。
+	if !strings.Contains(css, "--lg-glass-bg:linear-gradient(135deg, rgba(255,255,255,.62)") {
+		t.Fatalf("玻璃侧边栏／顶栏应走 --lg-glass-bg 白面渐变")
 	}
-	if !strings.Contains(css, "background:rgba(230,238,248,0.92)") {
-		t.Fatalf("玻璃顶栏 .scrolled 底应为 rgba(230,238,248,0.92)")
+	if strings.Contains(css, ".topbar.scrolled") || strings.Contains(css, "background:rgba(230,238,248,0.92)") {
+		t.Fatalf("1.4.101 已撤 .scrolled 机制与 0.92 顶栏底")
 	}
-	// 不动项：blur 仍是 14px、边框仍是 2px 半透明白描边、强调／主文字／深藏青／金色不变。
+	// v1.4.101：blur 改 22px saturate 185%、边框改 1px 半透明白描边；强调／
+	// 主文字／深藏青／金色不变。
 	for _, want := range []string{
-		"backdrop-filter:blur(14px)",
-		"border:2px solid rgba(255,255,255,0.6)",
+		"--lg-blur:blur(22px) saturate(185%)",
+		"--lg-border:rgba(255,255,255,.65)",
 		"#2B7FFF", "#33475B", "#6B7C8D", "#0F2A4A", "#EEC362",
 	} {
 		if !strings.Contains(css, want) {

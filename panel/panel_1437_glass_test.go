@@ -18,8 +18,8 @@ import (
 // 玻璃→浅色→深色→玻璃；设置页基础选项卡新增“界面主题”卡片，三选一
 // radio 立即生效并持久化；无保存值时默认玻璃（不再跟随系统），已保存
 // 浅色／深色的老用户继续尊重其选择；旧浅色／深色主题保留可切回。
-// 顶栏平时与背景融为一体，滚动后变磨砂悬浮条置顶（.scrolled 只在
-// 玻璃主题下生效）；深藏青＋金色只用在登录卡品牌块与总览第一张主统计卡。
+// v1.4.101：顶栏改常驻玻璃悬浮胶囊（模糊与透明度不随滚动变），旧 .scrolled
+// 滚动切换机制已废止；深藏青＋金色只用在登录卡品牌块与总览第一张主统计卡。
 // 内容区 1200px、区块留白 60–80px 一档；页面结构不动，只换主题层。
 // 顺手修正 v1.4.36 CHANGELOG“测试”一行：只有 test-1433-batch3.js 与
 // test-1429-users-subtabs.js 按新行为更新了断言，test-1321～1324／
@@ -27,14 +27,14 @@ import (
 // 前端行为由 jsdom test-1437-glass.js 覆盖。
 
 func TestVersion1437(t *testing.T) {
-	if Version != "1.4.100" {
+	if Version != "1.4.101" {
 		t.Fatalf("Version 应为 1.4.37，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.100" {
+	if strings.TrimSpace(string(vb)) != "1.4.101" {
 		t.Fatalf("VERSION 文件应为 1.4.37，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -65,13 +65,14 @@ func TestGlassFrontend1437(t *testing.T) {
 			t.Fatalf("玻璃变量块里缺 %s", want)
 		}
 	}
-	// 玻璃专属规则：磨砂卡片（半透明＋blur＋大圆角＋2px 白边框）、
-	// 顶栏平时透明、滚动后磨砂悬浮条、内容区 1200px、区块留白 60–80px 一档。
+	// v1.4.101：玻璃专属规则改样图值——卡片白面渐变＋blur 22px saturate 185%＋
+	// 1px 白边框；顶栏是常驻玻璃悬浮胶囊（圆角 32px、吸顶 top 12px），不再有
+	// .scrolled 滚动切换；内容区 1200px、区块留白 60–80px 一档不动。
 	for _, want := range []string{
-		"backdrop-filter:blur(14px)",
-		"border:2px solid rgba(255,255,255,0.6)",
-		".topbar.scrolled",
-		"background:rgba(230,238,248,0.92)",
+		"--lg-blur:blur(22px) saturate(185%)",
+		"--lg-border:rgba(255,255,255,.65)",
+		"rgba(255,255,255,.62)",
+		"border-radius:32px",
 		"max-width:1200px",
 		"padding:70px 28px",
 	} {
@@ -115,12 +116,16 @@ func TestGlassFrontend1437(t *testing.T) {
 	if strings.Contains(js, "prefers-color-scheme") {
 		t.Fatalf("玻璃主题落地后不应再跟随系统（prefers-color-scheme 应已撤掉）")
 	}
-	// 滚动后顶栏变磨砂悬浮条，只在玻璃主题下生效。
-	if !strings.Contains(js, "function updateTopbarScrolled()") || !strings.Contains(js, "classList.toggle('scrolled'") {
-		t.Fatalf("应有 updateTopbarScrolled（玻璃主题下滚动加 .scrolled）")
+	// v1.4.101：顶栏是常驻玻璃胶囊，.scrolled 滚动切换机制已废止——
+	// app.js 不应再有 updateTopbarScrolled，CSS 不应再有 .topbar.scrolled。
+	if strings.Contains(js, "updateTopbarScrolled") || strings.Contains(js, "classList.toggle('scrolled'") {
+		t.Fatalf("1.4.101 已废止 .scrolled 滚动切换（updateTopbarScrolled 应已删掉）")
 	}
-	if !strings.Contains(js, "dataset.theme === 'glass' && window.scrollY > 8") {
-		t.Fatalf(".scrolled 应只在玻璃主题且滚动超过 8px 时生效")
+	if strings.Contains(css, ".topbar.scrolled") {
+		t.Fatalf("1.4.101 已废止 .scrolled 滚动切换（CSS 里不应再有 .topbar.scrolled）")
+	}
+	if !strings.Contains(css, "border-radius:32px") || !strings.Contains(css, "top:12px") {
+		t.Fatalf("1.4.101 顶栏应是常驻玻璃悬浮胶囊（圆角 32px、吸顶 top 12px）")
 	}
 	// 设置页主题 radio 与顶栏按钮同步。
 	if !strings.Contains(js, "syncThemeRadios") || !strings.Contains(js, `input[name="ui-theme"]`) {

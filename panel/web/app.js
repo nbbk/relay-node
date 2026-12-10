@@ -201,7 +201,6 @@ function applyTheme(mode) {
   const btn = $('#theme-btn');
   if (btn) { btn.textContent = THEME_LABELS[root.dataset.theme]; btn.title = THEME_TITLES[root.dataset.theme]; }
   syncThemeRadios(root.dataset.theme);
-  updateTopbarScrolled();
 }
 function initTheme() {
   const saved = localStorage.getItem('zhexuexi-panel-theme');
@@ -220,14 +219,72 @@ function initTheme() {
       applyTheme(r.value);
     });
   });
-  window.addEventListener('scroll', updateTopbarScrolled, { passive: true });
-  updateTopbarScrolled();
 }
-// v1.4.71：玻璃主题下顶栏滚动后变磨砂白悬浮条（.scrolled 只在玻璃主题下生效）。
-function updateTopbarScrolled() {
-  const bar = document.querySelector('.topbar');
-  if (!bar) return;
-  bar.classList.toggle('scrolled', document.documentElement.dataset.theme === 'glass' && window.scrollY > 8);
+// v1.4.101：右上「新建」菜单（液态玻璃样图同款）：body 级 fixed 顶层浮层＋
+// .glass-solid 实面＋弹簧弹出。点按钮切换；点菜单项跳到对应页并关闭；点外部／
+// Esc／滚动／缩放关闭。菜单项全是现有页面的入口，不新增流程。
+const LG_MENU_ITEMS = [
+  { id: 'add', label: '添加落地', sub: '老一代落地，填 IP／域名与原始链接' },
+  { id: 'nodes', label: '入网新节点', sub: '后端节点，生成入网令牌与安装命令' },
+  { id: 'subscription', label: '新建订阅用户', sub: '先建档位与分组，再建用户发订阅' },
+  { id: 'subconvert', label: '生成分发订阅', sub: '订阅转换，生成 /sc/ 分发链接' },
+];
+let lgMenuElCache = null;
+let lgMenuOutsideWired = false;
+function lgMenuEl() {
+  if (lgMenuElCache) return lgMenuElCache;
+  const m = document.createElement('div');
+  m.className = 'lg-menu';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = LG_MENU_ITEMS.map((it) =>
+    '<button type="button" class="lg-menu-item" role="menuitem" data-lg-goto="' + it.id + '">' +
+    esc(it.label) + '<small>' + esc(it.sub) + '</small></button>').join('');
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lg-goto]');
+    if (!b) return;
+    closeLgMenu();
+    goto(b.dataset.lgGoto);
+  });
+  document.body.appendChild(m);
+  lgMenuElCache = m;
+  return m;
+}
+function lgMenuPosition() {
+  const m = lgMenuElCache, btn = $('#lg-new-btn');
+  if (!m || !btn) return;
+  const r = btn.getBoundingClientRect();
+  const w = m.offsetWidth || 218;
+  m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  m.style.top = (r.bottom + 8) + 'px';
+}
+function lgMenuEsc(e) { if (e.key === 'Escape') closeLgMenu(); }
+function openLgMenu() {
+  const m = lgMenuEl();
+  lgMenuPosition();
+  m.classList.add('open');
+  const btn = $('#lg-new-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!lgMenuOutsideWired) {
+    lgMenuOutsideWired = true;
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.lg-menu') && !e.target.closest('#lg-new-btn')) closeLgMenu();
+    });
+    window.addEventListener('scroll', closeLgMenu, true);
+    window.addEventListener('resize', lgMenuPosition);
+    document.addEventListener('keydown', lgMenuEsc);
+  }
+}
+function closeLgMenu() {
+  if (lgMenuElCache) lgMenuElCache.classList.remove('open');
+  const btn = $('#lg-new-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function initLgMenu() {
+  on('#lg-new-btn', 'click', (e) => {
+    e.stopPropagation();
+    if (lgMenuElCache && lgMenuElCache.classList.contains('open')) closeLgMenu();
+    else openLgMenu();
+  });
 }
 // v1.4.71：手机上点选选项卡后把选中项滚进视野——选项卡行横滑时（设置 7 项、
 // 教程 9/11 项），选中的那项可能在屏外、看不见；只在 ≤640px 生效（matchMedia
@@ -10879,7 +10936,7 @@ function saveStatsView(key, v) {
 // 三段式切换控件：点哪个就切到哪种样式并记下来；onPick 由调用方传
 // （一般是重渲染本处统计的函数）。
 function statsSwitcherHtml(key, current) {
-  return '<div class="stats-switcher" role="group" aria-label="统计样式">' +
+  return '<div class="stats-switcher" role="group" aria-label="统计样式"><span class="stats-thumb" aria-hidden="true"></span>' +
     STATS_VIEWS.map((v) => '<button type="button" class="sw' + (v === current ? ' active' : '') + '" data-stats-view="' + v + '" data-stats-key="' + esc(key) + '" aria-pressed="' + (v === current ? 'true' : 'false') + '">' + STATS_VIEW_LABELS[v] + '</button>').join('') + '</div>';
 }
 function wireStatsSwitcher(root, onPick) {
@@ -10889,6 +10946,25 @@ function wireStatsSwitcher(root, onPick) {
     saveStatsView(b.dataset.statsKey, v);
     onPick(v);
   }));
+  positionStatsThumb(root);
+  if (!statsThumbResizeWired) {
+    statsThumbResizeWired = true;
+    window.addEventListener('resize', () => positionStatsThumb(document));
+  }
+}
+// v1.4.101：分段控件滑动滑块——按选中按钮的 offsetLeft／offsetWidth 定位
+// .stats-thumb（蓝渐变片），点击与窗口缩放时重算；统计每次重渲染都会重建
+// switcher HTML，wireStatsSwitcher 在绑定点击后立刻定位一次。
+let statsThumbResizeWired = false;
+function positionStatsThumb(root) {
+  if (!root) return;
+  root.querySelectorAll('.stats-switcher').forEach((sw) => {
+    const thumb = sw.querySelector('.stats-thumb');
+    const act = sw.querySelector('.sw.active');
+    if (!thumb || !act) return;
+    thumb.style.left = act.offsetLeft + 'px';
+    thumb.style.width = act.offsetWidth + 'px';
+  });
 }
 // 环形图：segments [{label, value, color}]，total 为总数，centerLabel 是
 // 中心数字下面的小字。周长 2π×58≈364.4，每段按占比切；总数 0 时只画
@@ -12198,6 +12274,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 否则登录页和后台都出不来，页面就是白板。
   const safeInit = (fn) => { try { fn(); } catch (e) { /* 忽略：单个初始化失败不影响其他 */ } };
   safeInit(initTheme);
+  safeInit(initLgMenu); // v1.4.101：右上「新建」菜单
   safeInit(initLogos); // v1.3.20：登录页/侧边栏 Logo 加载成败回退（登录前就要能显示）
   safeInit(buildNav);
   safeInit(initNavMini); // v1.4.43：导航收起开关绑定 + 恢复上次状态

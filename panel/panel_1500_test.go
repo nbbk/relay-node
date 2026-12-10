@@ -46,43 +46,56 @@ import (
 	"testing"
 )
 
-// TestVersion1500 版本号与 VERSION 文件都是 1.4.100。
+// TestVersion1500 版本号与 VERSION 文件都是 1.4.101。
 func TestVersion1500(t *testing.T) {
-	if Version != "1.4.100" {
-		t.Fatalf("Version 应为 1.4.100，实际 %q", Version)
+	if Version != "1.4.101" {
+		t.Fatalf("Version 应为 1.4.101，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.100" {
-		t.Fatalf("VERSION 文件应为 1.4.100，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.101" {
+		t.Fatalf("VERSION 文件应为 1.4.101，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1500 CHANGELOG 有 v1.4.100 一节（置顶，在 v1.4.99 之上），
-// 写明 1.4.100 的内容（C 链接、上游孪生、upstream_twin_of）；
-// v1.4.99 一节仍在下面，仍提出口 IP 版本、上游能力探测、egress_ip_version（历史不动）。
+// TestChangelog1500 CHANGELOG 有 v1.4.101 一节（置顶，在 v1.4.100 之上），
+// 写明 1.4.101 的内容（液态玻璃、置顶栏、弹簧）；
+// v1.4.100 一节仍在下面，仍提 C 链接、上游孪生、upstream_twin_of（历史不动）。
 func TestChangelog1500(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.100") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.100 一节")
+	if !strings.Contains(s, "### v1.4.101") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.101 一节")
 	}
-	if strings.Index(s, "### v1.4.100") > strings.Index(s, "### v1.4.99") {
-		t.Fatal("CHANGELOG.md 里 v1.4.100 一节应在 v1.4.99 之上（置顶）")
+	if strings.Index(s, "### v1.4.101") > strings.Index(s, "### v1.4.100") {
+		t.Fatal("CHANGELOG.md 里 v1.4.101 一节应在 v1.4.100 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.100"):]
+	sec := s[strings.Index(s, "### v1.4.101"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"C 链接", "上游孪生", "upstream_twin_of"} {
+	for _, want := range []string{"液态玻璃", "置顶栏", "弹簧"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.100 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.101 一节应提到：%s", want)
 		}
+	}
+	// v1.4.100 一节仍在下面，历史内容不动：仍提 C 链接、上游孪生、upstream_twin_of。
+	sec100 := s[strings.Index(s, "### v1.4.100"):]
+	if i := strings.Index(sec100[10:], "\n### v"); i >= 0 {
+		sec100 = sec100[:10+i]
+	}
+	for _, want := range []string{"C 链接", "上游孪生", "upstream_twin_of"} {
+		if !strings.Contains(sec100, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.100 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.100") > strings.Index(s, "### v1.4.99") {
+		t.Fatal("CHANGELOG.md 里 v1.4.100 一节应在 v1.4.99 之上（历史）")
 	}
 	sec99 := s[strings.Index(s, "### v1.4.99"):]
 	if i := strings.Index(sec99[10:], "\n### v"); i >= 0 {
@@ -95,15 +108,15 @@ func TestChangelog1500(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1500 仓库教程的版本现状句是 1.4.100，并提到 C 链接
+// TestTutorialVersion1500 仓库教程的版本现状句是 1.4.101，并提到 C 链接
 // 与上游孪生（TUTORIAL.md §7）。
 func TestTutorialVersion1500(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.100** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.100")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.101** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.101")
 	}
 	for _, want := range []string{"C 链接", "上游孪生", "孪生入站"} {
 		if !strings.Contains(string(tut), want) {

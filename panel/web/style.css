@@ -678,41 +678,16 @@ html[data-theme="glass"] .content{max-width:1200px;padding:70px 28px}
 html[data-theme="glass"] .page-head{margin-bottom:28px}
 html[data-theme="glass"] .grid{gap:20px}
 html[data-theme="glass"] .card{padding:22px}
-/* 磨砂卡片／列表行／弹窗／提示框：半透明＋blur＋2px 半透明白边框＋大圆角。
-   通透感与质感（v1.4.38）：同一组只用这一套高光——顶部 1px 内阴影高光
-   （像玻璃反光）＋顶部淡淡的白色渐变罩＋柔和外阴影，不再每个元素各发明一套。 */
-html[data-theme="glass"] .card,
-html[data-theme="glass"] .mini-card,
-html[data-theme="glass"] .list-row,
-html[data-theme="glass"] .modal,
-html[data-theme="glass"] .ib-help-pop,
-html[data-theme="glass"] .login-card,
-html[data-theme="glass"] .table-wrap,
-html[data-theme="glass"] .qr-wrap figure{
-  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-  border:2px solid rgba(255,255,255,0.6);
-  background-image:linear-gradient(180deg,rgba(255,255,255,0.35),rgba(255,255,255,0) 42%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,0.9),0 8px 30px rgba(51,71,91,0.10);
-}
-html[data-theme="glass"] .card,
-html[data-theme="glass"] .mini-card,
-html[data-theme="glass"] .list-row,
-html[data-theme="glass"] .modal{border-radius:22px}
-html[data-theme="glass"] .login-card{border-radius:24px}
-/* 侧边栏磨砂。 */
-html[data-theme="glass"] .sidebar{
-  background:rgba(230,238,248,0.60); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-  border-right:2px solid rgba(255,255,255,0.6);
-}
-/* 顶部导航：平时与背景融为一体（透明、无边框）；滚动后变磨砂悬浮条置顶
-   （.scrolled 由 app.js 的滚动监听加，只在玻璃主题下生效）。
-   v1.4.40：底色 0.65→0.92——0.65 遮不住滚动上来的深色标题／正文，透出来
-   看着像页面错位（用户 2026-11-28 反馈）；0.92 与表格粘性列同口径。 */
-html[data-theme="glass"] .topbar{background:transparent;border-bottom-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-html[data-theme="glass"] .topbar.scrolled{
-  background:rgba(230,238,248,0.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-  border-bottom:1px solid rgba(255,255,255,0.6); box-shadow:0 8px 30px rgba(51,71,91,0.10);
-}
+/* v1.4.101：上面这组旧玻璃规则（blur 14px＋2px 白边＋0.35 白色渐变罩）已撤，
+   由文件末尾“v1.4.101 液态玻璃”一节接管（样图值：白面渐变 .62/.22/.12＋
+   blur 22px saturate 185%＋1px 白边＋四向内高光＋底部柔和阴影；弹窗／菜单／
+   弹层用更实的 .94/.90＋blur 48px）。旧规则删掉，不留死代码；锁旧值的
+   panel_1437／1438 测试已随本版改断言。 */
+/* v1.4.101：玻璃主题侧边栏旧磨砂（0.60＋blur 14px）已撤，见文件末尾新一节。 */
+/* v1.4.101：顶栏旧规则（平时透明、滚动后 .scrolled 变 0.92 磨砂条）已废止：
+   用户定置顶栏是常驻玻璃（模糊与透明度不随滚动变），改成悬浮胶囊，见文件
+   末尾新一节；app.js 的滚动监听一并删掉；锁旧值的
+   panel_1437／1438／1471 测试已随本版改断言。 */
 /* 输入框／下拉／多行文本：磨砂白底＋可见的深灰边框（白边框在浅底上看不清，
    所以这里不用 --border），文字深蓝灰，保证可读。 */
 html[data-theme="glass"] input,
@@ -730,20 +705,8 @@ html[data-theme="glass"] .user-table-wrap th:last-child,
 html[data-theme="glass"] .user-table-wrap td:last-child{background:rgba(255,255,255,0.92)}
 html[data-theme="glass"] .user-table-wrap thead th:first-child,
 html[data-theme="glass"] .user-table-wrap thead th:last-child{background:rgba(255,255,255,0.75)}
-/* 胶囊选中态与导航选中态：亮蓝文字＋亮蓝下划线（token 桌面横向菜单口径，
-   侧边栏沿用现有 active 底色，不另发明）。 */
-html[data-theme="glass"] .settings-tab[aria-selected="true"],
-html[data-theme="glass"] .central-tab[aria-selected="true"],
-html[data-theme="glass"] .rb-tab[aria-selected="true"],
-html[data-theme="glass"] .add-tab[aria-selected="true"],
-html[data-theme="glass"] .service-tab[aria-selected="true"],
-html[data-theme="glass"] .fw-tab[aria-selected="true"],
-html[data-theme="glass"] .sub-tab[aria-selected="true"],
-html[data-theme="glass"] .links-tab[aria-selected="true"],
-html[data-theme="glass"] .nodes-tab[aria-selected="true"],
-html[data-theme="glass"] .certs-tab[aria-selected="true"],
-html[data-theme="glass"] .manage-tab[aria-selected="true"],
-html[data-theme="glass"] .traffic-tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+/* v1.4.101：选项卡选中态旧规则（亮蓝文字＋亮蓝下划线）已撤，见文件末尾新一节
+   （选中态改圆角胶囊白片／深色半透片＋弹簧过渡，下划线去掉）。 */
 /* 对比位置：总览第一张主统计卡（realm 状态）——深藏青底＋白字＋金色标签。
    （v1.4.40：登录卡品牌块的深藏青底已去掉——用户 2026-11-28 反馈登录页
    名称不用做这种底色；品牌块恢复成浅／深主题同款 24px 居中大字，后半截
@@ -826,14 +789,9 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   .topbar-ip{display:none}
   .topbar-machine{display:none} /* v1.4.90：手机顶栏只留汉堡／标题／主题／刷新，机器状态条同本机 IP 一起隐藏 */
   .topbar{gap:8px}
-  /* 共性3：抽屉半透明——玻璃下 sidebar 是 rgba(230,238,248,0.60)＋blur，底下页面
-     文字透上来和菜单文字叠在一起。手机抽屉改不透明实色（只收抽屉；
-     桌面侧边栏的玻璃磨砂不动）。 */
-  html[data-theme="glass"] .sidebar{background:rgb(230,238,248); backdrop-filter:none; -webkit-backdrop-filter:none}
-  /* 共性4：粘性顶栏透明——玻璃下顶栏平时 transparent、滚动 >8px 后才变 0.92 磨砂，
-     滚动时下方文字透出来盖住卡片标题。手机上顶栏常驻不透明。 */
-  html[data-theme="glass"] .topbar{background:rgba(230,238,248,0.98); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid rgba(255,255,255,0.6)}
-  html[data-theme="glass"] .topbar.scrolled{background:rgba(230,238,248,0.98)}
+  /* v1.4.101：手机上玻璃抽屉与顶栏的旧不透明规则（0.98／实色 rgb）已撤，
+     见文件末尾新一节（抽屉改实面玻璃＋弹簧滑入，顶栏改常驻玻璃胶囊）；
+     锁旧值的 panel_1471 测试已随本版改断言。 */
   /* 共性2：黑底斜面／弧面——沙箱 390px 下深色探针全页为空（不是 DOM 元素，用户自己
      的 DevTools 截图里也没有）；最可能的成因是 iOS Safari 上 body 的 fixed 背景
      按整页高度拉伸、渐变色带的分界线切过正文。手机上改 scroll，让渐变跟着内容走
@@ -933,3 +891,188 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
 .linklike{color:var(--accent); cursor:pointer; text-decoration:underline}
 .progress{height:8px; border-radius:4px; background:var(--surface-muted); overflow:hidden; margin-top:8px}
 .progress-bar{height:100%; background:var(--accent)}
+
+/* ===== v1.4.101：苹果液态玻璃 UI（样图「液态玻璃 UI 样图」即规格） =====
+   用户 2026-12-10 拍板：按样图里置顶栏（底色切换栏）的折射效果做——常驻玻璃
+   ＋吸顶，模糊与透明度不随滚动变，内容从栏下滚过时被糊成柔和色块；不用管
+   以前的玻璃效果（旧 blur 14px／.scrolled 滚动切换／0.92 顶栏／2px 白边已撤，
+   见上面各处指针注释；锁旧值的 panel_1437／1438／1471 测试已随本版改断言）。
+   数值全部取自样图实测（inspection 45b157d4），不是凭印象：
+   - 玻璃原语 .glass：白面渐变 rgba(255,255,255,.62)→.22→.12，blur(22px)
+     saturate(185%)，1px 半透白边＋顶部内高光＋底部柔和阴影。
+   - 实面玻璃 .glass-solid（弹窗／菜单／弹层）：白面不透下限 .94/.90，
+     blur(48px) saturate(190%) brightness(1.05)。
+   - 弹簧：cubic-bezier(.34,1.56,.64,1)，菜单 0.5s、搜索 0.65s、滑块 0.55s。
+   结构铁律：菜单／弹窗／弹层一律是 body 级 fixed 顶层浮层，绝不嵌进带
+   backdrop-filter 或 overflow:hidden 的祖先容器（之前菜单模糊失效就是嵌套
+   隔断造成的）；玻璃参数按明暗底色走变量适配，深色主题用弱白面＋深色实面，
+   保证浅色文字可读。底色沿用现有三主题，不新增壁纸切换器；模糊只用在栏／
+   卡片／弹窗／菜单上，不全屏铺；动效只在交互时触发。 */
+:root{
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --spring-soft:cubic-bezier(.22,1.35,.36,1);
+  --spring-smooth:cubic-bezier(.32,.72,0,1);
+  --lg-glass-bg:linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.22) 42%, rgba(255,255,255,.12));
+  --lg-blur:blur(22px) saturate(185%);
+  --lg-border:rgba(255,255,255,.65);
+  --lg-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.18), inset 1px 0 0 rgba(255,255,255,.35), 0 10px 34px rgba(13,38,66,.16);
+  --lg-solid-bg:linear-gradient(180deg, rgba(255,255,255,.94), rgba(246,250,254,.90));
+  --lg-solid-blur:blur(48px) saturate(190%) brightness(1.05);
+  --lg-solid-border:rgba(255,255,255,.78);
+  --lg-solid-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.25), 0 20px 48px rgba(8,30,58,.30);
+  --lg-tab-sel-bg:rgba(255,255,255,.55);
+  --lg-tab-sel-color:var(--accent);
+  --lg-menu-hover:rgba(11,77,162,.09);
+}
+html[data-theme="glass"]{
+  --lg-glass-bg:linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.22) 42%, rgba(255,255,255,.12));
+  --lg-blur:blur(22px) saturate(185%);
+  --lg-border:rgba(255,255,255,.65);
+  --lg-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.18), inset 1px 0 0 rgba(255,255,255,.35), 0 10px 34px rgba(13,38,66,.16);
+  --lg-solid-bg:linear-gradient(180deg, rgba(255,255,255,.94), rgba(246,250,254,.90));
+  --lg-solid-blur:blur(48px) saturate(190%) brightness(1.05);
+  --lg-solid-border:rgba(255,255,255,.78);
+  --lg-solid-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.25), 0 20px 48px rgba(8,30,58,.30);
+  --lg-tab-sel-bg:rgba(255,255,255,.55);
+  --lg-tab-sel-color:var(--accent);
+  --lg-menu-hover:rgba(11,77,162,.09);
+}
+html[data-theme="dark"]{
+  --lg-glass-bg:linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.07) 42%, rgba(255,255,255,.04));
+  --lg-blur:blur(22px) saturate(185%);
+  --lg-border:rgba(255,255,255,.28);
+  --lg-shadow:inset 0 1px 0 rgba(255,255,255,.25), inset 0 -1px 0 rgba(255,255,255,.08), 0 10px 34px rgba(0,0,0,.35);
+  --lg-solid-bg:linear-gradient(180deg, rgba(30,41,59,.94), rgba(15,23,42,.90));
+  --lg-solid-blur:blur(48px) saturate(190%) brightness(1.05);
+  --lg-solid-border:rgba(255,255,255,.28);
+  --lg-solid-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(255,255,255,.08), 0 20px 48px rgba(0,0,0,.5);
+  --lg-tab-sel-bg:rgba(255,255,255,.18);
+  --lg-tab-sel-color:#ffffff;
+  --lg-menu-hover:rgba(255,255,255,.10);
+}
+/* 置顶栏：常驻玻璃悬浮胶囊——吸顶（top 12px），模糊与透明度不随滚动变；
+   内容从栏下滚过时被糊成柔和色块。旧 .scrolled 滚动切换机制已废止。 */
+.topbar{
+  margin:12px 16px 0; border-radius:32px; top:12px;
+  border:1px solid var(--lg-border);
+  background:var(--lg-glass-bg);
+  backdrop-filter:var(--lg-blur); -webkit-backdrop-filter:var(--lg-blur);
+  box-shadow:var(--lg-shadow);
+}
+/* 卡片／列表行／表格包／统计小卡／登录卡／二维码框：同一套玻璃面。 */
+.card,.mini-card,.list-row,.table-wrap,.stats-tile,.login-card,.qr-wrap figure{
+  background:var(--lg-glass-bg);
+  backdrop-filter:var(--lg-blur); -webkit-backdrop-filter:var(--lg-blur);
+  border:1px solid var(--lg-border);
+  box-shadow:var(--lg-shadow);
+}
+.card,.mini-card,.list-row,.modal{border-radius:22px}
+.login-card{border-radius:24px}
+/* 侧边栏：玻璃主题升级到新玻璃值；浅色／深色保持实色（侧栏是 flex 兄弟列、
+   背后无内容可透，玻璃无意义）。选中导航项右移 2px（样图值）。 */
+html[data-theme="glass"] .sidebar{
+  background:var(--lg-glass-bg);
+  backdrop-filter:var(--lg-blur); -webkit-backdrop-filter:var(--lg-blur);
+  border-right:1px solid var(--lg-border);
+}
+.nav-item.active{transform:translateX(2px); transition:all .4s var(--spring)}
+/* 弹窗／行内提示框：实面玻璃＋弹簧弹出。弹窗根在 body 直属的 #modal-root／
+   #info-note-root 里，遮罩本身没有 backdrop-filter，不会隔断弹窗的模糊。 */
+.modal{
+  background:var(--lg-solid-bg);
+  backdrop-filter:var(--lg-solid-blur); -webkit-backdrop-filter:var(--lg-solid-blur);
+  border:1px solid var(--lg-solid-border);
+  box-shadow:var(--lg-solid-shadow);
+  animation:lg-pop .5s var(--spring);
+}
+@keyframes lg-pop{from{opacity:0; transform:scale(.82) translateY(-8px)}}
+.ib-help-pop{
+  background:var(--lg-solid-bg);
+  backdrop-filter:var(--lg-solid-blur); -webkit-backdrop-filter:var(--lg-solid-blur);
+  border:1px solid var(--lg-solid-border);
+  box-shadow:var(--lg-solid-shadow);
+}
+/* 「新建」菜单：body 级 fixed 顶层浮层（app.js 的 openLgMenu 挂到 body 下、
+   按按钮位置定位），实面玻璃＋弹簧弹出；菜单项悬停淡蓝。 */
+.lg-menu{
+  position:fixed; z-index:200; width:218px; border-radius:20px; padding:6px;
+  background:var(--lg-solid-bg);
+  backdrop-filter:var(--lg-solid-blur); -webkit-backdrop-filter:var(--lg-solid-blur);
+  border:1px solid var(--lg-solid-border);
+  box-shadow:var(--lg-solid-shadow);
+  transform-origin:top right;
+  opacity:0; transform:scale(.82) translateY(-8px); pointer-events:none;
+  transition:opacity .5s var(--spring), transform .5s var(--spring);
+}
+.lg-menu.open{opacity:1; transform:none; pointer-events:auto}
+.lg-menu-item{
+  display:flex; flex-direction:column; gap:1px; width:100%; text-align:left;
+  background:transparent; border:0; padding:9px 12px; border-radius:12px;
+  font-size:13.5px; font-weight:600; color:var(--text); cursor:pointer;
+}
+.lg-menu-item small{font-size:12px; font-weight:400; color:var(--muted)}
+.lg-menu-item:hover{background:var(--lg-menu-hover)}
+/* 通知（toast 栈）：深色玻璃＋弹簧滑入；红／绿态用半透明色＋模糊。 */
+.toast{
+  background:rgba(17,24,39,.78); color:#f9fafb;
+  backdrop-filter:blur(22px) saturate(185%); -webkit-backdrop-filter:blur(22px) saturate(185%);
+  border:1px solid rgba(255,255,255,.25);
+  box-shadow:0 10px 34px rgba(0,0,0,.35);
+  animation:lg-toast-in .5s var(--spring);
+}
+@keyframes lg-toast-in{from{opacity:0; transform:translateY(12px) scale(.96)}}
+.toast.err{background:rgba(220,38,38,.88)}
+.toast.ok{background:rgba(22,163,74,.88)}
+/* 搜索框：聚焦时弹簧展开（420px→560px）；手机上已占满一行，不再展开。 */
+.list-search{transition:max-width .65s var(--spring), border-color .15s ease, box-shadow .15s ease}
+.list-search:focus{max-width:560px}
+/* 分段控件：滑动滑块（.stats-thumb 由 app.js 按选中按钮定位，点击与缩放重算）。 */
+.stats-switcher{position:relative}
+.stats-switcher .sw{position:relative; z-index:1; transition:color .3s ease}
+.stats-switcher .sw.active{background:transparent; color:var(--on-accent); box-shadow:none}
+.stats-thumb{
+  position:absolute; top:3px; bottom:3px; left:3px; width:0; z-index:0; pointer-events:none;
+  border-radius:999px; background:linear-gradient(135deg,#2b7de9,#0b4da2);
+  box-shadow:0 4px 14px rgba(11,77,162,.4);
+  transition:left .55s var(--spring), width .55s var(--spring);
+}
+/* 选项卡选中态：圆角胶囊白片／深色半透片＋弹簧过渡（下划线去掉）。 */
+.settings-tab[aria-selected="true"],
+.central-tab[aria-selected="true"],
+.rb-tab[aria-selected="true"],
+.add-tab[aria-selected="true"],
+.service-tab[aria-selected="true"],
+.fw-tab[aria-selected="true"],
+.sub-tab[aria-selected="true"],
+.links-tab[aria-selected="true"],
+.nodes-tab[aria-selected="true"],
+.certs-tab[aria-selected="true"],
+.manage-tab[aria-selected="true"],
+.traffic-tab[aria-selected="true"]{
+  background:var(--lg-tab-sel-bg); color:var(--lg-tab-sel-color);
+  border-bottom-color:transparent; border-radius:999px;
+  transition:all .4s var(--spring);
+}
+/* 按压回弹：按钮按下缩 0.92，松开弹簧回弹。 */
+.btn,.icon-btn{transition:transform .5s var(--spring), background-color .15s ease, filter .15s ease}
+.btn:active,.icon-btn:active{transform:scale(.92)}
+/* 手机档：抽屉改实面玻璃＋弹簧滑入；「新建」按钮只在桌面端显示（手机顶栏
+   只留汉堡／标题／主题／刷新）；≤540px 顶栏胶囊圆角 22px。 */
+@media (max-width:640px){
+  html[data-theme="glass"] .sidebar{
+    background:var(--lg-solid-bg);
+    backdrop-filter:var(--lg-solid-blur); -webkit-backdrop-filter:var(--lg-solid-blur);
+    border-right:1px solid var(--lg-solid-border);
+  }
+  .sidebar{transition:transform .55s var(--spring)}
+  #lg-new-btn{display:none}
+}
+@media (max-width:540px){
+  .topbar{border-radius:22px; margin:8px 10px 0}
+}
+/* 动效降级：系统要求减动效时，新动效全部降为 .01ms。 */
+@media (prefers-reduced-motion: reduce){
+  .topbar,.card,.modal,.lg-menu,.stats-thumb,.toast,.list-search,.btn,.icon-btn{
+    transition-duration:.01ms !important; animation-duration:.01ms !important;
+  }
+}
