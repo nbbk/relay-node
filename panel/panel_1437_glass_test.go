@@ -14,12 +14,15 @@ import (
 // #33475B、次要文字 #6B7C8D、边框 rgba(255,255,255,0.6) 2–3px、blur(12–16px)、
 // 卡片圆角 20–24px、阴影 0 8px 30px rgba(51,71,91,0.10)、深藏青 #0F2A4A 配
 // 金色 #EEC362 不变；与客户端 0.1.19 同一套共享 token）；数值全部取自 ~/workspace/031-invest/glass-theme-tokens.md，按观察数值
-// 自己实现，不复制任何第三方主题文件）。顶栏 theme-btn 三档循环
-// 玻璃→浅色→深色→玻璃；设置页基础选项卡新增“界面主题”卡片，三选一
+// 自己实现，不复制任何第三方主题文件）。顶栏 theme-btn 十档循环
+// 玻璃→浅色→深色→湖光→落日→深夜→云白→雾蓝→深蓝→石墨→玻璃；设置页基础选项卡新增“界面主题”卡片，十选一
 // radio 立即生效并持久化；无保存值时默认玻璃（不再跟随系统），已保存
 // 浅色／深色的老用户继续尊重其选择；旧浅色／深色主题保留可切回。
 // v1.4.101：顶栏改常驻玻璃悬浮胶囊（模糊与透明度不随滚动变），旧 .scrolled
 // 滚动切换机制已废止；深藏青＋金色只用在登录卡品牌块与总览第一张主统计卡。
+// v1.4.102：顶栏恢复 1.4.100 的满宽布局（悬浮胶囊已撤，只做玻璃蒙皮），
+// 七套主题（湖光／落日／深夜／云白／雾蓝／深蓝／石墨）做进主题切换体系，
+// 默认主题不动、原有三套保留。
 // 内容区 1200px、区块留白 60–80px 一档；页面结构不动，只换主题层。
 // 顺手修正 v1.4.36 CHANGELOG“测试”一行：只有 test-1433-batch3.js 与
 // test-1429-users-subtabs.js 按新行为更新了断言，test-1321～1324／
@@ -27,14 +30,14 @@ import (
 // 前端行为由 jsdom test-1437-glass.js 覆盖。
 
 func TestVersion1437(t *testing.T) {
-	if Version != "1.4.101" {
+	if Version != "1.4.102" {
 		t.Fatalf("Version 应为 1.4.37，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.101" {
+	if strings.TrimSpace(string(vb)) != "1.4.102" {
 		t.Fatalf("VERSION 文件应为 1.4.37，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -66,13 +69,12 @@ func TestGlassFrontend1437(t *testing.T) {
 		}
 	}
 	// v1.4.101：玻璃专属规则改样图值——卡片白面渐变＋blur 22px saturate 185%＋
-	// 1px 白边框；顶栏是常驻玻璃悬浮胶囊（圆角 32px、吸顶 top 12px），不再有
-	// .scrolled 滚动切换；内容区 1200px、区块留白 60–80px 一档不动。
+	// 1px 白边框；顶栏是常驻玻璃（不再有 .scrolled 滚动切换）；内容区 1200px、
+	// 区块留白 60–80px 一档不动。v1.4.102：顶栏恢复满宽布局（悬浮胶囊已撤）。
 	for _, want := range []string{
 		"--lg-blur:blur(22px) saturate(185%)",
 		"--lg-border:rgba(255,255,255,.65)",
 		"rgba(255,255,255,.62)",
-		"border-radius:32px",
 		"max-width:1200px",
 		"padding:70px 28px",
 	} {
@@ -97,14 +99,15 @@ func TestGlassFrontend1437(t *testing.T) {
 		t.Fatalf("旧浅色（:root）／深色主题变量块应保留")
 	}
 
-	// 主题切换三档：THEMES 玻璃／浅色／深色，theme-btn 循环，文案与 title 同步。
-	if !strings.Contains(js, "const THEMES = ['glass', 'light', 'dark']") {
-		t.Fatalf("应有 THEMES = ['glass', 'light', 'dark']")
+	// 主题切换十档：THEMES 玻璃／浅色／深色／湖光／落日／深夜／云白／雾蓝／
+	// 深蓝／石墨，theme-btn 循环，文案与 title 同步。
+	if !strings.Contains(js, "const THEMES = ['glass', 'light', 'dark', 'lake', 'sunset', 'night', 'pure-white', 'pure-mist', 'pure-navy', 'pure-graphite']") {
+		t.Fatalf("应有 THEMES = ['glass', 'light', 'dark', 'lake', 'sunset', 'night', 'pure-white', 'pure-mist', 'pure-navy', 'pure-graphite']")
 	}
 	if !strings.Contains(js, "(THEMES.indexOf(cur) + 1) % THEMES.length") {
-		t.Fatalf("theme-btn 应三档循环")
+		t.Fatalf("theme-btn 应十档循环")
 	}
-	for _, want := range []string{"'🥛 玻璃'", "'☀️ 浅色'", "'🌙 深色'"} {
+	for _, want := range []string{"'🥛 玻璃'", "'☀️ 浅色'", "'🌙 深色'", "'🌊 湖光'", "'🌇 落日'", "'🌌 深夜'", "'🤍 云白'", "'🌫️ 雾蓝'", "'🔵 深蓝'", "'⬛ 石墨'"} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("主题按钮文案里缺 %s", want)
 		}
@@ -116,16 +119,20 @@ func TestGlassFrontend1437(t *testing.T) {
 	if strings.Contains(js, "prefers-color-scheme") {
 		t.Fatalf("玻璃主题落地后不应再跟随系统（prefers-color-scheme 应已撤掉）")
 	}
-	// v1.4.101：顶栏是常驻玻璃胶囊，.scrolled 滚动切换机制已废止——
-	// app.js 不应再有 updateTopbarScrolled，CSS 不应再有 .topbar.scrolled。
+	// v1.4.102：顶栏恢复 1.4.100 的满宽布局（只做玻璃蒙皮，悬浮胶囊已撤）——
+	// app.js 不应再有 updateTopbarScrolled，CSS 不应再有 .topbar.scrolled
+	// 与悬浮胶囊（margin 12px 16px 0、圆角 32px、top 12px）。
 	if strings.Contains(js, "updateTopbarScrolled") || strings.Contains(js, "classList.toggle('scrolled'") {
 		t.Fatalf("1.4.101 已废止 .scrolled 滚动切换（updateTopbarScrolled 应已删掉）")
 	}
 	if strings.Contains(css, ".topbar.scrolled") {
 		t.Fatalf("1.4.101 已废止 .scrolled 滚动切换（CSS 里不应再有 .topbar.scrolled）")
 	}
-	if !strings.Contains(css, "border-radius:32px") || !strings.Contains(css, "top:12px") {
-		t.Fatalf("1.4.101 顶栏应是常驻玻璃悬浮胶囊（圆角 32px、吸顶 top 12px）")
+	if strings.Contains(css, "margin:12px 16px 0; border-radius:32px; top:12px;") {
+		t.Fatalf("1.4.102 顶栏应恢复满宽布局（悬浮胶囊 margin 12px 16px 0、圆角 32px、top 12px 应已撤）")
+	}
+	if !strings.Contains(css, "background:var(--lg-glass-bg);") {
+		t.Fatalf("1.4.102 顶栏应是满宽常驻玻璃条（玻璃蒙皮）")
 	}
 	// 设置页主题 radio 与顶栏按钮同步。
 	if !strings.Contains(js, "syncThemeRadios") || !strings.Contains(js, `input[name="ui-theme"]`) {
@@ -146,7 +153,7 @@ func TestGlassFrontend1437(t *testing.T) {
 	if !strings.Contains(html, `id="theme-btn"`) || !strings.Contains(html, "🥛 玻璃") {
 		t.Fatalf("顶栏 theme-btn 默认应显示“🥛 玻璃”")
 	}
-	// 设置页基础选项卡有“界面主题”卡片，三选一 radio。
+	// 设置页基础选项卡有“界面主题”卡片，十选一 radio。
 	basicIdx := strings.Index(html, `id="settings-panel-basic"`)
 	if basicIdx < 0 {
 		t.Fatalf("设置页基础选项卡应还在")
@@ -155,7 +162,7 @@ func TestGlassFrontend1437(t *testing.T) {
 	if !strings.Contains(basic, `id="card-ui-theme"`) || !strings.Contains(basic, "界面主题") {
 		t.Fatalf("设置页基础选项卡里应有“界面主题”卡片")
 	}
-	for _, v := range []string{"glass", "light", "dark"} {
+	for _, v := range []string{"glass", "light", "dark", "lake", "sunset", "night", "pure-white", "pure-mist", "pure-navy", "pure-graphite"} {
 		if !strings.Contains(basic, `name="ui-theme" value="`+v+`"`) {
 			t.Fatalf("界面主题卡片里缺 %s 选项", v)
 		}

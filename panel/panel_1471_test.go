@@ -10,14 +10,14 @@ import (
 
 // TestVersion1471 版本号与 VERSION 文件都是 1.4.71。
 func TestVersion1471(t *testing.T) {
-	if Version != "1.4.101" {
+	if Version != "1.4.102" {
 		t.Fatalf("Version 应为 1.4.71，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.101" {
+	if strings.TrimSpace(string(vb)) != "1.4.102" {
 		t.Fatalf("VERSION 文件应为 1.4.71，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -53,7 +53,7 @@ func TestTutorialVersion1471(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.101** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.102** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.71")
 	}
 }
@@ -131,7 +131,7 @@ func desktopCSS1471(t *testing.T) string {
 }
 
 // TestMobileCSSInMediaQuery1471 全部手机版修复都在 ≤640px 媒体查询里：
-// 顶栏藏 IP、抽屉／顶栏不透明、fixed 背景改 scroll、选项卡收 padding／字号、
+// 顶栏藏 IP、抽屉实面玻璃、fixed 背景改 scroll、选项卡收 padding／字号、
 // stats-table 横滑、合并订阅表放宽、备份行换行、证书搜索框占满行。
 // 例外（1.4.86）：审计表那组列宽规则移出手机档、全视口生效（桌面端原来不生效，
 // 操作列被压成竖排），不再断言它们在媒体查询块里，见 TestAuditTableCss1486。
@@ -139,8 +139,7 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
 		".topbar-ip{display:none}",
-		"html[data-theme=\"glass\"] .sidebar{\n    background:var(--lg-solid-bg);",
-		"border-radius:22px; margin:8px 10px 0",
+		".sidebar{\n    background:var(--lg-solid-bg);",
 		"html[data-theme=\"glass\"] body{background-attachment:scroll}",
 		"padding:10px 6px; font-size:13px}",
 		".settings-tabs, .central-tabs, .rb-tabs, .add-tabs, .service-tabs, .fw-tabs, .sub-tabs, .links-tabs, .nodes-tabs, .certs-tabs, .manage-tabs, .traffic-tabs{padding:10px 0 0}",
@@ -160,18 +159,22 @@ func TestMobileCSSInMediaQuery1471(t *testing.T) {
 	}
 }
 
-// TestMobileTopbarOpaque1471 v1.4.101：手机上顶栏改常驻玻璃胶囊（≤540px 圆角
-// 22px），玻璃抽屉改实面玻璃（.94/.90＋blur 48px）＋弹簧滑入；旧 0.98 不透明
-// 顶栏与实色无 blur 抽屉已撤。
+// TestMobileTopbarOpaque1471 v1.4.102：手机上顶栏与桌面端一样是满宽常驻玻璃
+// 条（1.4.101 的 ≤540px 胶囊圆角 22px 已撤）；玻璃抽屉改实面玻璃
+// （.94/.90＋blur 48px）＋弹簧滑入，各主题都走同一条（不再只限玻璃主题），
+// 避免新主题的半透明 --surface 在手机上透字；旧 0.98 不透明顶栏与实色无
+// blur 抽屉已撤。
 func TestMobileTopbarOpaque1471(t *testing.T) {
 	m := mobileCSS1471(t)
 	for _, want := range []string{
-		"border-radius:22px; margin:8px 10px 0",
-		"html[data-theme=\"glass\"] .sidebar{\n    background:var(--lg-solid-bg);",
+		".sidebar{\n    background:var(--lg-solid-bg);",
 	} {
 		if !strings.Contains(m, want) {
 			t.Fatalf("style.css 的 v1.4.71 媒体查询块里应有：%s", want)
 		}
+	}
+	if strings.Contains(m, "border-radius:22px; margin:8px 10px 0") {
+		t.Fatal("style.css 的手机档里不应再有 ≤540px 顶栏胶囊（1.4.102 已撤）")
 	}
 }
 

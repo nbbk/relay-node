@@ -29,17 +29,17 @@ import (
 	"testing"
 )
 
-// TestVersion1496 版本号与 VERSION 文件都是 1.4.101。
+// TestVersion1496 版本号与 VERSION 文件都是 1.4.102。
 func TestVersion1496(t *testing.T) {
-	if Version != "1.4.101" {
-		t.Fatalf("Version 应为 1.4.101，实际 %q", Version)
+	if Version != "1.4.102" {
+		t.Fatalf("Version 应为 1.4.102，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.101" {
-		t.Fatalf("VERSION 文件应为 1.4.101，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.102" {
+		t.Fatalf("VERSION 文件应为 1.4.102，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -78,15 +78,15 @@ func TestChangelog1496(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1496 仓库教程的版本现状句是 1.4.101，并提到中转专用
+// TestTutorialVersion1496 仓库教程的版本现状句是 1.4.102，并提到中转专用
 // 入站与 Flow（VLESS+REALITY 的 Flow 是 xtls-rprx-vision）。
 func TestTutorialVersion1496(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.101** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.101")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.102** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.102")
 	}
 	if !strings.Contains(string(tut), "中转专用入站") {
 		t.Fatal("TUTORIAL.md 应提到中转专用入站")

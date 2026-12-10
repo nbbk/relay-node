@@ -24,7 +24,7 @@ import (
 )
 
 func TestVersion1416(t *testing.T) {
-	if Version != "1.4.101" {
+	if Version != "1.4.102" {
 		t.Fatalf("Version 应为 1.4.33，实际 %q", Version)
 	}
 }

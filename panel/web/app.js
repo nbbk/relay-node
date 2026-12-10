@@ -188,12 +188,22 @@ function confirmModal(title, bodyHtml, okLabel, danger) {
 // v1.4.37：玻璃拟物主题加入，三档循环 玻璃→浅色→深色→玻璃；无保存值时默认
 // 玻璃（不再跟随系统），已保存浅色／深色的老用户继续尊重其选择；与设置页
 // “界面主题”卡片共用同一个 localStorage 键 zhexuexi-panel-theme。
-const THEMES = ['glass', 'light', 'dark'];
-const THEME_LABELS = { glass: '🥛 玻璃', light: '☀️ 浅色', dark: '🌙 深色' };
+// v1.4.102：七套液态玻璃主题加入（湖光／落日／深夜／云白／雾蓝／深蓝／石墨，
+// 样图「液态玻璃 UI 样图」即规格），十档循环；默认主题仍是玻璃，原有三套
+// 保留可切回；顶栏按钮与设置页 radio 卡片共用同一键。
+const THEMES = ['glass', 'light', 'dark', 'lake', 'sunset', 'night', 'pure-white', 'pure-mist', 'pure-navy', 'pure-graphite'];
+const THEME_LABELS = { glass: '🥛 玻璃', light: '☀️ 浅色', dark: '🌙 深色', lake: '🌊 湖光', sunset: '🌇 落日', night: '🌌 深夜', 'pure-white': '🤍 云白', 'pure-mist': '🌫️ 雾蓝', 'pure-navy': '🔵 深蓝', 'pure-graphite': '⬛ 石墨' };
 const THEME_TITLES = {
   glass: '当前：玻璃主题，点击切换到浅色',
   light: '当前：浅色主题，点击切换到深色',
-  dark: '当前：深色主题，点击切换到玻璃',
+  dark: '当前：深色主题，点击切换到湖光',
+  lake: '当前：湖光主题，点击切换到落日',
+  sunset: '当前：落日主题，点击切换到深夜',
+  night: '当前：深夜主题，点击切换到云白',
+  'pure-white': '当前：云白主题，点击切换到雾蓝',
+  'pure-mist': '当前：雾蓝主题，点击切换到深蓝',
+  'pure-navy': '当前：深蓝主题，点击切换到石墨',
+  'pure-graphite': '当前：石墨主题，点击切换到玻璃',
 };
 function applyTheme(mode) {
   const root = document.documentElement;
@@ -211,7 +221,7 @@ function initTheme() {
     localStorage.setItem('zhexuexi-panel-theme', next);
     applyTheme(next);
   });
-  // 设置页“界面主题”卡片：三选一 radio，选中立即生效并持久化（与 theme-btn 同一键）。
+  // 设置页“界面主题”卡片：十选一 radio，选中立即生效并持久化（与 theme-btn 同一键）。
   $$('input[name="ui-theme"]').forEach((r) => {
     r.addEventListener('change', () => {
       if (!r.checked) return;
@@ -220,72 +230,10 @@ function initTheme() {
     });
   });
 }
-// v1.4.101：右上「新建」菜单（液态玻璃样图同款）：body 级 fixed 顶层浮层＋
-// .glass-solid 实面＋弹簧弹出。点按钮切换；点菜单项跳到对应页并关闭；点外部／
-// Esc／滚动／缩放关闭。菜单项全是现有页面的入口，不新增流程。
-const LG_MENU_ITEMS = [
-  { id: 'add', label: '添加落地', sub: '老一代落地，填 IP／域名与原始链接' },
-  { id: 'nodes', label: '入网新节点', sub: '后端节点，生成入网令牌与安装命令' },
-  { id: 'subscription', label: '新建订阅用户', sub: '先建档位与分组，再建用户发订阅' },
-  { id: 'subconvert', label: '生成分发订阅', sub: '订阅转换，生成 /sc/ 分发链接' },
-];
-let lgMenuElCache = null;
-let lgMenuOutsideWired = false;
-function lgMenuEl() {
-  if (lgMenuElCache) return lgMenuElCache;
-  const m = document.createElement('div');
-  m.className = 'lg-menu';
-  m.setAttribute('role', 'menu');
-  m.innerHTML = LG_MENU_ITEMS.map((it) =>
-    '<button type="button" class="lg-menu-item" role="menuitem" data-lg-goto="' + it.id + '">' +
-    esc(it.label) + '<small>' + esc(it.sub) + '</small></button>').join('');
-  m.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-lg-goto]');
-    if (!b) return;
-    closeLgMenu();
-    goto(b.dataset.lgGoto);
-  });
-  document.body.appendChild(m);
-  lgMenuElCache = m;
-  return m;
-}
-function lgMenuPosition() {
-  const m = lgMenuElCache, btn = $('#lg-new-btn');
-  if (!m || !btn) return;
-  const r = btn.getBoundingClientRect();
-  const w = m.offsetWidth || 218;
-  m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
-  m.style.top = (r.bottom + 8) + 'px';
-}
-function lgMenuEsc(e) { if (e.key === 'Escape') closeLgMenu(); }
-function openLgMenu() {
-  const m = lgMenuEl();
-  lgMenuPosition();
-  m.classList.add('open');
-  const btn = $('#lg-new-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
-  if (!lgMenuOutsideWired) {
-    lgMenuOutsideWired = true;
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.lg-menu') && !e.target.closest('#lg-new-btn')) closeLgMenu();
-    });
-    window.addEventListener('scroll', closeLgMenu, true);
-    window.addEventListener('resize', lgMenuPosition);
-    document.addEventListener('keydown', lgMenuEsc);
-  }
-}
-function closeLgMenu() {
-  if (lgMenuElCache) lgMenuElCache.classList.remove('open');
-  const btn = $('#lg-new-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
-}
-function initLgMenu() {
-  on('#lg-new-btn', 'click', (e) => {
-    e.stopPropagation();
-    if (lgMenuElCache && lgMenuElCache.classList.contains('open')) closeLgMenu();
-    else openLgMenu();
-  });
-}
+// v1.4.102：1.4.101 的右上「新建」菜单已撤（不在原来布局里，是 1.4.101
+// 顺带加的新功能、不是主题的一部分；以后如需这个入口，另立一件事再做，
+// 不随主题版走）。菜单项数组与菜单创建／定位／打开／关闭／初始化函数及
+// 启动绑定调用一并删掉。
 // v1.4.71：手机上点选选项卡后把选中项滚进视野——选项卡行横滑时（设置 7 项、
 // 教程 9/11 项），选中的那项可能在屏外、看不见；只在 ≤640px 生效（matchMedia
 // 守卫），桌面端行为不变。behavior 用 auto（立刻定位），免得量测与点选后
@@ -12274,7 +12222,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // 否则登录页和后台都出不来，页面就是白板。
   const safeInit = (fn) => { try { fn(); } catch (e) { /* 忽略：单个初始化失败不影响其他 */ } };
   safeInit(initTheme);
-  safeInit(initLgMenu); // v1.4.101：右上「新建」菜单
   safeInit(initLogos); // v1.3.20：登录页/侧边栏 Logo 加载成败回退（登录前就要能显示）
   safeInit(buildNav);
   safeInit(initNavMini); // v1.4.43：导航收起开关绑定 + 恢复上次状态
