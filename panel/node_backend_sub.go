@@ -168,6 +168,20 @@ func backendInboundRelayLink(node BackendNode, in NodeInbound, uuid, relayHost s
 	return backendInboundLinkHost(node, in, uuid, host, "-B", "")
 }
 
+// backendInboundUpstreamLink 把一条上游孪生入站渲染成一条上游订阅
+// 链接（v1.4.100，C 链接）：host 是节点地址＋孪生端口（直连到节点，
+// 出口由孪生上的上游决定）；名字不另加后缀——孪生 tag 本身已带
+// "-C"（如 reality-443-C），链接名即“节点名-入站 tag”，与 A（-A）
+// B（-B）一个路子。UUID 与入站参数与直连逐字一致（同一套 builder）。
+// 出口档位（v4／v6 时 egress_ip_version 参数）由孪生自己的档位带。
+func backendInboundUpstreamLink(node BackendNode, in NodeInbound, uuid, hopPorts string) (subLink, bool) {
+	if strings.TrimSpace(node.Address) == "" {
+		return subLink{}, false
+	}
+	host := net.JoinHostPort(strings.TrimSpace(node.Address), strconv.Itoa(in.Port))
+	return backendInboundLinkHost(node, in, uuid, host, "", hopPorts)
+}
+
 // backendInboundV6Link 直连 v6 孪生链接（v1.4.76，③）：只出直连 v6，
 // 中转 v6 不碰。条件：节点上报过 IPv6（node.IPv6 非空）且入站有证书
 // 域名（inboundCertDomain：Domain，没有就用 SNI；REALITY 的 SNI 是
@@ -740,19 +754,35 @@ func (s *Server) backendNodeLinks(node BackendNode, uuid string, allowed []strin
 	if mode == "" {
 		mode = linkModeOf(&node)
 	}
+	// 上游孪生（v1.4.100，C 链接）：指派／勾选里选了原入站，就自动带
+	// 上它的孪生（C 链接跟着原入站走，不用另勾）。allowed 为 nil＝不
+	// 限（全部入站都出），不用展开。
+	allowedSet := map[string]bool{}
+	if allowed != nil {
+		for _, tag := range allowed {
+			allowedSet[tag] = true
+		}
+		for _, in := range node.Inbounds {
+			if isUpstreamTwin(in) && allowedSet[strings.TrimSpace(in.UpstreamTwinOf)] {
+				allowedSet[in.InboundTag] = true
+			}
+		}
+	}
 	var out []subLink
 	for _, in := range node.Inbounds {
-		if allowed != nil {
-			ok := false
-			for _, tag := range allowed {
-				if tag == in.InboundTag {
-					ok = true
-					break
+		if allowed != nil && !allowedSet[in.InboundTag] {
+			continue
+		}
+		// 上游孪生只出 C 链接（v1.4.100）：走上游 SOCKS5 出口，不出
+		// A／v6 直连链接，也不出 B 中转链接（孪生不是中转目标）。
+		if isUpstreamTwin(in) {
+			if mode != "relay" {
+				hp := s.effectiveHopPorts(in)
+				if l, ok := backendInboundUpstreamLink(node, in, uuid, hp); ok {
+					out = append(out, l)
 				}
 			}
-			if !ok {
-				continue
-			}
+			continue
 		}
 		// 中转专用入站不出直连（A）链接（v1.4.95）：只出中转（B）链接。
 		// B 分支在下面，仍由 twin 路由匹配驱动。

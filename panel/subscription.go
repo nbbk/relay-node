@@ -331,6 +331,26 @@ func hy2TuicTLS(sni string, q url.Values) map[string]any {
 	return tls
 }
 
+// egressVersionFromQuery 从链接 query 里取出口档位（v1.4.100）：只有
+// v4／v6 才带进订阅渲染（auto 不带，与 egressQuerySuffix 同口径）。
+// SS／SOCKS5 链接没有 query 参数，带不上（与链接本身一致）；vmess
+// 链接的参数在 base64 JSON 里，URL query 上没有，也带不上。
+func egressVersionFromQuery(q url.Values) string {
+	v := strings.TrimSpace(q.Get("egress_ip_version"))
+	if v == "v4" || v == "v6" {
+		return v
+	}
+	return ""
+}
+
+// withEgressVersion 出站上带出口档位（v1.4.100）：链接 query 里有
+// v4／v6 才写，没有（auto）就不写，旧订阅照常（hop_ports 同款）。
+func withEgressVersion(ob map[string]any, q url.Values) {
+	if ev := egressVersionFromQuery(q); ev != "" {
+		ob["egress_ip_version"] = ev
+	}
+}
+
 // singboxOutboundFromLink 把一条节点链接转成 sing-box outbound
 // （map 形式，由 renderSingboxJSON 统一 Marshal）。支持 vless（含
 // REALITY，tls.reality 块按 §8.2 的形状写，v1.4.20 切片 10）/
@@ -479,6 +499,7 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 		if hp := strings.TrimSpace(q.Get("hop_ports")); hp != "" {
 			ob["hop_ports"] = hp
 		}
+		withEgressVersion(ob, q)
 		return ob, true
 	case "tuic":
 		// TUIC 链接：tuic://<uuid>:<密码>@<地址>:<端口>?congestion_control=bbr&alpn=h3&sni=<域名>
@@ -501,6 +522,7 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 		if hp := strings.TrimSpace(q.Get("hop_ports")); hp != "" {
 			ob["hop_ports"] = hp
 		}
+		withEgressVersion(ob, q)
 		return ob, true
 	case "anytls":
 		// AnyTLS 链接：anytls://<UUID>@<地址>:<端口>?sni=<域名>
@@ -518,7 +540,9 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 		if sni != "" {
 			tls["server_name"] = sni
 		}
-		return map[string]any{"type": "anytls", "tag": l.Name, "server": host, "server_port": port, "password": pw, "tls": tls}, true
+		ob := map[string]any{"type": "anytls", "tag": l.Name, "server": host, "server_port": port, "password": pw, "tls": tls}
+		withEgressVersion(ob, q)
+		return ob, true
 	default:
 		return nil, false
 	}
@@ -559,6 +583,7 @@ func singboxOutboundFromLink(l subLink) (map[string]any, bool) {
 		}
 		ob["transport"] = tr
 	}
+	withEgressVersion(ob, q)
 	return ob, true
 }
 
@@ -724,6 +749,15 @@ func writeClashAlpn(b *strings.Builder, q url.Values) {
 	}
 }
 
+// writeClashEgressVersion 写 Clash proxy 的 egress_ip_version 行
+// （v1.4.100）：链接 query 里有 v4／v6 才写，没有（auto）就不写，
+// 旧订阅照常（sing-box 的 withEgressVersion 同款）。
+func writeClashEgressVersion(b *strings.Builder, q url.Values) {
+	if ev := egressVersionFromQuery(q); ev != "" {
+		b.WriteString("    egress_ip_version: " + yamlDQ(ev) + "\n")
+	}
+}
+
 // clashProxyFromLink 把一条节点链接转成一个 Clash proxy 条目（YAML 行块）。
 // 支持 vless（含 REALITY，reality-opts 按 §8.2 写，v1.4.20 切片 10）/
 // trojan / vmess / ss / hysteria2 / tuic / anytls / socks5；字段缺失返回失败、
@@ -874,6 +908,7 @@ func clashProxyFromLink(l subLink) (string, bool) {
 			b.WriteString("    skip-cert-verify: true\n")
 		}
 		b.WriteString("    udp: true\n")
+		writeClashEgressVersion(&b, q)
 		return b.String(), true
 	case "tuic":
 		// TUIC：字段顺序与落地 install.sh 生成的 Clash 参考一致
@@ -904,6 +939,7 @@ func clashProxyFromLink(l subLink) (string, bool) {
 			b.WriteString("    skip-cert-verify: true\n")
 		}
 		b.WriteString("    udp: true\n")
+		writeClashEgressVersion(&b, q)
 		return b.String(), true
 	case "anytls":
 		// AnyTLS（v1.4.20，切片 10）：password＝UUID，sni 取链接 sni。
@@ -922,6 +958,7 @@ func clashProxyFromLink(l subLink) (string, bool) {
 			b.WriteString("    sni: " + yamlDQ(sni) + "\n")
 		}
 		b.WriteString("    udp: true\n")
+		writeClashEgressVersion(&b, q)
 		return b.String(), true
 	case "socks5":
 		// SOCKS5（v1.4.20，切片 10）：用户名／密码取入站配置。
@@ -940,11 +977,13 @@ func clashProxyFromLink(l subLink) (string, bool) {
 		b.WriteString("    username: " + yamlDQ(user) + "\n")
 		b.WriteString("    password: " + yamlDQ(pw) + "\n")
 		b.WriteString("    udp: true\n")
+		writeClashEgressVersion(&b, q)
 		return b.String(), true
 	default:
 		return "", false
 	}
 	b.WriteString("    udp: true\n")
+	writeClashEgressVersion(&b, q)
 	if isReality {
 		// REALITY（v1.4.20，切片 10，§8.2）：tls 恒开、servername 是
 		// SNI 目标、指纹默认 chrome、network 是 tcp、flow 默认

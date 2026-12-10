@@ -222,6 +222,14 @@ type NodeInbound struct {
 	// 目标端口＝本入站端口时 B 从它出）。老数据缺字段即 false，不受影响。
 	// agent 侧不认这个字段（下发文档里原样带着，agent 非严格解码忽略）。
 	RelayOnly bool   `json:"relay_only,omitempty"`
+	// UpstreamTwinOf 上游孪生入站（v1.4.100，C 链接）：非空＝这条入站
+	// 是另一条入站的上游孪生，值是原入站的 tag。孪生只出 C 链接（走上
+	// 游 SOCKS5 出口），不出 A/B 直连链接；原入站只出 A/B，不出 C。
+	// 孪生的协议／SNI／证书等与原入站一致，端口另占一个不冲突的，
+	// 出口档位自己带（默认 auto）。原入站设上游时面板自动建孪生、
+	// 原入站回直连；删孪生即撤上游。老数据缺字段即 ""，不受影响。
+	// agent 侧不认这个字段（下发文档里原样带着，agent 非严格解码忽略）。
+	UpstreamTwinOf string `json:"upstream_twin_of,omitempty"`
 	Enabled   bool   `json:"enabled"`
 }
 
@@ -286,6 +294,59 @@ func effectiveEgressIPVersion(in NodeInbound) string {
 	default:
 		return "auto"
 	}
+}
+
+// 上游孪生（v1.4.100，C 链接）：孪生是原入站的另一条入站记录，tag＝
+// 原 tag＋"-C"，只出 C 链接（走上游 SOCKS5 出口），原入站回直连。
+// isUpstreamTwin 判一条入站是不是孪生；upstreamTwinTag 算原 tag 对
+// 应的孪生 tag；upstreamTwinFor 在表里找某条原入站的孪生（没有返回 nil）。
+func isUpstreamTwin(in NodeInbound) bool {
+	return strings.TrimSpace(in.UpstreamTwinOf) != ""
+}
+
+func upstreamTwinTag(origTag string) string {
+	return strings.TrimSpace(origTag) + "-C"
+}
+
+func upstreamTwinFor(inbounds []NodeInbound, origTag string) *NodeInbound {
+	origTag = strings.TrimSpace(origTag)
+	if origTag == "" {
+		return nil
+	}
+	for i := range inbounds {
+		if strings.TrimSpace(inbounds[i].UpstreamTwinOf) == origTag {
+			return &inbounds[i]
+		}
+	}
+	return nil
+}
+
+// effectiveUpstream 一条入站生效的上游（v1.4.100）：custom＝自己的
+// 自定义上游，follow＝节点级上游，direct＝没有。ok＝false 时其余返
+// 回值无意义（没配上游或地址／端口不全）。只读，不改入站。
+func effectiveUpstream(in *NodeInbound, node *BackendNode) (host string, port int, user, pass string, mode string, ok bool) {
+	if in == nil {
+		return "", 0, "", "", "", false
+	}
+	switch strings.TrimSpace(in.UpstreamMode) {
+	case "custom":
+		host, port = strings.TrimSpace(in.UpstreamHost), in.UpstreamPort
+		user, pass = in.UpstreamUsername, in.UpstreamPassword
+		mode = "custom"
+	case "follow":
+		if node == nil {
+			return "", 0, "", "", "", false
+		}
+		host, port = strings.TrimSpace(node.UpstreamHost), node.UpstreamPort
+		user, pass = node.UpstreamUsername, node.UpstreamPassword
+		mode = "follow"
+	default:
+		return "", 0, "", "", "", false
+	}
+	if host == "" || port < 1 || port > 65535 {
+		return "", 0, "", "", "", false
+	}
+	return host, port, user, pass, mode, true
 }
 
 // UpstreamCap agent 上报的一条上游能力探测结果（v1.4.99，agent
@@ -491,6 +552,27 @@ func (n *nodeBackendStore) load() {
 		for i := range node.Inbounds {
 			backfillRelayVisionFlow(&node.Inbounds[i])
 		}
+	}
+	// v1.4.100 迁移：上游孪生（C 链接）。老数据里上游配在原入站上
+	// （原入站直接走上游），启动时把上游挪到孪生上、原入站回直连；
+	// 孤儿孪生（原入站已删）清掉。只改内存，下次 saveLocked 时自
+	// 然落盘；孪生是新增入站，agent 配置内容一变 ETag 就变，agent
+	// 下次拉取必回 200，不用 bump ConfigVersion。hopPorts 段用面
+	// 板默认值（启动时设置还没读到，用全局默认段 21000-30000 避
+	// 让；sync 只用它排除跳跃段，端口分配不受影响）。
+	for _, node := range d.Nodes {
+		if node == nil {
+			continue
+		}
+		nextID := func() int64 {
+			if d.NextInboundID < 1 {
+				d.NextInboundID = 1
+			}
+			id := d.NextInboundID
+			d.NextInboundID++
+			return id
+		}
+		_, _ = syncUpstreamTwins(node, defaultHopPorts, nextID)
 	}
 	n.data = d
 }
@@ -1374,6 +1456,17 @@ func (s *Server) handleNodeUpstream(w http.ResponseWriter, r *http.Request) {
 	// 三档迁移替代，不再需要。）
 	for i := range node.Inbounds {
 		normalizeUpstreamMode(&node.Inbounds[i])
+	}
+	// 上游孪生（v1.4.100，C 链接）：节点级上游新配／停用时，跟随节
+	// 点的入站要建／删孪生（新配→建，停用→删），原入站回直连。
+	// 这里不跑 validateInboundList：孪生字段从已校验过的原入站复
+	// 制、端口由分配器保证不冲突，而库里可能有绕过创建校验的老数
+	// 据（例如 SS 入站缺密码），全表校验会把配上游本身拦成 500。
+	if twinChanged, err := syncUpstreamTwins(node, s.hopPortsSettings(), s.nodes.nextInboundIDLocked); err != nil {
+		writeJSON(w, 500, errResp("同步上游孪生失败："+err.Error()))
+		return
+	} else if twinChanged {
+		changed = true
 	}
 	if changed {
 		s.nodes.bumpNodeConfigVersionLocked(node)

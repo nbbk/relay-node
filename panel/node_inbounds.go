@@ -26,6 +26,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -311,6 +312,17 @@ func validateInbound(in NodeInbound) string {
 			return "中转专用入站端口要在 10000–60000 之间（留空自动分配）"
 		}
 	}
+	// 上游孪生（v1.4.100，C 链接）：同款——XHTTP 不进订阅，当孪生没
+	// 有意义；端口须在 10000–60000 之间（与随机分配同段，孪生端口由
+	// 面板自动分配，用户平时不用手填）。
+	if isUpstreamTwin(in) {
+		if in.Protocol == "vless" && in.Transport == "xhttp" {
+			return "上游孪生入站不支持 XHTTP：XHTTP 只作服务端 fallback，不进订阅"
+		}
+		if in.Port < upstreamTwinPortMin || in.Port > upstreamTwinPortMax {
+			return "上游孪生入站端口要在 10000–60000 之间（由面板自动分配）"
+		}
+	}
 	return ""
 }
 // 有一个启用的入站占着。返回冲突描述，空表示通过。只看启用的入站，
@@ -385,9 +397,9 @@ func validateHopPortsConflict(inbounds []NodeInbound, globalHopPorts string) str
 }
 
 // validateInboundList 整表校验：逐条字段校验＋tag 不重复＋端口主人＋
-// 中转专用入站端口不重＋跳跃段冲突。globalHopPorts 是面板全局跳跃段
-// （设置页“端口跳跃”卡，默认 21000-30000），供没填段的 HY2/TUIC
-// 入站按生效段校验。
+// 专用入站（中转专用／上游孪生）端口不重＋跳跃段冲突＋孪生归属。
+// globalHopPorts 是面板全局跳跃段（设置页“端口跳跃”卡，默认
+// 21000-30000），供没填段的 HY2/TUIC 入站按生效段校验。
 func validateInboundList(inbounds []NodeInbound, globalHopPorts string) string {
 	seen := map[string]bool{}
 	for _, in := range inbounds {
@@ -402,12 +414,44 @@ func validateInboundList(inbounds []NodeInbound, globalHopPorts string) string {
 	if msg := validateInboundPortOwners(inbounds); msg != "" {
 		return msg
 	}
-	// 中转专用入站端口不能与同传输类型（TCP 系／QUIC）的已启用入站
-	// 同端口（v1.4.95）：撞上了 agent 侧起不来，订阅直接断。只查中转
-	// 专用入站——它是本版新字段，老配置里没有，不影响旧数据。
+	// 上游孪生归属（v1.4.100，C 链接）：孪生的 tag 必须是原 tag＋"-C"，
+	// 原入站必须在表里且本身不是孪生（不套娃）。
 	for i := range inbounds {
 		in := &inbounds[i]
-		if !in.Enabled || !in.RelayOnly {
+		if !isUpstreamTwin(*in) {
+			continue
+		}
+		origTag := strings.TrimSpace(in.UpstreamTwinOf)
+		if strings.TrimSpace(in.InboundTag) != upstreamTwinTag(origTag) {
+			return fmt.Sprintf("上游孪生入站 %s 的名字不对：应为 %s", in.InboundTag, upstreamTwinTag(origTag))
+		}
+		origOK := false
+		for j := range inbounds {
+			if i == j {
+				continue
+			}
+			if strings.TrimSpace(inbounds[j].InboundTag) == origTag && !isUpstreamTwin(inbounds[j]) {
+				origOK = true
+				break
+			}
+		}
+		if !origOK {
+			return fmt.Sprintf("上游孪生入站 %s 找不到原入站 %s", in.InboundTag, origTag)
+		}
+	}
+	// 专用入站（中转专用／上游孪生，v1.4.95／v1.4.100）端口不能与同
+	// 传输类型（TCP 系／QUIC）的已启用入站同端口：撞上了 agent 侧起
+	// 不来，订阅直接断。只查专用入站——它是新字段，老配置里没有，
+	// 不影响旧数据。
+	dedicatedLabel := func(in NodeInbound) string {
+		if in.RelayOnly {
+			return "中转专用入站"
+		}
+		return "上游孪生入站"
+	}
+	for i := range inbounds {
+		in := &inbounds[i]
+		if !in.Enabled || !isDedicatedInbound(*in) {
 			continue
 		}
 		for j := range inbounds {
@@ -421,22 +465,22 @@ func validateInboundList(inbounds []NodeInbound, globalHopPorts string) string {
 			if inboundTransportIsTCP(*in) != inboundTransportIsTCP(*other) {
 				continue
 			}
-			return fmt.Sprintf("中转专用入站 %s 的端口 %d 已被 %s 占用（同一传输类型不能同端口），换一个端口", in.InboundTag, in.Port, other.InboundTag)
+			return fmt.Sprintf("%s %s 的端口 %d 已被 %s 占用（同一传输类型不能同端口），换一个端口", dedicatedLabel(*in), in.InboundTag, in.Port, other.InboundTag)
 		}
 	}
-	// 中转专用入站的端口不能落在任何生效跳跃段里（v1.4.95）：普通
-	// HY2 入站的跳跃 DNAT 会把段内流量劫到 443，专用入站的端口就
-	// 接不到流量了。自己的段也算（全局默认段／自填段都算）；普通入
-	// 站自己的端口在自己段里不算冲突（DNAT 到自己是空操作），专用
-	// 入站没有这个例外。
+	// 专用入站的端口不能落在任何生效跳跃段里（v1.4.95）：普通 HY2
+	// 入站的跳跃 DNAT 会把段内流量劫到 443，专用入站的端口就接不到
+	// 流量了。自己的段也算（全局默认段／自填段都算）；普通入站自己
+	// 的端口在自己段里不算冲突（DNAT 到自己是空操作），专用入站没
+	// 有这个例外。
 	ranges := hopRangesOf(inbounds, globalHopPorts)
 	for i := range inbounds {
-		if !inbounds[i].Enabled || !inbounds[i].RelayOnly {
+		if !inbounds[i].Enabled || !isDedicatedInbound(inbounds[i]) {
 			continue
 		}
 		for _, r := range ranges {
 			if inbounds[i].Port >= r[0] && inbounds[i].Port <= r[1] {
-				return fmt.Sprintf("中转专用入站 %s 的端口 %d 落在端口跳跃段 %d-%d 里，换一个段外的端口", inbounds[i].InboundTag, inbounds[i].Port, r[0], r[1])
+				return fmt.Sprintf("%s %s 的端口 %d 落在端口跳跃段 %d-%d 里，换一个段外的端口", dedicatedLabel(inbounds[i]), inbounds[i].InboundTag, inbounds[i].Port, r[0], r[1])
 			}
 		}
 	}
@@ -450,10 +494,16 @@ func validateInboundList(inbounds []NodeInbound, globalHopPorts string) string {
 const relayPortMin = 10000
 const relayPortMax = 60000
 
-// randomFreeRelayPort 给中转专用入站抽一个空闲端口（v1.4.95）：在
-// 10000–60000 里随机抽，排除已启用入站占用的端口、全局跳跃段与各入站
-// 已填的跳跃段。excludeID 排除的入站不占位（换端口时排除自己）。
-func randomFreeRelayPort(inbounds []NodeInbound, excludeID int64, globalHopPorts string) (int, error) {
+// upstreamTwinPortMin／upstreamTwinPortMax 上游孪生入站端口段
+// （v1.4.100，C 链接）：与中转专用同段（10000–60000），专用入站
+// 共用一个分配器（randomFreePortInRange），避开已占用端口与跳跃段。
+const upstreamTwinPortMin = 10000
+const upstreamTwinPortMax = 60000
+
+// randomFreePortInRange 在 [min, max] 里随机抽一个空闲端口（v1.4.100）：
+// 排除已启用入站占用的端口、全局跳跃段与各入站已填的跳跃段。excludeID
+// 排除的入站不占位（换端口时排除自己）。中转专用与上游孪生共用。
+func randomFreePortInRange(inbounds []NodeInbound, excludeID int64, globalHopPorts string, min, max int) (int, error) {
 	used := map[int]bool{}
 	for _, in := range inbounds {
 		if in.InboundID == excludeID || !in.Enabled {
@@ -475,16 +525,30 @@ func randomFreeRelayPort(inbounds []NodeInbound, excludeID int64, globalHopPorts
 		return false
 	}
 	for i := 0; i < 200; i++ {
-		n, err := rand.Int(rand.Reader, big.NewInt(relayPortMax-relayPortMin+1))
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(max-min+1)))
 		if err != nil {
 			return 0, err
 		}
-		port := relayPortMin + int(n.Int64())
+		port := min + int(n.Int64())
 		if !blocked(port) {
 			return port, nil
 		}
 	}
 	return 0, fmt.Errorf("抽 200 次没抽到空闲端口")
+}
+
+// randomFreeRelayPort 给中转专用入站抽一个空闲端口（v1.4.95）：在
+// 10000–60000 里随机抽，排除已启用入站占用的端口、全局跳跃段与各入站
+// 已填的跳跃段。excludeID 排除的入站不占位（换端口时排除自己）。
+func randomFreeRelayPort(inbounds []NodeInbound, excludeID int64, globalHopPorts string) (int, error) {
+	return randomFreePortInRange(inbounds, excludeID, globalHopPorts, relayPortMin, relayPortMax)
+}
+
+// randomFreeUpstreamPort 给上游孪生入站抽一个空闲端口（v1.4.100，C
+// 链接）：与中转专用同段（10000–60000）、同款排除规则（已占用端口与
+// 跳跃段）。excludeID 排除的入站不占位（更新孪生时排除孪生自己）。
+func randomFreeUpstreamPort(inbounds []NodeInbound, excludeID int64, globalHopPorts string) (int, error) {
+	return randomFreePortInRange(inbounds, excludeID, globalHopPorts, upstreamTwinPortMin, upstreamTwinPortMax)
 }
 
 // hopRangesOf 收集全部跳跃段（v1.4.95）：全局默认段＋各入站自填段；
@@ -528,6 +592,221 @@ func defaultRelayMultiplier(inbounds []NodeInbound, protocol string) float64 {
 		break
 	}
 	return normalizeTrafficMultiplier(base * 2)
+}
+
+// ---------- 上游孪生（v1.4.100，C 链接） ----------
+
+// isDedicatedInbound 一条入站是不是“专用”入站（中转专用或上游孪
+// 生）：专用入站另占一个 10000–60000 的端口、不能与同传输类型入站
+// 同端口、不能落在跳跃段里（validateInboundList 里共用同一套检查）。
+func isDedicatedInbound(in NodeInbound) bool {
+	return in.RelayOnly || isUpstreamTwin(in)
+}
+
+// copyUpstreamTwinFields 把原入站的连接字段抄到孪生上（v1.4.100）：
+// 协议／传输／安全／监听／跳跃段／SNI／域名／REALITY 密钥与参数／
+// 证书／Flow／SS／SOCKS5／路由／限额／倍率／启用状态。孪生的端口、
+// 上游、出口档位、ID、tag、UpstreamTwinOf 不动（调用方另行处理）。
+// REALITY 密钥对与原入站共用同一套（同一身份、不同端口，Xray 允许多
+// 入站共用一套 REALITY 密钥；C 链接自带这套 pbk／sid，独立可用）。
+func copyUpstreamTwinFields(tw, orig *NodeInbound) {
+	tw.Protocol = orig.Protocol
+	tw.Transport = orig.Transport
+	tw.Security = orig.Security
+	tw.Listen = orig.Listen
+	tw.HopPorts = orig.HopPorts
+	tw.SNI = orig.SNI
+	tw.Domain = orig.Domain
+	tw.RealityPrivateKey = orig.RealityPrivateKey
+	tw.RealityPublicKey = orig.RealityPublicKey
+	tw.RealityShortID = orig.RealityShortID
+	tw.RealityDest = orig.RealityDest
+	tw.RealityServerName = orig.RealityServerName
+	tw.RealityFingerprint = orig.RealityFingerprint
+	tw.CertRef = orig.CertRef
+	tw.Flow = orig.Flow
+	tw.SSMethod = orig.SSMethod
+	tw.SSPassword = orig.SSPassword
+	tw.SocksUsername = orig.SocksUsername
+	tw.SocksPassword = orig.SocksPassword
+	tw.Routes = orig.Routes
+	tw.Limits = orig.Limits
+	tw.Multiplier = orig.Multiplier
+	tw.Enabled = orig.Enabled
+}
+
+// setTwinUpstream 给孪生写上游（v1.4.100）：custom＝原入站自定义的
+// 那套（地址／端口／账号／密码全抄），follow＝跟节点级上游走（孪生
+// 自己记 follow，agent 渲染时按节点上游解析，节点上游一改孪生自动
+// 跟着改）。同时把老 Upstream 开关同步成 mode==follow（与
+// normalizeUpstreamMode 同款），出口档位不动（新建默认 auto，更新
+// 时保留孪生现有的档位）。
+func setTwinUpstream(tw *NodeInbound, host string, port int, user, pass, mode string) {
+	if mode == "follow" {
+		tw.UpstreamMode = "follow"
+		tw.UpstreamHost = ""
+		tw.UpstreamPort = 0
+		tw.UpstreamUsername = ""
+		tw.UpstreamPassword = ""
+	} else {
+		// 同地址且没带新凭证时，保留孪生上已有的账号密码：原入站的
+		// 上游字段已被清掉（normalizeUpstreamMode 非 custom 即清），
+		// 编辑原入站时“同地址留空保密码”没了参照，空凭证会把孪生
+		// 的旧密码覆盖掉。换地址时空凭证＝清掉（与节点级上游同款）。
+		if host == strings.TrimSpace(tw.UpstreamHost) {
+			if user == "" {
+				user = tw.UpstreamUsername
+			}
+			if pass == "" {
+				pass = tw.UpstreamPassword
+			}
+		}
+		tw.UpstreamMode = "custom"
+		tw.UpstreamHost = host
+		tw.UpstreamPort = port
+		tw.UpstreamUsername = user
+		tw.UpstreamPassword = pass
+	}
+	tw.Upstream = boolPtr(tw.UpstreamMode == "follow")
+}
+
+// buildUpstreamTwin 按原入站建一条上游孪生（v1.4.100）：tag＝原 tag＋
+// "-C"，端口在 10000–60000 里随机抽（避开已占用端口与跳跃段），上
+// 游按传入的生效上游写，出口档位继承原入站（原入站回直连后档位被归一
+// 化清掉，档位只留在孪生上；之后孪生自己带档位，同步不再覆盖），倍率
+// 与原入站一致（走上游不改变流量计量口径）。nextID 分配新 InboundID
+// （调用方须持有锁，传 s.nodes.nextInboundIDLocked 或 load() 里的局部分配器）。
+func buildUpstreamTwin(node *BackendNode, orig *NodeInbound, host string, port int, user, pass, mode string, globalHopPorts string, nextID func() int64) (NodeInbound, error) {
+	tw := NodeInbound{
+		NodeID:         orig.NodeID,
+		InboundID:      nextID(),
+		InboundTag:     upstreamTwinTag(orig.InboundTag),
+		UpstreamTwinOf: strings.TrimSpace(orig.InboundTag),
+	}
+	copyUpstreamTwinFields(&tw, orig)
+	// 新孪生继承原入站的出口档位（上游连同档位一起挪过来；原入站回直连
+	// 后档位被归一化清掉，档位只留在孪生上）；之后孪生自己带档位，
+	// 同步更新现有孪生时不再覆盖（copyUpstreamTwinFields 不碰档位）。
+	tw.EgressIPVersion = strings.TrimSpace(orig.EgressIPVersion)
+	if tw.EgressIPVersion != "v4" && tw.EgressIPVersion != "v6" {
+		tw.EgressIPVersion = "auto"
+	}
+	setTwinUpstream(&tw, host, port, user, pass, mode)
+	p, err := randomFreeUpstreamPort(node.Inbounds, 0, globalHopPorts)
+	if err != nil {
+		return NodeInbound{}, err
+	}
+	tw.Port = p
+	return tw, nil
+}
+
+// syncUpstreamTwins 同步一台节点的上游孪生（v1.4.100，C 链接）：
+//  - 原入站（非孪生、非中转专用）有生效上游（custom 带地址端口，或
+//    follow 且节点级配了上游）→ 确保有一条孪生（没有就新建，有就按
+//    原入站更新连接字段与上游；孪生的端口与出口档位保留不动），然
+//    后把原入站的上游清掉、回直连（孪生接管上游，原 A 链接保持直连）。
+//  - 孪生没了原入站（孤儿）→ 删掉，不留孤儿。
+//  - 孪生自己没上游了（被改成直连，或 follow 但节点级上游已撤）→
+//    删掉，不留一个名不副实的 C 链接。孪生去留认孪生自己身上的生效
+//    上游：原入站经第一次同步后已是直连，之后再查原入站永远查不到
+//    上游、孪生永存不住，所以不能按原入站判。撤上游的正确做法是删
+//    孪生本身、或把孪生改成直连（见 deleted_twin）；只改原入站的其
+//    它字段、原入站本来就是直连时，孪生不受影响。节点上游重配后，
+//    在原入站上重设一次上游即可重建孪生。
+// 只改内存，落盘与 bump 版本走调用方（与 normalizeUpstreamMode 同
+// 款）。返回改没改过（调用方据此决定要不要 save／bump）。
+func syncUpstreamTwins(node *BackendNode, globalHopPorts string, nextID func() int64) (bool, error) {
+	if node == nil {
+		return false, nil
+	}
+	changed := false
+	// 第一遍：原入站有上游 → 建／更新孪生，原入站回直连。
+	// 新孪生先收进 newTwins、最后统一追加（追加会重分配切片，遍
+	// 历中持指针不安全；已有孪生的更新按下标做，不跨追加）。
+	var newTwins []NodeInbound
+	for i := range node.Inbounds {
+		orig := &node.Inbounds[i]
+		if isUpstreamTwin(*orig) || orig.RelayOnly {
+			continue
+		}
+		// 已有孪生时，先按原入站同步连接字段（SNI、密钥、Flow 等）——
+		// 原入站回直连后第一遍常跳过它（没上游），不先同步孪生的
+		// SNI 之类就再也不同步了。孪生的端口、上游与出口档位不动。
+		// 字段真变了才置 changed（否则第二次同步不再是 no-op）。
+		twinIdx := -1
+		for j := range node.Inbounds {
+			if strings.TrimSpace(node.Inbounds[j].UpstreamTwinOf) == strings.TrimSpace(orig.InboundTag) {
+				twinIdx = j
+				break
+			}
+		}
+		if twinIdx >= 0 {
+			before := node.Inbounds[twinIdx]
+			copyUpstreamTwinFields(&node.Inbounds[twinIdx], orig)
+			if !reflect.DeepEqual(before, node.Inbounds[twinIdx]) {
+				changed = true
+			}
+		}
+		host, port, user, pass, mode, ok := effectiveUpstream(orig, node)
+		if !ok {
+			continue
+		}
+		if twinIdx >= 0 {
+			tw := &node.Inbounds[twinIdx]
+			setTwinUpstream(tw, host, port, user, pass, mode)
+			normalizeEgressIPVersion(tw)
+		} else {
+			tw, err := buildUpstreamTwin(node, orig, host, port, user, pass, mode, globalHopPorts, nextID)
+			if err != nil {
+				return changed, err
+			}
+			newTwins = append(newTwins, tw)
+		}
+		// 原入站的上游清掉、回直连（孪生接管上游）。
+		orig.UpstreamMode = "direct"
+		orig.UpstreamHost = ""
+		orig.UpstreamPort = 0
+		orig.UpstreamUsername = ""
+		orig.UpstreamPassword = ""
+		orig.Upstream = boolPtr(false)
+		normalizeEgressIPVersion(orig)
+		changed = true
+	}
+	if len(newTwins) > 0 {
+		node.Inbounds = append(node.Inbounds, newTwins...)
+	}
+	// 第二遍：清孤儿孪生与没上游的孪生。
+	kept := make([]NodeInbound, 0, len(node.Inbounds))
+	for i := range node.Inbounds {
+		in := node.Inbounds[i]
+		if !isUpstreamTwin(in) {
+			kept = append(kept, in)
+			continue
+		}
+		origExists := false
+		for j := range node.Inbounds {
+			if !isUpstreamTwin(node.Inbounds[j]) && strings.TrimSpace(node.Inbounds[j].InboundTag) == strings.TrimSpace(in.UpstreamTwinOf) {
+				origExists = true
+				break
+			}
+		}
+		if !origExists {
+			changed = true
+			continue
+		}
+		// 孪生自己没上游了（被改成直连，或 follow 但节点级上游已
+		// 撤）→ 删掉，不留一个名不副实的 C 链接。节点上游重配后，
+		// 在原入站上重设一次上游即可重建孪生。
+		if _, _, _, _, _, ok := effectiveUpstream(&in, node); !ok {
+			changed = true
+			continue
+		}
+		kept = append(kept, in)
+	}
+	if changed {
+		node.Inbounds = kept
+	}
+	return changed, nil
 }
 
 // ---------- 视图：私钥绝不进管理接口 ----------
@@ -737,6 +1016,12 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 				found = true
 				break
 			}
+			// 上游孪生（v1.4.100，C 链接）：指派／勾选了原入站，就能
+			// 拿它的孪生单条链接（C 链接跟着原入站走，不用另指派）。
+			if isUpstreamTwin(*in) && tag == strings.TrimSpace(in.UpstreamTwinOf) {
+				found = true
+				break
+			}
 		}
 		if !found {
 			writeJSON(w, 403, errResp("该用户没有被指派这个入站"))
@@ -753,7 +1038,13 @@ func (s *Server) handleNodeInboundLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, errResp("该用户在该节点还没有 UUID：先打开节点用户列表同步一次，再回来复制链接"))
 		return
 	}
-	l, ok := backendInboundLink(*node, *in, uuid, s.effectiveHopPorts(*in))
+	// 上游孪生出 C 链接（v1.4.100），不是 A 链接。
+	var l subLink
+	if isUpstreamTwin(*in) {
+		l, ok = backendInboundUpstreamLink(*node, *in, uuid, s.effectiveHopPorts(*in))
+	} else {
+		l, ok = backendInboundLink(*node, *in, uuid, s.effectiveHopPorts(*in))
+	}
 	if !ok {
 		_, reason := backendInboundLinkable(*in)
 		if reason == "" {
@@ -1069,18 +1360,35 @@ func (s *Server) handleNodeInboundsCreate(w http.ResponseWriter, r *http.Request
 	}
 	in.InboundID = s.nodes.nextInboundIDLocked()
 	candidate := append(append([]NodeInbound{}, node.Inbounds...), in)
-	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
+	// 上游孪生（v1.4.100，C 链接）：新建入站带上游时自动建孪生、原入
+	// 站回直连。在候选副本上跑同步（校验失败不污染内存里的节点），
+	// 校验通过才落盘。
+	tmpNode := *node
+	tmpNode.Inbounds = candidate
+	if _, err := syncUpstreamTwins(&tmpNode, s.hopPortsSettings(), s.nodes.nextInboundIDLocked); err != nil {
+		writeJSON(w, 500, errResp("建上游孪生失败："+err.Error()))
+		return
+	}
+	if msg := validateInboundList(tmpNode.Inbounds, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}
-	node.Inbounds = candidate
+	node.Inbounds = tmpNode.Inbounds
+	// 回包用同步后的入站（原入站的上游已被清掉、回直连）。
+	saved := in
+	for i := range node.Inbounds {
+		if node.Inbounds[i].InboundID == in.InboundID {
+			saved = node.Inbounds[i]
+			break
+		}
+	}
 	s.nodes.bumpNodeConfigVersionLocked(node)
 	if err := s.nodes.saveLocked(); err != nil {
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
 		return
 	}
 	s.audit(s.currentUser(r), "添加入站", fmt.Sprintf("节点 %d 入站 %s", node.ID, in.InboundTag), "成功", "")
-	writeJSON(w, 200, okResp(map[string]any{"inbound_id": in.InboundID, "inbound": sanitizedInbound(in)}))
+	writeJSON(w, 200, okResp(map[string]any{"inbound_id": in.InboundID, "inbound": sanitizedInbound(saved)}))
 }
 
 // handleNodeInboundsUpdate PUT /api/v1/nodes/{id}/inbounds/{inbound_id}：
@@ -1144,18 +1452,40 @@ func (s *Server) handleNodeInboundsUpdate(w http.ResponseWriter, r *http.Request
 	syncRealitySNIFields(&updated)
 	candidate := append([]NodeInbound{}, node.Inbounds...)
 	candidate[idx] = updated
-	if msg := validateInboundList(candidate, s.hopPortsSettings()); msg != "" {
+	// 上游孪生（v1.4.100，C 链接）：改入站带上游时自动建／更新孪生、
+	// 原入站回直连；孪生自身改到直连（撤上游）时同步删掉孪生。在候选
+	// 副本上跑同步，校验通过才落盘。
+	tmpNode := *node
+	tmpNode.Inbounds = candidate
+	if _, err := syncUpstreamTwins(&tmpNode, s.hopPortsSettings(), s.nodes.nextInboundIDLocked); err != nil {
+		writeJSON(w, 500, errResp("同步上游孪生失败："+err.Error()))
+		return
+	}
+	if msg := validateInboundList(tmpNode.Inbounds, s.hopPortsSettings()); msg != "" {
 		writeJSON(w, 400, errResp(msg))
 		return
 	}
-	node.Inbounds = candidate
+	node.Inbounds = tmpNode.Inbounds
 	s.nodes.bumpNodeConfigVersionLocked(node)
 	if err := s.nodes.saveLocked(); err != nil {
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
 		return
 	}
+	// 回包用同步后的入站（原入站的上游可能已被清掉、回直连；孪生改
+	// 到直连时已被同步删掉，回包告诉前端孪生已删、刷新列表）。
+	var saved *NodeInbound
+	for i := range node.Inbounds {
+		if node.Inbounds[i].InboundID == inboundID {
+			saved = &node.Inbounds[i]
+			break
+		}
+	}
+	if saved == nil {
+		writeJSON(w, 200, okResp(map[string]any{"inbound": nil, "deleted_twin": true}))
+		return
+	}
 	s.audit(s.currentUser(r), "修改入站", fmt.Sprintf("节点 %d 入站 %s", node.ID, updated.InboundTag), "成功", "")
-	writeJSON(w, 200, okResp(map[string]any{"inbound": sanitizedInbound(updated)}))
+	writeJSON(w, 200, okResp(map[string]any{"inbound": sanitizedInbound(*saved)}))
 }
 
 // handleNodeInboundsDelete DELETE /api/v1/nodes/{id}/inbounds/{inbound_id}：
@@ -1194,7 +1524,20 @@ func (s *Server) handleNodeInboundsDelete(w http.ResponseWriter, r *http.Request
 		return
 	}
 	tag := node.Inbounds[idx].InboundTag
-	node.Inbounds = append(node.Inbounds[:idx], node.Inbounds[idx+1:]...)
+	isTwin := isUpstreamTwin(node.Inbounds[idx])
+	// 上游孪生（v1.4.100，C 链接）：删原入站时把它的孪生一起删掉
+	// （C 链接随之消失），不留孤儿孪生；删孪生本身时只删它自己。
+	kept := make([]NodeInbound, 0, len(node.Inbounds))
+	for _, in := range node.Inbounds {
+		if in.InboundID == inboundID {
+			continue
+		}
+		if !isTwin && strings.TrimSpace(in.UpstreamTwinOf) == strings.TrimSpace(tag) {
+			continue
+		}
+		kept = append(kept, in)
+	}
+	node.Inbounds = kept
 	s.nodes.bumpNodeConfigVersionLocked(node)
 	if err := s.nodes.saveLocked(); err != nil {
 		writeJSON(w, 500, errResp("保存失败："+err.Error()))
@@ -1437,11 +1780,13 @@ func (s *Server) handleNodeInboundChangePort(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	oldPort := node.Inbounds[idx].Port
-	// 中转专用入站换端口走中转分配器（v1.4.95）：10000–60000 里抽，
-	// 避开已占用端口与跳跃段；普通入站走原来的随机端口。
+	// 中转专用／上游孪生入站换端口走专用分配器（v1.4.95／v1.4.100）：
+	// 10000–60000 里抽，避开已占用端口与跳跃段；普通入站走原来的随机端口。
 	var newPort int
 	if node.Inbounds[idx].RelayOnly {
 		newPort, err = randomFreeRelayPort(node.Inbounds, inboundID, s.hopPortsSettings())
+	} else if isUpstreamTwin(node.Inbounds[idx]) {
+		newPort, err = randomFreeUpstreamPort(node.Inbounds, inboundID, s.hopPortsSettings())
 	} else {
 		newPort, err = randomFreeInboundPort(node.Inbounds, inboundID)
 	}

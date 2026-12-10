@@ -29,14 +29,14 @@ import (
 )
 
 func TestVersion1451(t *testing.T) {
-	if Version != "1.4.99" {
+	if Version != "1.4.100" {
 		t.Fatalf("Version 应为 1.4.52，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.99" {
+	if strings.TrimSpace(string(vb)) != "1.4.100" {
 		t.Fatalf("VERSION 文件应为 1.4.52，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -139,33 +139,33 @@ func TestUpstreamModeAPI1451(t *testing.T) {
 		code, resp := authed1400(t, h, cookie, "PUT", path, body)
 		return code, respMap1400(t, resp)
 	}
-	// 新建 custom 入站：四字段写进去，回包带 mode＋host＋has_password，
-	// 不带密码明文。
+	// 新建 custom 入站：上游挪到孪生上——原入站回直连（回包 direct），
+	// 孪生 ss-8388-C 带 custom＋host＋has_password，不带密码明文。
 	ibID, created := createInbound1401(t, h, cookie, id,
 		`{"inbound_tag":"ss-8388","protocol":"shadowsocks","transport":"tcp","security":"none","port":8388,"ss_method":"aes-256-gcm","upstream_mode":"custom","upstream_host":"203.0.113.10","upstream_port":1080,"upstream_username":"u1","upstream_password":"p1"}`)
-	if created["upstream_mode"] != "custom" || created["upstream_host"] != "203.0.113.10" || created["upstream_has_password"] != true {
-		t.Fatalf("新建 custom 回包不对：%v", created)
+	if created["upstream_mode"] != "direct" || created["upstream"] != false {
+		t.Fatalf("新建 custom 后原入站应回直连，实际 %v", created)
 	}
 	if _, has := created["upstream_password"]; has {
 		t.Fatalf("回包不应带 upstream_password 明文：%v", created)
 	}
-	// 列表视图同样脱敏：密码只回 has_password。
+	// 列表视图同样脱敏：密码只回 has_password（在孪生上）。
 	list := listInbounds1401(t, h, cookie, id)
-	ib := inboundByTag1401(list, "ss-8388")
+	ib := inboundByTag1401(list, "ss-8388-C")
 	if ib == nil {
-		t.Fatalf("列表里找不到 ss-8388")
+		t.Fatalf("列表里找不到孪生 ss-8388-C")
 	}
-	if ib["upstream_has_password"] != true {
-		t.Fatalf("列表里 custom 入站应带 upstream_has_password=true，实际 %v", ib)
+	if ib["upstream_mode"] != "custom" || ib["upstream_host"] != "203.0.113.10" || ib["upstream_has_password"] != true {
+		t.Fatalf("列表里孪生 custom 入站不对：%v", ib)
 	}
 	if _, has := ib["upstream_password"]; has {
 		t.Fatalf("列表不应带 upstream_password 明文：%v", ib)
 	}
-	// 同地址改端口、密码留空：密码保留。
+	// 同地址改端口、密码留空：密码保留（改的是原入站，同步到孪生）。
 	if code, m := put(base+"/inbounds/"+itoa1400(ibID), `{"upstream_mode":"custom","upstream_host":"203.0.113.10","upstream_port":1081}`); code != 200 {
 		t.Fatalf("同地址改端口应 200，实际 %d：%v", code, m)
 	}
-	ib = inboundByTag1401(listInbounds1401(t, h, cookie, id), "ss-8388")
+	ib = inboundByTag1401(listInbounds1401(t, h, cookie, id), "ss-8388-C")
 	if ib["upstream_has_password"] != true || ib["upstream_port"] != float64(1081) {
 		t.Fatalf("同地址留空时密码应保留、端口应改成 1081，实际 %v", ib)
 	}
@@ -173,11 +173,11 @@ func TestUpstreamModeAPI1451(t *testing.T) {
 	if code, m := put(base+"/inbounds/"+itoa1400(ibID), `{"upstream_mode":"custom","upstream_host":"203.0.113.20","upstream_port":1080}`); code != 200 {
 		t.Fatalf("换地址应 200，实际 %d：%v", code, m)
 	}
-	ib = inboundByTag1401(listInbounds1401(t, h, cookie, id), "ss-8388")
+	ib = inboundByTag1401(listInbounds1401(t, h, cookie, id), "ss-8388-C")
 	hasPw, _ := ib["upstream_has_password"].(bool)
 	user, _ := ib["upstream_username"].(string)
 	if hasPw || user != "" {
-		t.Fatalf("换地址留空时凭证应清掉，实际 %v", ib)
+		t.Fatalf("换地址留空时孪生上的凭证应清掉，实际 %v", ib)
 	}
 	// custom 缺地址／端口越界：400。用一个没有自定义地址的新入站测
 	// （它没有旧地址可“留空不改”，空地址直接被校验拦住）。
@@ -217,9 +217,14 @@ func TestUpstreamModeAPI1451(t *testing.T) {
 			byTag[m["inbound_tag"].(string)] = m
 		}
 	}
-	custom := byTag["ss-8389"]
-	if custom["upstream_mode"] != "custom" || custom["upstream_host"] != "203.0.113.30" || custom["upstream_port"] != float64(1080) || custom["upstream_username"] != "u2" || custom["upstream_password"] != "p2" {
-		t.Fatalf("下发文档的 custom 字段不对：%v", custom)
+	// custom 字段下发到孪生上（原入站是 direct）；原入站下发 direct。
+	custom := byTag["ss-8389-C"]
+	if custom == nil || custom["upstream_mode"] != "custom" || custom["upstream_host"] != "203.0.113.30" || custom["upstream_port"] != float64(1080) || custom["upstream_username"] != "u2" || custom["upstream_password"] != "p2" {
+		t.Fatalf("下发文档的孪生 custom 字段不对：%v", custom)
+	}
+	orig := byTag["ss-8389"]
+	if orig == nil || orig["upstream_mode"] != "direct" || orig["upstream"] != false {
+		t.Fatalf("下发文档的原入站应是 direct：%v", orig)
 	}
 	direct := byTag["ss-8388"]
 	if direct["upstream_mode"] != "direct" || direct["upstream"] != false {

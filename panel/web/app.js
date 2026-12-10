@@ -2506,9 +2506,14 @@ function renderNodeInbounds(inbounds) {
   });
   $('#nodes-443-owner').textContent = 'TCP 443：' + (tcp443 ? tcp443.inbound_tag + ' 占用' : '空闲') + '；UDP 443：' + (udp443 ? udp443.inbound_tag + ' 占用' : '空闲') + '。TCP 443 与 UDP 443 各只能一个入站占，冲突时保存会报错并写明是哪两个入站。';
   currentInboundsCache = inbounds.slice();
+  // v1.4.100：有孪生的原入站 tag 集（卡片上标“已有上游孪生”，免得
+  // 用户以为上游丢了——上游在孪生上，原入站回直连是设计如此）。
+  const twinOrigTags = {};
+  currentInboundsCache.forEach((x) => { if (x.upstream_twin_of) twinOrigTags[String(x.upstream_twin_of).trim()] = true; });
   // v1.4.35（P1-8）：入站列表加搜索（名称／协议／端口／SNI），条数多了再加分页。
   // v1.4.95：搜“中转专用”能筛出中转专用入站。
-  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain, inb.relay_only ? '中转专用' : '']));
+  // v1.4.100：搜“上游孪生”／“C 链接”能筛出上游孪生入站。
+  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain, inb.relay_only ? '中转专用' : '', inb.upstream_twin_of ? '上游孪生 C 链接' : '']));
   if (!filteredInbounds.length) { wrap.innerHTML = inbounds.length ? '<div class="empty">没有匹配的入站，换个关键词试试。</div>' : '<div class="empty">还没有入站。点“一键生成默认三件套”，或点“手动添加入站”。</div>'; wireInboundsSearch(); return; }
   const pgInbounds = paginateSize(filteredInbounds, inboundsPage, storedPageSize());
   inboundsPage = pgInbounds.cur;
@@ -2529,6 +2534,10 @@ function renderNodeInbounds(inbounds) {
       '<div class="kv"><span>协议</span><b>' + esc(ibProtocolLabel(inb)) + '</b></div>' +
       // v1.4.95：中转专用入站卡片上标出来（只出中转链接、不出直连链接）。
       (inb.relay_only ? '<div class="kv"><span>用途</span><b>中转专用（只出中转链接）</b></div>' : '') +
+      // v1.4.100：上游孪生入站卡片上标出来（只出 C 链接、不出直连链接）。
+      (inb.upstream_twin_of ? '<div class="kv"><span>用途</span><b>上游孪生（只出 C 链接） <button type="button" class="info-btn" data-info="h204" aria-label="查看说明">!</button></b></div>' : '') +
+      // v1.4.100：有孪生的原入站卡片上标出来（上游在孪生上，原入站回直连）。
+      (!inb.upstream_twin_of && twinOrigTags[String(inb.inbound_tag || '').trim()] ? '<div class="kv"><span>上游孪生</span><b>已有（C 链接在孪生入站上） <button type="button" class="info-btn" data-info="h204" aria-label="查看说明">!</button></b></div>' : '') +
       '<div class="kv"><span>端口</span><b>' + esc(String(inb.port)) + '（' + (ibIsTCP(inb) ? 'TCP' : (inb.transport === 'quic' ? 'UDP' : inb.transport)) + '）</b></div>' +
       '<div class="kv"><span>监听地址</span><b>' + esc(inb.listen || '0.0.0.0') + '</b></div>' +
       '<div class="kv"><span>SNI / 域名</span><b>' + esc(inb.sni || inb.domain || '—') + '</b></div>' +
@@ -2739,6 +2748,12 @@ function openInboundEditModal(inb) {
   const m = openModal('<h2>编辑入站</h2>' +
     '<form id="nodes-inbound-edit-form">' +
     '<div class="form-grid">' +
+    // v1.4.100：上游孪生入站的编辑弹窗顶部标出来（只出 C 链接）；
+    // 上游与连接配置在原入站上改、保存时同步到这里，这里能改的是
+    // 出口档位与启用状态（详见“!”弹窗 h204）。
+    (inb.upstream_twin_of ? '<div style="grid-column:1/-1"><b>上游孪生（只出 C 链接）</b> <button type="button" class="info-btn" data-info="h204" aria-label="查看说明">!</button><span class="hint" hidden>这条入站是原入站的上游孪生；上游与连接配置在原入站上改，保存时同步到这里；这里能改的是出口档位与启用状态</span></div>' : '') +
+    // v1.4.100：有孪生的原入站，编辑弹窗顶部也标一句（上游在孪生上）。
+    (!inb.upstream_twin_of && (currentInboundsCache || []).some((x) => x && String(x.upstream_twin_of || '').trim() === String(inb.inbound_tag || '').trim()) ? '<div style="grid-column:1/-1"><b>已有上游孪生（C 链接在孪生入站上）</b> <button type="button" class="info-btn" data-info="h204" aria-label="查看说明">!</button><span class="hint" hidden>上游已挪到孪生入站上，原入站回直连；要停用上游，删除孪生入站或把它改成直连</span></div>' : '') +
     '<div><label for="nodes-ib-edit-tag">入站 tag/名称 <button type="button" class="info-btn" data-info="h105" aria-label="查看说明">!</button><span class="hint" hidden>必填，节点内唯一；改名即换 tag</span></label><input id="nodes-ib-edit-tag" value="' + esc(inb.inbound_tag || '') + '" maxlength="64" required></div>' +
     '<div><label for="nodes-ib-edit-protocol">协议</label><select id="nodes-ib-edit-protocol">' +
     opt('vless-reality', 'VLESS＋REALITY＋Vision（TCP）') + opt('vless-xhttp', 'VLESS＋REALITY＋XHTTP（TCP）') +
@@ -2762,7 +2777,7 @@ function openInboundEditModal(inb) {
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h115" aria-label="查看说明">!</button><span class="hint" hidden>默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
     '<div><div class="checkbox-row"><input id="nodes-ib-edit-relay-only" type="checkbox"' + (inb.relay_only ? ' checked' : '') + '><label for="nodes-ib-edit-relay-only" style="margin:0;font-weight:400">中转专用入站</label></div><button type="button" class="info-btn" data-info="h201" aria-label="查看说明">!</button><span class="hint" hidden>勾上后只出中转链接、不出直连链接；端口留空自动分配，倍率默认 2×同协议普通入站</span><button type="button" class="ib-help-btn" data-ib-help="relay-only" aria-label="中转专用入站填写说明" aria-expanded="false">!</button></div>' +
     '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <button type="button" class="info-btn" data-info="h116" aria-label="查看说明">!</button><span class="hint" hidden>只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
-    '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h117" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-edit-upstream-mode">' +
+    '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h117" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理；设了上游会另建 C 链接孪生入站，原入站回直连</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
     '<option value="custom"' + (editUpMode === 'custom' ? ' selected' : '') + '>自定义上游</option>' +
     '<option value="direct"' + (editUpMode === 'direct' ? ' selected' : '') + '>直连</option></select></div>' +
@@ -2952,8 +2967,9 @@ function openInboundEditModal(inb) {
       if (fp) body.reality_fingerprint = fp;
     }
     try {
-      await api('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds/' + encodeURIComponent(currentEditInboundId), { method: 'PUT', body: JSON.stringify(body) });
-      toast('已保存，节点 60 秒内应用', 'ok');
+      const res = await api('/api/v1/nodes/' + encodeURIComponent(currentInboundsNodeId) + '/inbounds/' + encodeURIComponent(currentEditInboundId), { method: 'PUT', body: JSON.stringify(body) });
+      // v1.4.100：孪生被改成直连时后端删了孪生（deleted_twin），提示里写明。
+      toast(res && res.deleted_twin ? '已保存，上游孪生（C 链接）已删除' : '已保存，节点 60 秒内应用', 'ok');
       closeModal();
       loadNodeInbounds(currentInboundsNodeId, currentInboundsNodeName);
     } catch (err2) { showEditInboundErr('保存失败：' + err2.message); }
@@ -3500,7 +3516,7 @@ const INFO_NOTES = {
   "h32": {"title": "SOCKS5 密码", "body": "留空自动生成 16 位随机密码", "tut": "nodes"},
   "h33": {"title": "端口跳跃段", "body": "只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口", "tut": "nodes"},
   "h34": {"title": "流量倍率", "body": "默认 1，0.1–100", "tut": "nodes"},
-  "h35": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理", "tut": "nodes"},
+  "h35": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理。设了上游（自定义，或跟随节点且节点配了上游）会另建一条上游孪生入站，出 C 链接；原入站回到直连，只出 A 链接。", "tut": "nodes"},
   "h36": {"title": "自定义上游地址", "body": "必填，IP 或域名", "tut": "nodes"},
   "h37": {"title": "自定义上游端口", "body": "必填，1–65535", "tut": "nodes"},
   "h38": {"title": "自定义上游用户名", "body": "选填，无账号就空着", "tut": "nodes"},
@@ -3582,7 +3598,7 @@ const INFO_NOTES = {
   "h114": {"title": "REALITY 指纹", "body": "点下拉选预设，选“自定义”可手填", "tut": "nodes"},
   "h115": {"title": "流量倍率", "body": "默认 1，0.1–100", "tut": "nodes"},
   "h116": {"title": "端口跳跃段", "body": "只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口", "tut": "nodes"},
-  "h117": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理", "tut": "nodes"},
+  "h117": {"title": "SOCKS5上游出口", "body": "跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理。设了上游（自定义，或跟随节点且节点配了上游）会另建一条上游孪生入站，出 C 链接；原入站回到直连，只出 A 链接。", "tut": "nodes"},
   "h118": {"title": "自定义上游地址", "body": "必填，IP 或域名", "tut": "nodes"},
   "h119": {"title": "自定义上游端口", "body": "必填，1–65535", "tut": "nodes"},
   "h120": {"title": "自定义上游用户名", "body": "留空不改（换地址后留空＝无账号）", "tut": "nodes"},
@@ -3669,6 +3685,7 @@ const INFO_NOTES = {
   "h201": {"title": "中转专用入站", "body": "勾上后这个入站只出中转链接、不出直连链接：订阅里的 A 链接不含它，B 链接才走它。端口留空自动分配（10000–60000，避开跳跃段与已占端口）。倍率默认 2×同协议普通入站，可改。XHTTP 入站不能勾（XHTTP 只作服务端 fallback）。建好后问要不要把指向同协议普通入站的路由改指过来。", "tut": "nodes"},
   "h202": {"title": "目标入站", "body": "选了自动填落地端口和协议；中转专用入站标出来了。选“手动填端口”就自己填。", "tut": "nodes"},
   "h203": {"title": "出口 IP 版本", "body": "只在走上游的入站上出现。自动＝按能力走：节点与上游都有 IPv6 才走 IPv6（经上游），缺一个就只走 IPv4，绝不回落直连；只用 IPv4＝强制走 IPv4；只用 IPv6＝强制走 IPv6（节点与上游都有 IPv6 才能选，否则置灰并写明原因）。失败就宁可不通，也不回落到直连。", "tut": "nodes"},
+  "h204": {"title": "C 链接（上游孪生）", "body": "C 链接＝走上游 SOCKS5 出口的订阅链接（A 是直连，B 是中转）。入站设了上游后，面板另建一条孪生入站（名字带 -C），出 C 链接；原入站回到直连，只出 A 链接。孪生与原入站协议、SNI、证书一致，只端口不同；出口档位孪生自己带，默认自动。原入站上改上游，保存时同步到孪生；撤掉上游，孪生跟着删，C 链接随之消失。孪生上能改的是出口档位与启用状态。", "tut": "nodes"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];

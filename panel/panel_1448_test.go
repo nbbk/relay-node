@@ -29,14 +29,14 @@ import (
 )
 
 func TestVersion1448(t *testing.T) {
-	if Version != "1.4.99" {
+	if Version != "1.4.100" {
 		t.Fatalf("Version 应为 1.4.52，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.99" {
+	if strings.TrimSpace(string(vb)) != "1.4.100" {
 		t.Fatalf("VERSION 文件应为 1.4.52，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -77,9 +77,15 @@ func TestUpstreamPerInboundMigration1448(t *testing.T) {
 		t.Fatalf("节点 %d 没有入站 %s", nodeID, tag)
 		return "", nil
 	}
-	// 有上游的节点：没设过的→跟随节点（flag true），显式关的→直连。
-	if mode, f := flag(1, "reality-443"); mode != "follow" || f == nil || !*f {
-		t.Fatalf("有上游节点的 reality-443 应迁移成 follow/true，实际 mode=%q flag=%v", mode, f)
+	// 有上游的节点：v1.4.51 先迁成 follow/true，v1.4.100 的孪生同
+	// 步再把上游挪到孪生上——原入站回直连（direct/false），孪生
+	// reality-443-C 带 follow/true；显式关的 xhttp-443 仍是直连、
+	// 不建孪生。
+	if mode, f := flag(1, "reality-443"); mode != "direct" || f == nil || *f {
+		t.Fatalf("有上游节点的 reality-443 应回直连（上游挪到孪生），实际 mode=%q flag=%v", mode, f)
+	}
+	if mode, f := flag(1, "reality-443-C"); mode != "follow" || f == nil || !*f {
+		t.Fatalf("有上游节点的孪生 reality-443-C 应是 follow/true，实际 mode=%q flag=%v", mode, f)
 	}
 	if mode, f := flag(1, "xhttp-443"); mode != "direct" || f == nil || *f {
 		t.Fatalf("显式关掉的 xhttp-443 迁移后应是 direct/false，实际 mode=%q flag=%v", mode, f)
@@ -171,7 +177,7 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 	}
 	s.nodes.mu.Lock()
 	n = s.nodes.getNode(id)
-	var fNil, fFalse *bool
+	var fNil, fFalse, fTwin *bool
 	for i := range n.Inbounds {
 		if n.Inbounds[i].InboundTag == "reality-443" {
 			fNil = n.Inbounds[i].Upstream
@@ -179,10 +185,16 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 		if n.Inbounds[i].InboundTag == "ss-8388" {
 			fFalse = n.Inbounds[i].Upstream
 		}
+		if n.Inbounds[i].InboundTag == "reality-443-C" {
+			fTwin = n.Inbounds[i].Upstream
+		}
 	}
 	s.nodes.mu.Unlock()
-	if fNil == nil || !*fNil {
-		t.Fatalf("首次配上游后没档位的 reality-443 应归一化成 true，实际 %v", fNil)
+	if fNil == nil || *fNil {
+		t.Fatalf("首次配上游后原入站 reality-443 应回直连（上游挪到孪生），实际 %v", fNil)
+	}
+	if fTwin == nil || !*fTwin {
+		t.Fatalf("首次配上游后孪生 reality-443-C 应是 true（跟随节点），实际 %v", fTwin)
 	}
 	if fFalse == nil || *fFalse {
 		t.Fatalf("首次配上游后显式直连的 ss-8388 应仍是 false，实际 %v", fFalse)
@@ -202,8 +214,8 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 		t.Fatal(err)
 	}
 	inbounds, _ := docMap["inbounds"].([]any)
-	if len(inbounds) != 2 {
-		t.Fatalf("下发文档应有 2 条入站，实际 %s", b)
+	if len(inbounds) != 3 {
+		t.Fatalf("下发文档应有 3 条入站（原入站＋孪生＋ss），实际 %s", b)
 	}
 	flags := map[string]any{}
 	for _, raw := range inbounds {
@@ -211,35 +223,41 @@ func TestUpstreamPerInboundAPI1448(t *testing.T) {
 			flags[m["inbound_tag"].(string)] = m["upstream"]
 		}
 	}
-	if flags["reality-443"] != true || flags["ss-8388"] != false {
+	if flags["reality-443"] != false || flags["ss-8388"] != false || flags["reality-443-C"] != true {
 		t.Fatalf("下发文档的 upstream flag 不对：%v", flags)
 	}
 
-	// 换地址：开关不动（true 仍 true、false 仍 false）。
+	// 换地址：孪生跟着换（true 仍 true），原入站与显式直连的不动。
 	if code, _ := put(base+"/upstream", `{"upstream_host":"203.0.113.20","upstream_port":1080}`); code != 200 {
 		t.Fatalf("换上游地址应 200，实际 %d", code)
 	}
 	s.nodes.mu.Lock()
 	n = s.nodes.getNode(id)
 	for i := range n.Inbounds {
-		if n.Inbounds[i].InboundTag == "reality-443" && (n.Inbounds[i].Upstream == nil || !*n.Inbounds[i].Upstream) {
-			t.Fatalf("换地址后 reality-443 应仍是 true")
+		if n.Inbounds[i].InboundTag == "reality-443" && (n.Inbounds[i].Upstream == nil || *n.Inbounds[i].Upstream) {
+			t.Fatalf("换地址后原入站 reality-443 应仍是 false（直连）")
+		}
+		if n.Inbounds[i].InboundTag == "reality-443-C" && (n.Inbounds[i].Upstream == nil || !*n.Inbounds[i].Upstream) {
+			t.Fatalf("换地址后孪生 reality-443-C 应仍是 true")
 		}
 		if n.Inbounds[i].InboundTag == "ss-8388" && (n.Inbounds[i].Upstream == nil || *n.Inbounds[i].Upstream) {
 			t.Fatalf("换地址后 ss-8388 应仍是 false")
 		}
 	}
 	s.nodes.mu.Unlock()
-	// 停用上游：档位不动（跟随节点的入站仍是跟随节点，只是节点没配
-	// 上游时跟随节点＝直连）。
+	// 停用上游：孪生没上游了就被删掉（C 链接随之消失），原入站仍
+	// 是直连；要再走上游，须在原入站上重设一次上游重建孪生。
 	if code, _ := put(base+"/upstream", `{"upstream_host":""}`); code != 200 {
 		t.Fatalf("停用上游应 200，实际 %d", code)
 	}
 	s.nodes.mu.Lock()
 	n = s.nodes.getNode(id)
 	for i := range n.Inbounds {
-		if n.Inbounds[i].InboundTag == "reality-443" && (n.Inbounds[i].Upstream == nil || !*n.Inbounds[i].Upstream) {
-			t.Fatalf("停用后 reality-443 应仍是 true")
+		if n.Inbounds[i].InboundTag == "reality-443-C" {
+			t.Fatalf("停用后孪生 reality-443-C 应已被删掉")
+		}
+		if n.Inbounds[i].InboundTag == "reality-443" && (n.Inbounds[i].Upstream == nil || *n.Inbounds[i].Upstream) {
+			t.Fatalf("停用后原入站 reality-443 应仍是 false（直连）")
 		}
 	}
 	s.nodes.mu.Unlock()
