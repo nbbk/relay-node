@@ -190,7 +190,7 @@ function confirmModal(title, bodyHtml, okLabel, danger) {
 // “界面主题”卡片共用同一个 localStorage 键 zhexuexi-panel-theme。
 // v1.4.102：七套液态玻璃主题加入（湖光／落日／深夜／云白／雾蓝／深蓝／石墨，
 // 样图「液态玻璃 UI 样图」即规格），十档循环；默认主题仍是玻璃，原有三套
-// 保留可切回；顶栏按钮与设置页 radio 卡片共用同一键。
+// 保留可切回；顶栏按钮与设置页主题弹窗共用同一键。
 const THEMES = ['glass', 'light', 'dark', 'lake', 'sunset', 'night', 'pure-white', 'pure-mist', 'pure-navy', 'pure-graphite'];
 const THEME_LABELS = { glass: '🥛 玻璃', light: '☀️ 浅色', dark: '🌙 深色', lake: '🌊 湖光', sunset: '🌇 落日', night: '🌌 深夜', 'pure-white': '🤍 云白', 'pure-mist': '🌫️ 雾蓝', 'pure-navy': '🔵 深蓝', 'pure-graphite': '⬛ 石墨' };
 const THEME_TITLES = {
@@ -205,12 +205,24 @@ const THEME_TITLES = {
   'pure-navy': '当前：深蓝主题，点击切换到石墨',
   'pure-graphite': '当前：石墨主题，点击切换到玻璃',
 };
+const THEME_DESCS = {
+  glass: '浅蓝灰底、磨砂白卡片、大圆角；顶栏常驻玻璃（默认）',
+  light: '原来的浅色外观：白底、浅灰边框',
+  dark: '原来的深色外观：深蓝灰底，夜间看不刺眼',
+  lake: '湖光渐变底色：浅蓝到湖绿，玻璃折射最明显',
+  sunset: '落日渐变底色：紫到橙红，晚霞一样的暖底',
+  night: '深夜渐变底色：深蓝夜空＋星点，夜晚主题的样子',
+  'pure-white': '纯色云白底色：没有渐变，干净的浅底',
+  'pure-mist': '纯色雾蓝底色：没有渐变，淡淡的蓝灰',
+  'pure-navy': '纯色深蓝底色：没有渐变，品牌深蓝',
+  'pure-graphite': '纯色石墨底色：没有渐变，深灰',
+};
 function applyTheme(mode) {
   const root = document.documentElement;
   root.dataset.theme = THEMES.includes(mode) ? mode : 'glass';
   const btn = $('#theme-btn');
   if (btn) { btn.textContent = THEME_LABELS[root.dataset.theme]; btn.title = THEME_TITLES[root.dataset.theme]; }
-  syncThemeRadios(root.dataset.theme);
+  syncThemeCard(root.dataset.theme);
 }
 function initTheme() {
   const saved = localStorage.getItem('zhexuexi-panel-theme');
@@ -221,19 +233,105 @@ function initTheme() {
     localStorage.setItem('zhexuexi-panel-theme', next);
     applyTheme(next);
   });
-  // 设置页“界面主题”卡片：十选一 radio，选中立即生效并持久化（与 theme-btn 同一键）。
-  $$('input[name="ui-theme"]').forEach((r) => {
-    r.addEventListener('change', () => {
-      if (!r.checked) return;
-      localStorage.setItem('zhexuexi-panel-theme', r.value);
-      applyTheme(r.value);
+  // 设置页“界面主题”卡片：只留当前主题一行＋“点击选择主题”按钮，点开
+  // 弹窗选（v1.4.103：十张 radio 卡太占地方；弹窗用统一 openModal）。
+  on('#theme-pick-btn', 'click', openThemePicker);
+}
+// v1.4.103：主题选择弹窗——十个主题选项沿用原来每项的 emoji 标题＋描述，
+// 当前主题标 selected；点一项立即生效（applyTheme＋localStorage，与顶栏
+// 循环按钮同一键），同步顶栏按钮文案，然后关闭弹窗回到设置页。弹窗本身走
+// 统一 openModal（body 级 fixed 顶层浮层、实面玻璃，×／点遮罩／Esc 关闭；
+// 关闭只关弹窗，不跳页面）。
+function openThemePicker() {
+  const cur = document.documentElement.dataset.theme || 'glass';
+  const items = THEMES.map((v) => '<button type="button" class="radio-card theme-opt' + (v === cur ? ' selected' : '') + '" data-theme="' + v + '">' +
+    '<span class="opt-title">' + THEME_LABELS[v] + '</span><div class="opt-desc">' + THEME_DESCS[v] + '</div></button>').join('');
+  const m = openModal('<h2>选择界面主题</h2><p class="muted">点一个立即生效，浏览器会记住你的选择。</p>' + items);
+  if (!m) return;
+  $$('.theme-opt', m).forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.theme;
+    if (!THEMES.includes(v)) return;
+    localStorage.setItem('zhexuexi-panel-theme', v);
+    applyTheme(v);
+    closeModal();
+  }));
+}
+// v1.4.103：设置页主题卡片与顶栏按钮同步（当前主题名＋描述）。
+function syncThemeCard(mode) {
+  const label = $('#theme-current-label');
+  if (label) label.textContent = THEME_LABELS[mode] || THEME_LABELS.glass;
+  const desc = $('#theme-current-desc');
+  if (desc) desc.textContent = THEME_DESCS[mode] || THEME_DESCS.glass;
+}
+// v1.4.103：右上「新建」菜单加回来（1.4.102 按“保持原来布局”撤掉它，
+// 用户 2026-12-11 明确说要留着，以最新指令为准恢复；实现从 1.4.101 原样
+// 拿回）：body 级 fixed 顶层浮层＋实面玻璃＋弹簧弹出。点按钮切换；点菜单项
+// 跳到对应页并关闭；点外部／Esc／滚动／缩放关闭。菜单项全是现有页面的入
+// 口，不新增流程。定位按按钮自身 rect 锚到按钮下方（1.4.101 悬浮胶囊顶栏
+// 与 1.4.102 满宽顶栏都适用，定位逻辑不用改）。
+const LG_MENU_ITEMS = [
+  { id: 'add', label: '添加落地', sub: '老一代落地，填 IP／域名与原始链接' },
+  { id: 'nodes', label: '入网新节点', sub: '后端节点，生成入网令牌与安装命令' },
+  { id: 'subscription', label: '新建订阅用户', sub: '先建档位与分组，再建用户发订阅' },
+  { id: 'subconvert', label: '生成分发订阅', sub: '订阅转换，生成 /sc/ 分发链接' },
+];
+let lgMenuElCache = null;
+let lgMenuOutsideWired = false;
+function lgMenuEl() {
+  if (lgMenuElCache) return lgMenuElCache;
+  const m = document.createElement('div');
+  m.className = 'lg-menu';
+  m.setAttribute('role', 'menu');
+  m.innerHTML = LG_MENU_ITEMS.map((it) =>
+    '<button type="button" class="lg-menu-item" role="menuitem" data-lg-goto="' + it.id + '">' +
+    esc(it.label) + '<small>' + esc(it.sub) + '</small></button>').join('');
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lg-goto]');
+    if (!b) return;
+    closeLgMenu();
+    goto(b.dataset.lgGoto);
+  });
+  document.body.appendChild(m);
+  lgMenuElCache = m;
+  return m;
+}
+function lgMenuPosition() {
+  const m = lgMenuElCache, btn = $('#lg-new-btn');
+  if (!m || !btn) return;
+  const r = btn.getBoundingClientRect();
+  const w = m.offsetWidth || 218;
+  m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  m.style.top = (r.bottom + 8) + 'px';
+}
+function lgMenuEsc(e) { if (e.key === 'Escape') closeLgMenu(); }
+function openLgMenu() {
+  const m = lgMenuEl();
+  lgMenuPosition();
+  m.classList.add('open');
+  const btn = $('#lg-new-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!lgMenuOutsideWired) {
+    lgMenuOutsideWired = true;
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.lg-menu') && !e.target.closest('#lg-new-btn')) closeLgMenu();
     });
+    window.addEventListener('scroll', closeLgMenu, true);
+    window.addEventListener('resize', lgMenuPosition);
+    document.addEventListener('keydown', lgMenuEsc);
+  }
+}
+function closeLgMenu() {
+  if (lgMenuElCache) lgMenuElCache.classList.remove('open');
+  const btn = $('#lg-new-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function initLgMenu() {
+  on('#lg-new-btn', 'click', (e) => {
+    e.stopPropagation();
+    if (lgMenuElCache && lgMenuElCache.classList.contains('open')) closeLgMenu();
+    else openLgMenu();
   });
 }
-// v1.4.102：1.4.101 的右上「新建」菜单已撤（不在原来布局里，是 1.4.101
-// 顺带加的新功能、不是主题的一部分；以后如需这个入口，另立一件事再做，
-// 不随主题版走）。菜单项数组与菜单创建／定位／打开／关闭／初始化函数及
-// 启动绑定调用一并删掉。
 // v1.4.71：手机上点选选项卡后把选中项滚进视野——选项卡行横滑时（设置 7 项、
 // 教程 9/11 项），选中的那项可能在屏外、看不见；只在 ≤640px 生效（matchMedia
 // 守卫），桌面端行为不变。behavior 用 auto（立刻定位），免得量测与点选后
@@ -244,12 +342,6 @@ document.addEventListener('click', (ev) => {
   if (!tab) return;
   tab.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
 });
-// v1.4.37：设置页主题 radio 与顶栏按钮同步（选中态＋卡片高亮）。
-function syncThemeRadios(mode) {
-  $$('input[name="ui-theme"]').forEach((r) => { r.checked = r.value === mode; });
-  $$('.theme-radio-card').forEach((c) => c.classList.toggle('selected', c.dataset.theme === mode));
-}
-
 /* ---------- 导航 / 路由 ---------- */
 const PAGES = [
   { id: 'overview', title: '总览', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" style="fill:var(--ic-fill,rgba(43,127,255,0.14))" stroke="none"/><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>' },
@@ -12222,6 +12314,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 否则登录页和后台都出不来，页面就是白板。
   const safeInit = (fn) => { try { fn(); } catch (e) { /* 忽略：单个初始化失败不影响其他 */ } };
   safeInit(initTheme);
+  safeInit(initLgMenu); // v1.4.103：右上「新建」菜单（从 1.4.101 恢复）
   safeInit(initLogos); // v1.3.20：登录页/侧边栏 Logo 加载成败回退（登录前就要能显示）
   safeInit(buildNav);
   safeInit(initNavMini); // v1.4.43：导航收起开关绑定 + 恢复上次状态

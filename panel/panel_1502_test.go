@@ -44,43 +44,56 @@ import (
 	"testing"
 )
 
-// TestVersion1502 版本号与 VERSION 文件都是 1.4.102。
+// TestVersion1502 版本号与 VERSION 文件都是 1.4.103。
 func TestVersion1502(t *testing.T) {
-	if Version != "1.4.102" {
-		t.Fatalf("Version 应为 1.4.102，实际 %q", Version)
+	if Version != "1.4.103" {
+		t.Fatalf("Version 应为 1.4.103，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.102" {
-		t.Fatalf("VERSION 文件应为 1.4.102，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.103" {
+		t.Fatalf("VERSION 文件应为 1.4.103，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1502 CHANGELOG 有 v1.4.102 一节（置顶，在 v1.4.101 之上），
-// 写明 1.4.102 的内容（七套主题、布局、液态玻璃）；
-// v1.4.101 一节仍在下面，仍提液态玻璃、置顶栏、弹簧（历史不动）。
+// TestChangelog1502 CHANGELOG 有 v1.4.103 一节（置顶，在 v1.4.102 之上），
+// 写明 1.4.103 的内容（弹窗选、新建、radio）；
+// v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提液态玻璃、置顶栏、弹簧（历史不动）。
 func TestChangelog1502(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.102") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.102 一节")
+	if !strings.Contains(s, "### v1.4.103") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.103 一节")
 	}
-	if strings.Index(s, "### v1.4.102") > strings.Index(s, "### v1.4.101") {
-		t.Fatal("CHANGELOG.md 里 v1.4.102 一节应在 v1.4.101 之上（置顶）")
+	if strings.Index(s, "### v1.4.103") > strings.Index(s, "### v1.4.102") {
+		t.Fatal("CHANGELOG.md 里 v1.4.103 一节应在 v1.4.102 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.102"):]
+	sec := s[strings.Index(s, "### v1.4.103"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"七套主题", "布局", "液态玻璃"} {
+	for _, want := range []string{"弹窗选", "新建", "radio"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.102 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.103 一节应提到：%s", want)
 		}
+	}
+	// v1.4.102 一节仍在下面，历史内容不动：仍提 七套主题、布局、液态玻璃。
+	sec102 := s[strings.Index(s, "### v1.4.102"):]
+	if i := strings.Index(sec102[10:], "\n### v"); i >= 0 {
+		sec102 = sec102[:10+i]
+	}
+	for _, want := range []string{"七套主题", "布局", "液态玻璃"} {
+		if !strings.Contains(sec102, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.102 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.102") > strings.Index(s, "### v1.4.101") {
+		t.Fatal("CHANGELOG.md 里 v1.4.102 一节应在 v1.4.101 之上（历史）")
 	}
 	sec101 := s[strings.Index(s, "### v1.4.101"):]
 	if i := strings.Index(sec101[10:], "\n### v"); i >= 0 {
@@ -93,15 +106,15 @@ func TestChangelog1502(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1502 仓库教程的版本现状句是 1.4.102，并提到液态玻璃、
+// TestTutorialVersion1502 仓库教程的版本现状句是 1.4.103，并提到液态玻璃、
 // 七套主题与置顶栏（TUTORIAL.md §1）；“新建」菜单”说法已撤。
 func TestTutorialVersion1502(t *testing.T) {
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.102** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.102")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.103** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.103")
 	}
 	for _, want := range []string{"液态玻璃", "七套主题", "置顶栏"} {
 		if !strings.Contains(string(tut), want) {
@@ -199,9 +212,10 @@ func TestTopbarFullWidth1502(t *testing.T) {
 	}
 }
 
-// TestNewMenuRemoved1502 「新建」菜单已撤干净：CSS／JS／HTML 里都不应再有
-// 菜单组件、按钮与悬停变量；app.js 的 THEMES 是十档。
-func TestNewMenuRemoved1502(t *testing.T) {
+// TestNewMenuRestored1502 「新建」菜单加回来了（1.4.103 从 1.4.101 原样
+// 恢复，用户明确要留着）：CSS／JS／HTML 里应有菜单组件、按钮与悬停变量；
+// app.js 的 THEMES 是十档。
+func TestNewMenuRestored1502(t *testing.T) {
 	cssB, err := os.ReadFile("web/style.css")
 	if err != nil {
 		t.Fatalf("读 web/style.css 失败：%v", err)
@@ -214,13 +228,13 @@ func TestNewMenuRemoved1502(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 web/index.html 失败：%v", err)
 	}
-	for _, gone := range []string{
+	for _, want := range []string{
 		".lg-menu", ".lg-menu-item", "--lg-menu-hover", "#lg-new-btn",
 		"LG_MENU_ITEMS", "lgMenuEl", "lgMenuPosition", "openLgMenu",
 		"closeLgMenu", "initLgMenu", "data-lg-goto",
 	} {
-		if strings.Contains(string(cssB), gone) || strings.Contains(string(jsB), gone) || strings.Contains(string(htmlB), gone) {
-			t.Fatalf("CSS／JS／HTML 里不应再有：%s（1.4.102 已撤「新建」菜单）", gone)
+		if !strings.Contains(string(cssB), want) && !strings.Contains(string(jsB), want) && !strings.Contains(string(htmlB), want) {
+			t.Fatalf("CSS／JS／HTML 里应有：%s（1.4.103 已恢复「新建」菜单）", want)
 		}
 	}
 	js := string(jsB)
@@ -255,22 +269,33 @@ func TestSearchSizeRestored1502(t *testing.T) {
 	}
 }
 
-// TestThemeRadios1502 index.html：顶栏没有「新建」按钮；设置页“界面主题”
-// 卡片有十个 radio 选项（原有三套＋七套新主题）；面板内教程页讲清
+// TestThemePicker1502 index.html：顶栏有「新建」按钮（1.4.103 从 1.4.101
+// 恢复）；设置页“界面主题”卡片改成当前主题一行＋“点击选择主题”按钮
+// （1.4.103：十张 radio 卡已撤，点开弹窗选）；面板内教程页讲清
 // 液态玻璃（1.4.102 起）与十套主题、满宽常驻玻璃条。
-func TestThemeRadios1502(t *testing.T) {
+func TestThemePicker1502(t *testing.T) {
 	htmlB, err := os.ReadFile("web/index.html")
 	if err != nil {
 		t.Fatalf("读 web/index.html 失败：%v", err)
 	}
 	html := string(htmlB)
-	for _, v := range []string{"glass", "light", "dark", "lake", "sunset", "night", "pure-white", "pure-mist", "pure-navy", "pure-graphite"} {
-		if !strings.Contains(html, `name="ui-theme" value="`+v+`"`) {
-			t.Fatalf("界面主题卡片里缺 %s 选项", v)
+	if strings.Contains(html, `name="ui-theme"`) {
+		t.Fatalf("界面主题卡片里不应再有 radio 输入（1.4.103 已改成弹窗选）")
+	}
+	for _, want := range []string{
+		`id="theme-pick-btn"`,
+		`点击选择主题`,
+		`id="theme-current-label"`,
+		`id="theme-current-desc"`,
+		`id="lg-new-btn"`,
+		`＋ 新建`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("web/index.html 里缺：%s", want)
 		}
-		if !strings.Contains(html, `data-theme="`+v+`"`) {
-			t.Fatalf("界面主题卡片里缺 data-theme=%q", v)
-		}
+	}
+	if strings.Index(html, `id="lg-new-btn"`) > strings.Index(html, `id="theme-btn"`) {
+		t.Fatalf("「新建」按钮应在顶栏主题按钮前面")
 	}
 	for _, want := range []string{
 		`液态玻璃（1.4.102 起）`,
@@ -283,8 +308,6 @@ func TestThemeRadios1502(t *testing.T) {
 		}
 	}
 	for _, gone := range []string{
-		`id="lg-new-btn"`,
-		`＋ 新建`,
 		`新建」菜单`,
 		`常驻玻璃悬浮 pill`,
 		`搜索框点一下会弹簧展开`,

@@ -30,14 +30,14 @@ import (
 // 前端行为由 jsdom test-1437-glass.js 覆盖。
 
 func TestVersion1437(t *testing.T) {
-	if Version != "1.4.102" {
+	if Version != "1.4.103" {
 		t.Fatalf("Version 应为 1.4.37，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.102" {
+	if strings.TrimSpace(string(vb)) != "1.4.103" {
 		t.Fatalf("VERSION 文件应为 1.4.37，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -134,9 +134,12 @@ func TestGlassFrontend1437(t *testing.T) {
 	if !strings.Contains(css, "background:var(--lg-glass-bg);") {
 		t.Fatalf("1.4.102 顶栏应是满宽常驻玻璃条（玻璃蒙皮）")
 	}
-	// 设置页主题 radio 与顶栏按钮同步。
-	if !strings.Contains(js, "syncThemeRadios") || !strings.Contains(js, `input[name="ui-theme"]`) {
-		t.Fatalf("应有设置页主题 radio 与顶栏按钮的同步（syncThemeRadios）")
+	// 设置页主题弹窗与顶栏按钮同步（1.4.103：radio 已撤，改成点开弹窗选）。
+	if !strings.Contains(js, "syncThemeCard") || !strings.Contains(js, "openThemePicker") || !strings.Contains(js, "THEME_DESCS") {
+		t.Fatalf("应有设置页主题弹窗与顶栏按钮的同步（syncThemeCard／openThemePicker／THEME_DESCS）")
+	}
+	if strings.Contains(js, "syncThemeRadios") || strings.Contains(js, `input[name="ui-theme"]`) {
+		t.Fatalf("设置页主题 radio 已撤（syncThemeRadios／ui-theme radio 不应再有）")
 	}
 
 	// index.html 默认玻璃，首屏直接是玻璃；meta 与 manifest 主题色同步改成亮蓝。
@@ -153,7 +156,9 @@ func TestGlassFrontend1437(t *testing.T) {
 	if !strings.Contains(html, `id="theme-btn"`) || !strings.Contains(html, "🥛 玻璃") {
 		t.Fatalf("顶栏 theme-btn 默认应显示“🥛 玻璃”")
 	}
-	// 设置页基础选项卡有“界面主题”卡片，十选一 radio。
+	// 设置页基础选项卡有“界面主题”卡片：当前主题一行＋“点击选择主题”按钮
+	// （1.4.103：十选一 radio 已撤，点开弹窗选；十个选项在 app.js 的
+	// THEME_DESCS 里）。
 	basicIdx := strings.Index(html, `id="settings-panel-basic"`)
 	if basicIdx < 0 {
 		t.Fatalf("设置页基础选项卡应还在")
@@ -162,9 +167,17 @@ func TestGlassFrontend1437(t *testing.T) {
 	if !strings.Contains(basic, `id="card-ui-theme"`) || !strings.Contains(basic, "界面主题") {
 		t.Fatalf("设置页基础选项卡里应有“界面主题”卡片")
 	}
+	for _, want := range []string{`id="theme-pick-btn"`, `点击选择主题`, `id="theme-current-label"`, `id="theme-current-desc"`} {
+		if !strings.Contains(basic, want) {
+			t.Fatalf("界面主题卡片里缺：%s", want)
+		}
+	}
+	if strings.Contains(basic, `name="ui-theme"`) {
+		t.Fatalf("界面主题卡片里不应再有 radio 输入（1.4.103 已改成弹窗选）")
+	}
 	for _, v := range []string{"glass", "light", "dark", "lake", "sunset", "night", "pure-white", "pure-mist", "pure-navy", "pure-graphite"} {
-		if !strings.Contains(basic, `name="ui-theme" value="`+v+`"`) {
-			t.Fatalf("界面主题卡片里缺 %s 选项", v)
+		if !strings.Contains(js, v+": '") && !strings.Contains(js, v+"': '") {
+			t.Fatalf("THEME_DESCS 里缺 %s 主题", v)
 		}
 	}
 }

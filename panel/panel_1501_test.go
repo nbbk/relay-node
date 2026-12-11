@@ -43,41 +43,54 @@ import (
 // TestVersion1501 版本号与 VERSION 文件都是 1.4.102（1.4.101 的历史断言
 // 已随 1.4.102 改口径，锁当前版本）。
 func TestVersion1501(t *testing.T) {
-	if Version != "1.4.102" {
-		t.Fatalf("Version 应为 1.4.102，实际 %q", Version)
+	if Version != "1.4.103" {
+		t.Fatalf("Version 应为 1.4.103，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.102" {
-		t.Fatalf("VERSION 文件应为 1.4.102，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.103" {
+		t.Fatalf("VERSION 文件应为 1.4.103，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1501 CHANGELOG 有 v1.4.102 一节（置顶，在 v1.4.101 之上），
-// 写明 1.4.102 的内容（七套主题、布局、液态玻璃）；
-// v1.4.101 一节仍在下面，仍提液态玻璃、置顶栏、弹簧（历史不动）。
+// TestChangelog1501 CHANGELOG 有 v1.4.103 一节（置顶，在 v1.4.102 之上），
+// 写明 1.4.103 的内容（弹窗选、新建、radio）；
+// v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提液态玻璃、置顶栏、弹簧（历史不动）。
 func TestChangelog1501(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
 	if err != nil {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.102") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.102 一节")
+	if !strings.Contains(s, "### v1.4.103") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.103 一节")
 	}
-	if strings.Index(s, "### v1.4.102") > strings.Index(s, "### v1.4.101") {
-		t.Fatal("CHANGELOG.md 里 v1.4.102 一节应在 v1.4.101 之上（置顶）")
+	if strings.Index(s, "### v1.4.103") > strings.Index(s, "### v1.4.102") {
+		t.Fatal("CHANGELOG.md 里 v1.4.103 一节应在 v1.4.102 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.102"):]
+	sec := s[strings.Index(s, "### v1.4.103"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"七套主题", "布局", "液态玻璃"} {
+	for _, want := range []string{"弹窗选", "新建", "radio"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.102 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.103 一节应提到：%s", want)
 		}
+	}
+	// v1.4.102 一节仍在下面，历史内容不动：仍提 七套主题、布局、液态玻璃。
+	sec102 := s[strings.Index(s, "### v1.4.102"):]
+	if i := strings.Index(sec102[10:], "\n### v"); i >= 0 {
+		sec102 = sec102[:10+i]
+	}
+	for _, want := range []string{"七套主题", "布局", "液态玻璃"} {
+		if !strings.Contains(sec102, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.102 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.102") > strings.Index(s, "### v1.4.101") {
+		t.Fatal("CHANGELOG.md 里 v1.4.102 一节应在 v1.4.101 之上（历史）")
 	}
 	// v1.4.101 一节仍在下面，历史内容不动：仍提液态玻璃、置顶栏、弹簧。
 	sec101 := s[strings.Index(s, "### v1.4.101"):]
@@ -115,7 +128,7 @@ func TestChangelog1501(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1501 仓库教程的版本现状句是 1.4.102，并提到液态玻璃、
+// TestTutorialVersion1501 仓库教程的版本现状句是 1.4.103，并提到液态玻璃、
 // 七套主题与置顶栏（TUTORIAL.md §1）；1.4.101 的“新建」菜单”说法已撤，
 // 教程里不应再拿它当界面说明。
 func TestTutorialVersion1501(t *testing.T) {
@@ -123,8 +136,8 @@ func TestTutorialVersion1501(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.102** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.102")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.103** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.103")
 	}
 	for _, want := range []string{"液态玻璃", "七套主题", "置顶栏"} {
 		if !strings.Contains(string(tut), want) {
@@ -178,14 +191,11 @@ func TestLiquidGlassCSS1501(t *testing.T) {
 			t.Fatalf("style.css 的液态玻璃一节里缺：%s", want)
 		}
 	}
-	// 1.4.102 已撤的布局件：悬浮胶囊、「新建」菜单、搜索展开、手机胶囊、
-	// 导航 translateX、菜单悬停变量；旧 .scrolled 机制仍不在。
+	// 1.4.102 已撤的布局件：悬浮胶囊、搜索展开、手机胶囊、
+	// 导航 translateX；旧 .scrolled 机制仍不在。
+	// 注意：「新建」菜单不在此列——1.4.103 已把它加回来（见下面）。
 	for _, gone := range []string{
 		"margin:12px 16px 0; border-radius:32px; top:12px;",
-		".lg-menu{",
-		".lg-menu-item",
-		"--lg-menu-hover",
-		"#lg-new-btn",
 		".list-search:focus{max-width:560px}",
 		"border-radius:22px; margin:8px 10px 0",
 		".nav-item.active{transform:translateX(2px)",
@@ -196,11 +206,24 @@ func TestLiquidGlassCSS1501(t *testing.T) {
 			t.Fatalf("style.css 里不应再有：%s（1.4.102 已撤）", gone)
 		}
 	}
+	// 1.4.103：「新建」菜单加回来（从 1.4.101 原样恢复）：菜单规则、
+	// 悬停变量与手机端隐藏规则都在。
+	for _, want := range []string{
+		".lg-menu{",
+		".lg-menu-item",
+		"--lg-menu-hover",
+		"#lg-new-btn{display:none}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("style.css 里应有（1.4.103 已恢复「新建」菜单）：%s", want)
+		}
+	}
 }
 
-// TestLiquidGlassJS1501 液态玻璃 JS（1.4.102 口径）：分段滑块
+// TestLiquidGlassJS1501 液态玻璃 JS（1.4.103 口径）：分段滑块
 // （stats-thumb／positionStatsThumb）仍在；新建菜单组件（LG_MENU_ITEMS／
-// open／close／定位／Esc／启动绑定）已撤；旧 updateTopbarScrolled 仍不在。
+// open／close／定位／Esc／启动绑定）已加回来（1.4.103 从 1.4.101 恢复）；
+// 旧 updateTopbarScrolled 仍不在。
 func TestLiquidGlassJS1501(t *testing.T) {
 	jsB, err := os.ReadFile("web/app.js")
 	if err != nil {
@@ -214,12 +237,6 @@ func TestLiquidGlassJS1501(t *testing.T) {
 		"thumb.style.left = act.offsetLeft + 'px'",
 		"thumb.style.width = act.offsetWidth + 'px'",
 		"'lake', 'sunset', 'night', 'pure-white', 'pure-mist', 'pure-navy', 'pure-graphite'",
-	} {
-		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 的液态玻璃一节里缺：%s", want)
-		}
-	}
-	for _, gone := range []string{
 		"const LG_MENU_ITEMS = [",
 		"function lgMenuEl()",
 		"function lgMenuPosition()",
@@ -230,6 +247,12 @@ func TestLiquidGlassJS1501(t *testing.T) {
 		"data-lg-goto",
 		"className = 'lg-menu'",
 		"lg-new-btn",
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("app.js 的液态玻璃一节里缺：%s", want)
+		}
+	}
+	for _, gone := range []string{
 		"updateTopbarScrolled",
 		"classList.toggle('scrolled'",
 	} {
@@ -239,9 +262,11 @@ func TestLiquidGlassJS1501(t *testing.T) {
 	}
 }
 
-// TestLiquidGlassHTML1501 index.html（1.4.102 口径）：顶栏没有「新建」按钮；
-// 面板内教程页快速上手一节讲清液态玻璃（1.4.102 起）与七套主题，顶栏是
-// 满宽常驻玻璃条。
+// TestLiquidGlassHTML1501 index.html（1.4.103 口径）：顶栏有「新建」按钮
+// （1.4.103 从 1.4.101 恢复）；面板内教程页快速上手一节讲清液态玻璃
+// （1.4.102 起）与七套主题，顶栏是满宽常驻玻璃条；设置页主题选项已改成
+// 弹窗选（radio 卡片的 data-theme 不在静态 HTML 里，选项在 app.js 的
+// THEME_DESCS 里）。
 func TestLiquidGlassHTML1501(t *testing.T) {
 	htmlB, err := os.ReadFile("web/index.html")
 	if err != nil {
@@ -252,21 +277,14 @@ func TestLiquidGlassHTML1501(t *testing.T) {
 		`液态玻璃（1.4.102 起）`,
 		`满宽常驻玻璃条`,
 		`十套主题可选`,
-		`data-theme="lake"`,
-		`data-theme="sunset"`,
-		`data-theme="night"`,
-		`data-theme="pure-white"`,
-		`data-theme="pure-mist"`,
-		`data-theme="pure-navy"`,
-		`data-theme="pure-graphite"`,
+		`id="lg-new-btn"`,
+		`＋ 新建`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("web/index.html 里缺：%s", want)
 		}
 	}
 	for _, gone := range []string{
-		`id="lg-new-btn"`,
-		`＋ 新建`,
 		`新建」菜单（弹簧弹出`,
 		`常驻玻璃悬浮 pill`,
 		`搜索框点一下会弹簧展开`,
